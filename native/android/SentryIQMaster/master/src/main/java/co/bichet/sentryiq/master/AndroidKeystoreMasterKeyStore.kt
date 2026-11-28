@@ -59,14 +59,20 @@ class AndroidKeystoreMasterKeyStore(
      * a partial or unusable identity and never creates, repairs, or replaces keys.
      */
     fun lifecycleKeysetStatus(): MasterKeysetStatus = synchronized(lock) {
-        val store = keyStore()
-        val hasSigning = store.containsAlias(signingAlias)
-        val hasAgreement = store.containsAlias(agreementAlias)
-        when {
-            !hasSigning && !hasAgreement -> MasterKeysetStatus.ABSENT
-            !hasSigning || !hasAgreement -> MasterKeysetStatus.INCOMPLETE
-            runCatching { loadExisting() }.isSuccess -> MasterKeysetStatus.COMPLETE
-            else -> MasterKeysetStatus.INCOMPLETE
+        try {
+            val store = keyStore()
+            val hasSigning = store.containsAlias(signingAlias)
+            val hasAgreement = store.containsAlias(agreementAlias)
+            when {
+                !hasSigning && !hasAgreement -> MasterKeysetStatus.ABSENT
+                !hasSigning || !hasAgreement -> MasterKeysetStatus.INCOMPLETE
+                runCatching { loadExisting() }.isSuccess -> MasterKeysetStatus.COMPLETE
+                else -> MasterKeysetStatus.INCOMPLETE
+            }
+        } catch (_: Exception) {
+            // Provider/Keystore failures are not evidence of a fresh install.
+            // Fail closed so lifecycle evaluation enters recovery, never first run.
+            MasterKeysetStatus.INCOMPLETE
         }
     }
 
