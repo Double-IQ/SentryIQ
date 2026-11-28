@@ -1,7 +1,7 @@
 package co.bichet.sentryiq.companion
 
 import android.os.Bundle
-import android.view.View
+import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -11,7 +11,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.fragment.app.FragmentActivity
 import co.bichet.sentryiq.master.OwnerBootstrapHttpClient
-import java.net.CookieManager
 import java.net.URL
 
 /**
@@ -85,7 +84,7 @@ class SentryIQCompanionActivity : FragmentActivity() {
         }
         // The metadata contains only the cookie identifier, never its secret value.
         view.evaluateJavascript(
-            "(function(){var e=document.querySelector('meta[name=\"$SESSION_COOKIE_META\"]');return e?e.content:null;})()"
+            "(function(){var e=document.querySelector('meta[name=\\"$SESSION_COOKIE_META\\"]');return e?e.content:null;})()"
         ) { encoded ->
             val name = encoded?.trim('"')?.takeIf {
                 it.matches(Regex("^[A-Za-z0-9_-]{1,64}$"))
