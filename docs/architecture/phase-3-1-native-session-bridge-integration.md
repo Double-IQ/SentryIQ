@@ -191,3 +191,35 @@ Swift package rather than a consuming application; there is no app entrypoint
 to connect WKWebView login/lock/logout events, create the pinned store from
 owner-controlled runtime configuration, or invoke the native approval
 presenter. The new iOS build/tests are awaiting CI results.
+
+
+## 2026-11-29 cross-platform approval-proof binding hardening
+
+Both native orchestrators now reject an approval proof unless it is bound to
+the exact challenge returned for the exact candidate trust bundle. The check
+compares challenge bytes, bundle fingerprint, purpose and expiry before the
+existing HTTP submission method is called. Added negative and positive tests
+on both platforms, including challenge-byte substitution and mismatched bundle,
+purpose or expiry.
+
+Android commits:
+`dcad80d2ea1d5f3b5cea6a8228b7966ef0a86b31`,
+`98e2bbb7b6a6c2116d7ab548fa34e9240ab97805`.
+
+iOS commits:
+`d1248743d80364a7337c13bd3799e359951a3f38`,
+`3a4323e901118c841ac708755118baed1037d88d`.
+
+At branch head `3a4323e901118c841ac708755118baed1037d88d`, CI workflows for
+Native TUF Core, PHP syntax/integration, PHP 8.1–8.5 bootstrap security,
+PHP JCS qualification, release manifest, PHP 8.1–8.5 legacy integrity and
+gallery security all passed. Android Master Adapter and iOS Master Core were
+still running at last poll; no failure was reported, but native test results
+are not yet verified.
+
+The next safe implementation boundary is an injected runtime-configuration
+provider for immutable owner identity, registry signer pins and Android TEE
+attestation policy. Until a real independently provisioned provider exists,
+the native bootstrap activation must remain fail-closed. The orchestration
+classes are not yet invoked from the Android Activity; the iOS target remains
+a library package without a consuming-app WebView lifecycle entrypoint.
