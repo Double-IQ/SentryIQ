@@ -33,6 +33,7 @@ public final class OwnerBootstrapFlowCoordinator {
     public func start(
         from viewController: UIViewController,
         selectRoot: @escaping RootSelection,
+        onSessionExpired: (() -> Void)? = nil,
         completion: @escaping (Result<OwnerBootstrapHTTPClient.VerifiedBootstrapState, Error>) -> Void
     ) {
         let configuration: OwnerBootstrapRuntimeConfiguration
@@ -70,6 +71,7 @@ public final class OwnerBootstrapFlowCoordinator {
                 }
                 switch result {
                 case .failure(let error):
+                    Self.notifySessionExpiry(for: error, callback: onSessionExpired)
                     completion(.failure(error))
                 case .success(.alreadyTrusted(let verified)):
                     do {
@@ -130,6 +132,7 @@ public final class OwnerBootstrapFlowCoordinator {
                         ) { proofResult in
                             switch proofResult {
                             case .failure(let error):
+                                Self.notifySessionExpiry(for: error, callback: onSessionExpired)
                                 completion(.failure(error))
                             case .success(let proof):
                                 orchestrator.complete(
@@ -138,6 +141,9 @@ public final class OwnerBootstrapFlowCoordinator {
                                     proof: proof
                                 ) { finalResult in
                                     DispatchQueue.main.async {
+                                        if case .failure(let error) = finalResult {
+                                            Self.notifySessionExpiry(for: error, callback: onSessionExpired)
+                                        }
                                         completion(finalResult)
                                     }
                                 }
@@ -146,6 +152,26 @@ public final class OwnerBootstrapFlowCoordinator {
                     }
                 }
             }
+        }
+    }
+
+    private static func notifySessionExpiry(
+        for error: Error,
+        callback: (() -> Void)?
+    ) {
+        guard let callback,
+              let clientError = error as? OwnerBootstrapHTTPClient.ClientError else { return }
+        switch clientError {
+        case .httpStatus(401):
+            callback()
+        case .httpStatusResponse(401, _):
+            callback()
+        case .httpStatusResponse(403, let body)
+            where body.contains("Authentication required.")
+                && !body.contains("Fresh authentication required."):
+            callback()
+        default:
+            break
         }
     }
 
