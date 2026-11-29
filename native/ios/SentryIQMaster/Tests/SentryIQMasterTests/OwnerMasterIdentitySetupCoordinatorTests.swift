@@ -8,8 +8,15 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
             expectedOwnerID: "owner-1",
             trustedSignerKeys: []
         )
-        XCTAssertThrowsError(try coordinator.createAfterExplicitOwnerAction(
+        let token = coordinator.issueConfirmationTokenAfterOwnerAction()
+        XCTAssertThrowsError(try coordinator.createAfterOwnerConfirmation(
+            token: token,
             identityContinuity: .unknown,
+            trustStateStore: store
+        ))
+        XCTAssertThrowsError(try coordinator.createAfterOwnerConfirmation(
+            token: token,
+            identityContinuity: .neverInitialized,
             trustStateStore: store
         ))
     }
@@ -20,9 +27,17 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
             expectedOwnerID: "owner-1",
             trustedSignerKeys: []
         )
-        XCTAssertThrowsError(try coordinator.createAfterExplicitOwnerAction(
+        let token = coordinator.issueConfirmationTokenAfterOwnerAction()
+        XCTAssertThrowsError(try coordinator.createAfterOwnerConfirmation(
+            token: token,
             identityContinuity: .previouslyInitialized,
             trustStateStore: store
         ))
+    }    func testConfirmationTokenExpiresAndCannotBeReplayed() {
+        let coordinator = OwnerMasterIdentitySetupCoordinator()
+        let token = coordinator.issueConfirmationToken(nowEpochSeconds: 1_000)
+        XCTAssertThrowsError(try coordinator.consumeConfirmationToken(token, nowEpochSeconds: 1_060))
+        XCTAssertThrowsError(try coordinator.consumeConfirmationToken(token, nowEpochSeconds: 1_001))
     }
+
 }
