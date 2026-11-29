@@ -100,3 +100,19 @@ server-authoritative login/locked-state detection for the Android WebView shell,
 but does not yet wire an explicit web logout request, invoke the full
 `bootstrap()` approval journey from the Activity, or provide an iOS consuming
 app. CI compilation and regression results for these commits are pending.
+
+
+## Explicit Android vault lock
+
+The Android companion's "Lock SentryIQ vault" action now submits the web
+application's existing `POST /index.php` lock operation with the page's
+server-issued CSRF token and `lock_vault=1`. It first clears the native copy of
+the session cookie, then asks the WebView to submit the same-origin form. The
+server's existing lock handler clears the PHP session and expires its browser
+cookie; the subsequent locked page state is read through the server-rendered
+metadata above. A failure to submit is surfaced rather than being described as
+a successful web logout.
+
+This is a user-triggered lock, not a background logout, and does not bypass the
+server's CSRF check. App stop/destruction still clears only the native cookie;
+it intentionally does not silently lock the web vault.
