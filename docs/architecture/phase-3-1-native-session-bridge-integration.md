@@ -367,3 +367,30 @@ iOS consuming-app target. The Android/iOS flow code and tests are awaiting the
 native CI results at head
 `84e19f40c1734dcb2909e8a542d908daf3f1285a`. No platform test pass is claimed
 until those jobs finish.
+
+
+## Accepted trust state must match the existing master identity
+
+A flow review identified a missing consistency check on the already-accepted
+path. The pending approval path compared the candidate bundle's master-keyset
+digest with the existing hardware-backed device identity, but the already
+accepted path could otherwise report success without making the same
+comparison.
+
+Both platforms now derive the keyset digest from the protected accepted
+bundle and compare it with the existing local keyset before returning an
+accepted state. Invalid/missing bundle keyset material or any mismatch fails
+closed and requires recovery; no key generation is attempted.
+
+Android:
+`64a2ab2e6b74abace29c45fae2768053a36e1431`,
+`97359a46f7c2d838d6a1172c20bf1d50e404ce4a`,
+`acb20737430a977a945fe911f7b488f400ee3877`.
+
+iOS:
+`c178321afce454c7193b17f5d3f4e51c6793015e`,
+`6d8184a82b8c8c40519f36ecb378f694dcbd2bee`,
+`7f09def887470592fa26157ce924edb5c3885667`.
+
+Tests assert that the pending-candidate and accepted-bundle digest derivations
+agree. Latest native CI reruns for the test-only commits are not yet verified.
