@@ -62,6 +62,7 @@ public final class OwnerBootstrapHTTPClient {
         case invalidOrigin
         case invalidResponse
         case httpStatus(Int)
+        case httpStatusResponse(Int, String)
         case invalidEncoding
         case missingSessionCookie
     }
@@ -649,7 +650,13 @@ public final class OwnerBootstrapHTTPClient {
                 completion(.failure(ClientError.invalidResponse)); return
             }
             guard response.statusCode == 200 else {
-                completion(.failure(ClientError.httpStatus(response.statusCode))); return
+                let bodyText = data.map { String(decoding: $0.prefix(4_096), as: UTF8.self) }
+                if let bodyText, !bodyText.isEmpty {
+                    completion(.failure(ClientError.httpStatusResponse(response.statusCode, bodyText)))
+                } else {
+                    completion(.failure(ClientError.httpStatus(response.statusCode)))
+                }
+                return
             }
             guard let data, data.count <= maxResponseBytes,
                   let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
