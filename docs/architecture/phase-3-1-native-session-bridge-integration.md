@@ -55,3 +55,8 @@ The companion now exposes a deliberate session-check action. It synchronizes onl
 The HTTP client now preserves non-200 status codes in its typed client exception. A 401/403 clears the named native cookie and requests a fresh web sign-in; transient/network/other failures do not clear the session cookie. The native cookie jar is also cleared when the Activity locks, stops, or is destroyed. The web session itself is not mutated by the native clear operation.
 
 Code commits: `204f6eb7775e44078430ec17e25069360ef8d1d1` and `a899c69d774779d17adb7c8f8ad55a79c1d9b5da`. Android CI has not yet compiled or tested these latest changes. End-to-end trusted bootstrap, logout event integration in the web application, iOS consuming-app integration, configured production pins/runtime, physical-device qualification, and independent security review remain open.
+
+
+### Regression coverage added
+
+The Android master unit suite now verifies that HTTP 401, 403, and 503 statuses remain distinguishable and that transport failures without an HTTP response carry no status. This supports the Activity's fail-closed rule: only explicit 401/403 responses clear the native session cookie; transient failures do not. Test change: `d846574cdb928c202436a02f5f40355c7f9f7c9f`. The test has been added but has not yet run in CI.
