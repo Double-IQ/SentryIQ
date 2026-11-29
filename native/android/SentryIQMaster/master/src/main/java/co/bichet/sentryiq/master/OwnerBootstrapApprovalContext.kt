@@ -58,6 +58,23 @@ data class OwnerBootstrapApprovalContext(
             return ids.sorted()
         }
 
+        /** Derive the local master-keyset descriptor from an already accepted bundle. */
+        fun masterKeysetDigestFromCanonicalBundle(canonicalBundle: ByteArray): String {
+            val bundle = JSONObject(canonicalBundle.toString(Charsets.UTF_8))
+            val master = bundle.getJSONObject("master_keyset")
+            val signing = master.getJSONObject("signing")
+            val agreement = master.getJSONObject("key_agreement")
+            require(signing.optString("alg") == "ES256" &&
+                agreement.optString("alg") == "ECDH-ES")
+            val signingRaw = decodeP256Spki(signing.getString("public_key_pem")).copyOfRange(27, 91)
+            val agreementRaw = decodeP256Spki(agreement.getString("public_key_pem")).copyOfRange(27, 91)
+            return MasterKeysetDigest.compute(
+                signing.getString("kid"), "ES256", signingRaw,
+                agreement.getString("kid"), "ECDH-ES", agreementRaw,
+                master.getString("hardware_assurance")
+            )
+        }
+
         fun fromVerifiedCandidate(
             prepared: OwnerBootstrapHttpClient.PreparedBootstrapState,
             rootKeyId: String
@@ -90,18 +107,7 @@ data class OwnerBootstrapApprovalContext(
 
             val rootDer = decodeP256Spki(root.getString("public_key_pem"))
             val rootFingerprint = sha256(rootDer)
-            val master = bundle.getJSONObject("master_keyset")
-            val signing = master.getJSONObject("signing")
-            val agreement = master.getJSONObject("key_agreement")
-            require(signing.optString("alg") == "ES256" &&
-                agreement.optString("alg") == "ECDH-ES")
-            val signingRaw = decodeP256Spki(signing.getString("public_key_pem")).copyOfRange(27, 91)
-            val agreementRaw = decodeP256Spki(agreement.getString("public_key_pem")).copyOfRange(27, 91)
-            val keysetDigest = MasterKeysetDigest.compute(
-                signing.getString("kid"), "ES256", signingRaw,
-                agreement.getString("kid"), "ECDH-ES", agreementRaw,
-                master.getString("hardware_assurance")
-            )
+            val keysetDigest = masterKeysetDigestFromCanonicalBundle(snapshot.canonicalBundle)
             val expiry = bundle.getString("expires_at")
             // This is the bundle expiry; the current schema does not declare a
             // separate per-key expiry, so the UI labels it explicitly.
