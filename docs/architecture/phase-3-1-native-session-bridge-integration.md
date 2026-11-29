@@ -13,6 +13,23 @@ The value is produced from `session_name()` after the PHP security bootstrap has
 
 Native app configuration must read this field from the loaded same-origin SentryIQ page. It must not assume `PHPSESSID`, since a host may configure a different session name.
 
+## Server-authoritative vault-state signal
+
+The main vault page now renders a second non-secret metadata field,
+`sentryiq-vault-auth-state`, from the server-side `$vault_authenticated`
+decision made after the PHP session and vault have been checked. Its value is
+exactly `authenticated` or `locked`. It contains no session credential and is
+not derived from client-side state.
+
+The Android WebView reads this field only after a same-origin page load. It
+synchronizes the configured session cookie only when the server-rendered state
+is `authenticated`; when the page reports `locked`, it clears the native copy
+of the named cookie. This gives the bridge a concrete login-success/lock
+transition based on the server response rather than guessing from navigation
+URLs or accepting an untrusted JavaScript message. The companion's button is
+labelled "Clear native session" because it does not itself log out or lock the
+web vault.
+
 ## Android bridge
 
 `OwnerBootstrapHttpClient.synchronizeAuthenticatedSessionCookie(...)`:
@@ -65,3 +82,21 @@ The Android master unit suite now verifies that HTTP 401, 403, and 503 statuses 
 ### Fresh authentication versus expired session
 
 The bootstrap endpoint calls `sentryiq_require_fresh_auth()`. Its HTTP 403 response can mean either (a) no authenticated vault session, or (b) the session is still valid but its five-minute fresh-authentication window has elapsed. These cases must not be conflated: the latter requires the owner to lock and unlock the vault again, not to discard the native session cookie. The Android HTTP client now retains a bounded (4 KiB) error response body, and the Activity distinguishes the endpoint's exact fresh-authentication message from its missing-authentication message. Only HTTP 401 or an explicit missing-authentication 403 clears the named native cookie. Tests cover the status/body distinctions. Commits: `bc4675b73e3573cd1df63a178091d1d1e42861c0`, `f5af6744237f1656355d991e69ebc96fd79467b3`, `a856a9d98a3acd596ef7735c6b58ae270d77a787`. CI verification is pending.
+
+
+## 2026-11-29 server-authoritative Android session-state binding
+
+The main `index.php` page now emits the non-secret
+`sentryiq-vault-auth-state` metadata from its server-side authenticated-vault
+decision. The Android Activity reads that state on same-origin page completion:
+it copies the named session cookie only for `authenticated`, and clears the
+native cookie when the server renders `locked`. The UI action is explicitly
+named "Clear native session" to avoid implying that clearing the native cookie
+also logs out or locks the web vault.
+
+Changes: `db267d5bbf718f90907b698092cb544065111e02` (server metadata) and
+`def51014a423351ebec997fbb98ffb9d9e165fd6` (Android binding). This closes
+server-authoritative login/locked-state detection for the Android WebView shell,
+but does not yet wire an explicit web logout request, invoke the full
+`bootstrap()` approval journey from the Activity, or provide an iOS consuming
+app. CI compilation and regression results for these commits are pending.
