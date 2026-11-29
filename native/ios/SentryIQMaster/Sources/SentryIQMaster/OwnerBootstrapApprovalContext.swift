@@ -19,6 +19,46 @@ public struct OwnerBootstrapApprovalContext {
         case invalidMasterKeyset
     }
 
+    /// Enumerate every eligible release root. The consuming app must ask the owner to choose.
+    public static func availableReleaseRootKeyIDs(
+        in prepared: OwnerBootstrapHTTPClient.PreparedBootstrapState
+    ) throws -> [String] {
+        let snapshot = prepared.snapshot
+        let digest = Data(SHA256.hash(data: snapshot.canonicalBundle))
+        let digestHex = digest.map { String(format: "%02x", $0) }.joined()
+        guard digestHex == snapshot.bundleSHA256,
+              digest == prepared.anchor.bundleSHA256,
+              prepared.anchor.ownerID == snapshot.ownerID,
+              String(prepared.anchor.sequence) == snapshot.sequence else {
+            throw ContextError.candidateNotBoundToVerifiedState
+        }
+        guard ["root.json", "timestamp.json", "snapshot.json", "targets.json"]
+            .allSatisfy({ prepared.verifiedTUFMetadata[$0] != nil }) else {
+            throw ContextError.incompleteTUFMetadata
+        }
+        guard let bundle = try? JSONSerialization.jsonObject(with: snapshot.canonicalBundle) as? [String: Any],
+              bundle["owner_id"] as? String == snapshot.ownerID,
+              let release = bundle["release_authorisation"] as? [String: Any],
+              let keys = release["keys"] as? [[String: Any]] else {
+            throw ContextError.invalidBundle
+        }
+        var ids = [String]()
+        for key in keys {
+            guard let id = key["kid"] as? String,
+                  !id.isEmpty,
+                  !ids.contains(id),
+                  key["alg"] as? String == "ES256",
+                  key["purpose"] as? String == "release-authorisation",
+                  let pem = key["public_key_pem"] as? String,
+                  (try? P256PublicKeyEncoding.subjectPublicKeyInfoDER(fromPEM: pem)) != nil else {
+                throw ContextError.invalidRootRole
+            }
+            ids.append(id)
+        }
+        guard !ids.isEmpty else { throw ContextError.missingOrAmbiguousRoot }
+        return ids.sorted()
+    }
+
     public static func fromVerifiedCandidate(
         _ prepared: OwnerBootstrapHTTPClient.PreparedBootstrapState,
         rootKeyID: String
