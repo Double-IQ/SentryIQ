@@ -394,3 +394,64 @@ iOS:
 
 Tests assert that the pending-candidate and accepted-bundle digest derivations
 agree. Latest native CI reruns for the test-only commits are not yet verified.
+
+
+## 2026-11-29 revocation filtering and session-expiry propagation
+
+The Android and iOS approval-context extractors now require the signed bundle's
+`revocations` array and reject any release-authorisation key ID listed there.
+They continue to enumerate all eligible roots rather than selecting the first.
+Tests cover revoked-root rejection.
+
+Android commits:
+`77f6fcadce543e3032931a3bb76d731f90d56e57`,
+`d456ee5b3394a674da3ea65a96550d61b444f751`.
+
+iOS commits:
+`699ec1207c14d5c707187228d709e6a570a2ada1`,
+`253097c7e4b54f2ffde6c9262ebd0c900961e2e4`.
+
+The Android companion now registers `SentryIQCompanionApplication` as its
+runtime configuration provider. It deliberately returns nil, making the
+unprovisioned build fail closed. The Activity's **Start owner bootstrap**
+action uses the flow controller and distinguishes an expired/missing session
+from a stale fresh-authentication window: missing authentication clears only
+the native session cookie; stale fresh auth asks the owner to lock/unlock and
+retains the still-valid session cookie.
+
+Android commits:
+`c75c8cc873919f962c3b8a303f7329ebbf58a49f`,
+`3d386a41afb5474e57dbae444f76fa4f82081e81`,
+`75ac4fb28ec5874275cd7c875bd26d39e2d3b602`.
+
+The iOS HTTP client now captures a bounded 4 KiB error body before enforcing
+JSON MIME type, because authentication errors are plain text. The iOS flow
+coordinator exposes `onSessionExpired` for HTTP 401 or the missing-auth 403
+body, but not the separate stale fresh-auth 403. The consuming app must wire
+that callback to clear its native cookie and reconcile the WebView session.
+
+iOS commits:
+`593b0dd1259170c88edc9a33e365e89255f998c9`,
+`37bcef842f3eac4be8e869c97417596e98f1ad9d`,
+`b78cdf07c97ba2c1aed17d6e79727b9c43889100`,
+`6a69e19e0416e8515e8a0ded93dc4f2a589cbc22`.
+
+The server currently enforces a 15-minute idle timeout, 12-hour absolute
+session timeout and 5-minute fresh-authentication window. Its
+`sentryiq_lock_vault()` clears session data, expires the PHP session cookie
+and destroys the session. The explicit CSRF-protected companion lock action
+uses that same server operation; after redirect, server-rendered locked state
+clears the native cookie copy. There is no separate logout endpoint in the
+repository at present.
+
+At code head `6a69e19e0416e8515e8a0ded93dc4f2a589cbc22`, Native TUF Core,
+Release Manifest, PHP JCS, Bootstrap Security, PHP Syntax and Legacy Integrity
+passed. Android Master Adapter and iOS Master Core were still running at last
+poll; their results are pending. The new revoked-root and session-error changes
+must not be counted as platform-verified until those jobs finish.
+
+The next dependency is the explicit owner-start master-identity ceremony
+(Phase 3.2). Bootstrap intentionally loads existing StrongBox/qualified-TEE
+or Secure Enclave identity only and does not create keys implicitly. Fresh
+install must complete the separate owner-start action first; restore or
+partial identity must enter recovery, never key regeneration.
