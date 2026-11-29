@@ -41,12 +41,16 @@ data class OwnerBootstrapApprovalContext(
                 .all { it in prepared.verifiedTufMetadata })
             val bundle = JSONObject(snapshot.canonicalBundle.toString(Charsets.UTF_8))
             require(bundle.optString("owner_id") == snapshot.ownerId)
+            val revocations = bundle.optJSONArray("revocations")
+                ?: throw IllegalArgumentException("Trust bundle revocations are missing.")
+            val revokedIds = (0 until revocations.length()).map { revocations.getJSONObject(it).getString("kid") }.toSet()
             val keys = bundle.getJSONObject("release_authorisation").getJSONArray("keys")
             val ids = mutableListOf<String>()
             for (index in 0 until keys.length()) {
                 val key = keys.getJSONObject(index)
                 val id = key.getString("kid")
                 require(id.isNotBlank() && id !in ids) { "Release root key IDs are missing or duplicated." }
+                require(id !in revokedIds) { "Revoked release root cannot be approved." }
                 require(key.optString("alg") == "ES256" &&
                     key.optString("purpose") == "release-authorisation") {
                     "Release-authorisation key has an unsupported algorithm or purpose."
@@ -80,6 +84,9 @@ data class OwnerBootstrapApprovalContext(
             rootKeyId: String
         ): OwnerBootstrapApprovalContext {
             require(rootKeyId.isNotBlank())
+            require(rootKeyId in availableReleaseRootKeyIds(prepared)) {
+                "Selected release root is not an eligible, non-revoked candidate."
+            }
             val snapshot = prepared.snapshot
             val bundleDigest = sha256(snapshot.canonicalBundle)
             require(hex(bundleDigest) == snapshot.bundleSha256 &&
