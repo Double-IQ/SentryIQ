@@ -80,6 +80,7 @@ public final class SecureEnclaveMasterKeyStore {
     private static let processLock = NSLock()
     private let keychainService: String
     private let keychainAccount = "owner-master-keyset-v1"
+    private let setupMarkerAccount = "owner-master-keyset-setup-in-progress-v1"
 
     public init(keychainService: String = "co.bichet.sentryiq.master-companion") {
         self.keychainService = keychainService
@@ -94,8 +95,13 @@ public final class SecureEnclaveMasterKeyStore {
         Self.processLock.lock()
         defer { Self.processLock.unlock() }
         do {
-            guard let archive = try readArchive() else { return .absent }
+            guard let archive = try readArchive() else {
+                return try hasSetupMarker() ? .incomplete : .absent
+            }
             _ = try publicKeySet(from: archive, context: context)
+            // A marker left by a crash after archive persistence is cleared only
+            // after both Secure Enclave keys have been independently reloaded.
+            if try hasSetupMarker() { try clearSetupMarker() }
             return .complete
         } catch {
             return .incomplete
@@ -112,9 +118,12 @@ public final class SecureEnclaveMasterKeyStore {
         defer { Self.processLock.unlock() }
 
         guard let archive = try readArchive() else {
+            if try hasSetupMarker() { throw MasterKeyStoreError.incompleteKeyArchive }
             throw MasterKeyStoreError.incompleteKeyArchive
         }
-        return try publicKeySet(from: archive, context: context)
+        let keyset = try publicKeySet(from: archive, context: context)
+        if try hasSetupMarker() { try clearSetupMarker() }
+        return keyset
     }
 
     /// Explicit first-run creation. The caller must only invoke this after the
@@ -129,9 +138,15 @@ public final class SecureEnclaveMasterKeyStore {
         defer { Self.processLock.unlock() }
 
         if let existing = try readArchive() {
-            return try publicKeySet(from: existing, context: context)
+            let keyset = try publicKeySet(from: existing, context: context)
+            if try hasSetupMarker() { try clearSetupMarker() }
+            return keyset
         }
+        if try hasSetupMarker() { throw MasterKeyStoreError.incompleteKeyArchive }
+        try writeSetupMarker()
 
+        // Leave the marker in place on every failure. A key may have been
+        // created in Secure Enclave even if the archive was never committed.
         let signing = try SecureEnclave.P256.Signing.PrivateKey(
             accessControl: makeAccessControl(),
             authenticationContext: context
@@ -145,7 +160,9 @@ public final class SecureEnclaveMasterKeyStore {
             agreementKey: agreement.dataRepresentation
         )
         let persisted = try saveOrLoadExisting(candidate)
-        return try publicKeySet(from: persisted, context: context)
+        let verified = try publicKeySet(from: persisted, context: context)
+        try clearSetupMarker()
+        return verified
     }
 
     private func publicKeySet(from archive: KeyArchive, context: LAContext?) throws -> MasterPublicKeySet {
@@ -225,13 +242,40 @@ public final class SecureEnclaveMasterKeyStore {
         return access
     }
 
-    private func baseQuery() -> [String: Any] {
+    private func baseQuery(account: String? = nil) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: keychainService,
-            kSecAttrAccount as String: keychainAccount,
+            kSecAttrAccount as String: account ?? keychainAccount,
             kSecUseDataProtectionKeychain as String: true
         ]
+    }
+
+    private func hasSetupMarker() throws -> Bool {
+        var query = baseQuery(account: setupMarkerAccount)
+        query[kSecReturnAttributes as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound { return false }
+        guard status == errSecSuccess else { throw MasterKeyStoreError.keychain(status) }
+        return true
+    }
+
+    private func writeSetupMarker() throws {
+        var query = baseQuery(account: setupMarkerAccount)
+        query[kSecValueData as String] = Data(UUID().uuidString.utf8)
+        query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly
+        query[kSecAttrSynchronizable as String] = false
+        let status = SecItemAdd(query as CFDictionary, nil)
+        guard status == errSecSuccess else { throw MasterKeyStoreError.keychain(status) }
+    }
+
+    private func clearSetupMarker() throws {
+        let status = SecItemDelete(baseQuery(account: setupMarkerAccount) as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw MasterKeyStoreError.keychain(status)
+        }
     }
 
     private func readArchive() throws -> KeyArchive? {
