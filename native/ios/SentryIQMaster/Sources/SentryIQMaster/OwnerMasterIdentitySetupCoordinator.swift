@@ -18,6 +18,8 @@ public final class OwnerMasterIdentitySetupCoordinator {
     public enum SetupError: Error {
         case identityAlreadyExists
         case identityIncompleteOrRecoveryRequired
+        case identityContinuityNotEstablished
+        case trustStateAlreadyExists
         case invalidPublicKeyMaterial
     }
 
@@ -40,7 +42,16 @@ public final class OwnerMasterIdentitySetupCoordinator {
     }
 
     /// Call only after the consuming app has obtained a distinct explicit owner confirmation.
-    public func createAfterExplicitOwnerAction() throws -> OwnerMasterIdentitySetupResult {
+    public func createAfterExplicitOwnerAction(
+        identityContinuity: IdentityContinuityStatus,
+        trustStateStore: ProtectedTrustStateStore
+    ) throws -> OwnerMasterIdentitySetupResult {
+        guard identityContinuity == .neverInitialized else {
+            throw SetupError.identityContinuityNotEstablished
+        }
+        guard try !trustStateStore.hasStoredStateMaterial() else {
+            throw SetupError.trustStateAlreadyExists
+        }
         switch keyStore.lifecycleKeysetStatus() {
         case .absent:
             return try makeResult(keyStore.createInitialMasterKeyset())
