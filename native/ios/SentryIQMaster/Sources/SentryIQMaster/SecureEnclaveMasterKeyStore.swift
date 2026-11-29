@@ -186,7 +186,7 @@ public final class SecureEnclaveMasterKeyStore {
         guard SecureEnclave.isAvailable else {
             throw MasterKeyStoreError.secureEnclaveUnavailable
         }
-        guard let archive = try readArchive() else {
+        guard let archive = try readArchive(), !(try hasSetupMarker()) else {
             throw MasterKeyStoreError.incompleteKeyArchive
         }
         let key = try SecureEnclave.P256.Signing.PrivateKey(
@@ -208,7 +208,7 @@ public final class SecureEnclaveMasterKeyStore {
         guard SecureEnclave.isAvailable else {
             throw MasterKeyStoreError.secureEnclaveUnavailable
         }
-        guard let archive = try readArchive() else {
+        guard let archive = try readArchive(), !(try hasSetupMarker()) else {
             throw MasterKeyStoreError.incompleteKeyArchive
         }
         let peer = try P256.KeyAgreement.PublicKey(rawRepresentation: peerPublicKeyRaw)
