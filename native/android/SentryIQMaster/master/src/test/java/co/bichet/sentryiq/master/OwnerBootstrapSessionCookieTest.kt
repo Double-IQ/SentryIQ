@@ -83,10 +83,23 @@ class OwnerBootstrapSessionCookieTest {
         val unauthorized = OwnerBootstrapHttpClient.ClientException("HTTP 401", httpStatus = 401)
         val forbidden = OwnerBootstrapHttpClient.ClientException("HTTP 403", httpStatus = 403)
         val unavailable = OwnerBootstrapHttpClient.ClientException("HTTP 503", httpStatus = 503)
+        val staleAuthentication = OwnerBootstrapHttpClient.ClientException(
+            "HTTP 403",
+            httpStatus = 403,
+            responseBody = "Fresh authentication required. Lock and unlock the vault again."
+        )
+        val missingAuthentication = OwnerBootstrapHttpClient.ClientException(
+            "HTTP 403",
+            httpStatus = 403,
+            responseBody = "Authentication required."
+        )
 
         assertEquals(401, unauthorized.httpStatus)
         assertEquals(403, forbidden.httpStatus)
         assertEquals(503, unavailable.httpStatus)
+        assertEquals(true, staleAuthentication.responseBody?.contains("Fresh authentication required.") == true)
+        assertEquals(true, missingAuthentication.responseBody?.contains("Authentication required.") == true)
+        assertEquals(false, missingAuthentication.responseBody?.contains("Fresh authentication required.") == true)
     }
 
     @Test
