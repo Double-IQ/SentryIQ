@@ -11,7 +11,7 @@ import UIKit
 public final class OwnerBootstrapFlowCoordinator {
     public typealias RootSelection = (
         _ eligibleRootKeyIDs: [String],
-        _ completion: @escaping (String?) -> Void
+        _ completion: (String?) -> Void
     ) -> Void
 
     private let client: OwnerBootstrapHTTPClient
