@@ -144,7 +144,12 @@ class OwnerBootstrapHttpClient(
         data class AlreadyAccepted internal constructor(val verified: VerifiedBootstrapState) : BootstrapResult()
     }
 
-    class ClientException(message: String, cause: Throwable? = null, val httpStatus: Int? = null) : Exception(message, cause)
+    class ClientException(
+        message: String,
+        cause: Throwable? = null,
+        val httpStatus: Int? = null,
+        val responseBody: String? = null
+    ) : Exception(message, cause)
 
     private val endpoint: URL
 
@@ -530,7 +535,27 @@ class OwnerBootstrapHttpClient(
                 if (name != null && values != null) responseHeaders[name] = values
             }
             cookies.put(URI(requestUrl.toString()), responseHeaders)
-            if (status != 200) throw ClientException("Bootstrap endpoint returned HTTP $status.", httpStatus = status)
+            if (status != 200) {
+                val errorBytes = runCatching { connection.errorStream?.use { stream ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(1024)
+                    var total = 0
+                    while (true) {
+                        val count = stream.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > 4096) break
+                        output.write(buffer, 0, count)
+                    }
+                    output.toByteArray()
+                } }.getOrNull()
+                val errorBody = errorBytes?.toString(Charsets.UTF_8)
+                throw ClientException(
+                    "Bootstrap endpoint returned HTTP $status.",
+                    httpStatus = status,
+                    responseBody = errorBody
+                )
+            }
             val contentType = connection.contentType ?: ""
             if (!contentType.lowercase().startsWith("application/json")) {
                 throw ClientException("Bootstrap endpoint did not return JSON.")
