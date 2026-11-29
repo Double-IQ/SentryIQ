@@ -68,12 +68,7 @@ public final class OwnerBootstrapOrchestrator {
     ) {
         do {
             try Self.requireChallengeBinding(snapshot: prepared.snapshot, challenge: challenge)
-            guard proof.challenge == challenge.bytes,
-                  proof.bundleFingerprint == challenge.bundleSHA256,
-                  proof.purpose == challenge.purpose,
-                  proof.expiresAt == challenge.expiresAt else {
-                throw OrchestrationError.invalidProofBinding
-            }
+            try Self.requireProofBinding(challenge: challenge, proof: proof)
             let transportProof = OwnerBootstrapHTTPClient.ApprovalProof(
                 challenge: challenge.value,
                 bundleSHA256: proof.bundleFingerprint,
@@ -98,6 +93,17 @@ public final class OwnerBootstrapOrchestrator {
         }
     }
 
+    static func requireProofBinding(
+        challenge: OwnerBootstrapHTTPClient.Challenge,
+        proof: OwnerFingerprintApprovalCeremony.ApprovalProof
+    ) throws {
+        guard proof.challenge == challenge.bytes,
+              proof.bundleFingerprint == challenge.bundleSHA256,
+              proof.purpose == challenge.purpose,
+              proof.expiresAt == challenge.expiresAt else {
+            throw OrchestrationError.invalidProofBinding
+        }
+    }
     static func requireChallengeBinding(
         snapshot: OwnerBootstrapHTTPClient.Snapshot,
         challenge: OwnerBootstrapHTTPClient.Challenge,
