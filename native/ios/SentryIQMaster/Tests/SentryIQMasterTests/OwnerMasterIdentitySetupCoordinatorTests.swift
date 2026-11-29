@@ -33,7 +33,9 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
             identityContinuity: .previouslyInitialized,
             trustStateStore: store
         ))
-    }    func testConfirmationTokenExpiresAndCannotBeReplayed() {
+    }
+
+    func testConfirmationTokenExpiresAndCannotBeReplayed() {
         let coordinator = OwnerMasterIdentitySetupCoordinator()
         let token = coordinator.issueConfirmationToken(nowEpochSeconds: 1_000)
         XCTAssertThrowsError(try coordinator.consumeConfirmationToken(token, nowEpochSeconds: 1_060))
