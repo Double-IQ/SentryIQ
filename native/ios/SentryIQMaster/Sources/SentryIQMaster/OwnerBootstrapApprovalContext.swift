@@ -59,6 +59,32 @@ public struct OwnerBootstrapApprovalContext {
         return ids.sorted()
     }
 
+    /// Derive the device-keyset descriptor from a bundle already accepted in protected storage.
+    public static func masterKeysetDigest(fromCanonicalBundle canonicalBundle: Data) throws -> String {
+        guard let bundle = try? JSONSerialization.jsonObject(with: canonicalBundle) as? [String: Any],
+              let master = bundle["master_keyset"] as? [String: Any],
+              let signing = master["signing"] as? [String: Any],
+              let agreement = master["key_agreement"] as? [String: Any],
+              let assurance = master["hardware_assurance"] as? String,
+              let signingID = signing["kid"] as? String,
+              let signingPEM = signing["public_key_pem"] as? String,
+              let agreementID = agreement["kid"] as? String,
+              let agreementPEM = agreement["public_key_pem"] as? String,
+              signing["alg"] as? String == "ES256",
+              agreement["alg"] as? String == "ECDH-ES",
+              let signingRaw = try? P256PublicKeyEncoding.rawRepresentation(fromSubjectPublicKeyInfoPEM: signingPEM),
+              let agreementRaw = try? P256PublicKeyEncoding.rawRepresentation(fromSubjectPublicKeyInfoPEM: agreementPEM) else {
+            throw ContextError.invalidMasterKeyset
+        }
+        return MasterKeysetDigest.compute(
+            signingKeyID: signingID,
+            signingPublicKeyRaw: signingRaw,
+            agreementKeyID: agreementID,
+            agreementPublicKeyRaw: agreementRaw,
+            hardwareAssurance: assurance
+        )
+    }
+
     public static func fromVerifiedCandidate(
         _ prepared: OwnerBootstrapHTTPClient.PreparedBootstrapState,
         rootKeyID: String
@@ -93,31 +119,11 @@ public struct OwnerBootstrapApprovalContext {
             throw ContextError.invalidRootRole
         }
         let rootFingerprint = Data(SHA256.hash(data: rootDER))
-        guard let master = bundle["master_keyset"] as? [String: Any],
-              let signing = master["signing"] as? [String: Any],
-              let agreement = master["key_agreement"] as? [String: Any],
-              let assurance = master["hardware_assurance"] as? String,
-              let signingID = signing["kid"] as? String,
-              let signingPEM = signing["public_key_pem"] as? String,
-              let agreementID = agreement["kid"] as? String,
-              let agreementPEM = agreement["public_key_pem"] as? String,
-              signing["alg"] as? String == "ES256",
-              agreement["alg"] as? String == "ECDH-ES",
-              let signingRaw = try? P256PublicKeyEncoding.rawRepresentation(fromSubjectPublicKeyInfoPEM: signingPEM),
-              let agreementRaw = try? P256PublicKeyEncoding.rawRepresentation(fromSubjectPublicKeyInfoPEM: agreementPEM) else {
-            throw ContextError.invalidMasterKeyset
-        }
         guard let expiry = bundle["expires_at"] as? String,
               ISO8601DateFormatter().date(from: expiry) != nil else {
             throw ContextError.invalidBundle
         }
-        let keysetDigest = MasterKeysetDigest.compute(
-            signingKeyID: signingID,
-            signingPublicKeyRaw: signingRaw,
-            agreementKeyID: agreementID,
-            agreementPublicKeyRaw: agreementRaw,
-            hardwareAssurance: assurance
-        )
+        let keysetDigest = try masterKeysetDigest(fromCanonicalBundle: snapshot.canonicalBundle)
         let details = OwnerFingerprintApprovalPresenter.RootDetails(
             role: "release-authorisation",
             keyID: rootKeyID,
