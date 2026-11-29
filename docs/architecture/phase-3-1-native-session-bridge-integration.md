@@ -1,6 +1,6 @@
 # Phase 3.1 — Native authenticated-session bridge integration
 
-**Status:** Library bridge primitives implemented; consuming native app integration remains open.
+**Status:** Android companion WebView shell and library bridge primitives are present on the Phase 3.1 branch; consuming-app authentication lifecycle remains incomplete. The shell's initial Android compile failure and corrective change are recorded in the governing implementation plan; the correction awaits a passing CI rerun.
 **Scope:** Transfer the current authenticated SentryIQ web session to the native bootstrap HTTP client without exposing the PHP session cookie to JavaScript.
 
 ## Server-side session-cookie identifier
