@@ -50,13 +50,8 @@ class OwnerMasterIdentitySetupCoordinator(
         trustStateStore: ProtectedTrustStateStore,
         nowEpochSeconds: Long = System.currentTimeMillis() / 1000L
     ): AndroidKeystoreMasterKeyStore.PublicKeySet {
-        val issuedExpiry = issuedTokens.remove(token.nonce)
-            ?: throw SetupException("Owner setup confirmation is missing, expired or already consumed.")
-        if (token.intent != SETUP_INTENT ||
-            token.expiresAtEpochSeconds != issuedExpiry ||
-            nowEpochSeconds > issuedExpiry) {
-            throw SetupException("Owner setup confirmation is invalid or expired.")
-        }
+        consumeConfirmationToken(token, nowEpochSeconds)
+
         if (identityContinuity != IdentityContinuityStatus.NEVER_INITIALIZED) {
             throw SetupException("Identity continuity does not prove a never-initialised device; recovery is required.")
         }
@@ -69,6 +64,18 @@ class OwnerMasterIdentitySetupCoordinator(
         return keyStore.createInitialMasterKeyset()
     }
 
+    internal fun consumeConfirmationToken(
+        token: ConfirmationToken,
+        nowEpochSeconds: Long
+    ) {
+        val issuedExpiry = issuedTokens.remove(token.nonce)
+            ?: throw SetupException("Owner setup confirmation is missing, expired or already consumed.")
+        if (token.intent != SETUP_INTENT ||
+            token.expiresAtEpochSeconds != issuedExpiry ||
+            nowEpochSeconds >= issuedExpiry) {
+            throw SetupException("Owner setup confirmation is invalid or expired.")
+        }
+    }
     companion object {
         private const val TOKEN_LIFETIME_SECONDS = 60L
         private const val SETUP_INTENT = "SENTRYIQ-MASTER-IDENTITY-SETUP-V1"
