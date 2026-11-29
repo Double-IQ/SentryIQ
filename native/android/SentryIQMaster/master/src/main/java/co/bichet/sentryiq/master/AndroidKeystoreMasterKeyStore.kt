@@ -224,6 +224,7 @@ class AndroidKeystoreMasterKeyStore(
     }
 
     private fun privateKey(alias: String): java.security.PrivateKey {
+        if (keyStore().containsAlias(setupMarkerAlias)) throw StoreException.IncompleteKeyset()
         val entry = keyStore().getEntry(alias, null) as? KeyStore.PrivateKeyEntry
             ?: throw StoreException.IncompleteKeyset()
         return entry.privateKey
