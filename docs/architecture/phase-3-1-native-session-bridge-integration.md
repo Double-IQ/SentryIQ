@@ -303,3 +303,28 @@ ambiguous duplicate IDs, but the consuming app must enumerate available
 candidate roots and let the owner select/compare the intended key rather than
 silently choosing the first. Bootstrap remains inactive until that selection,
 the app-owned provider and owner-controlled runtime values are available.
+
+
+## 2026-11-29 explicit release-root candidate enumeration
+
+Both native approval-context extractors now expose
+`availableReleaseRootKeyIds`. The method checks the candidate against its
+registry-anchor digest, owner and sequence; requires the verified top-level
+TUF metadata set; validates every release-authorisation entry's unique key ID,
+ES256 algorithm, purpose and P-256 public key; and returns the eligible IDs in
+stable sorted order. The consuming app must present this list and let the owner
+choose the intended root. It must never silently pick the first array element.
+
+Android commits:
+`3e3f0984bc978317c5716e04509ab07e262def49`,
+`bdb9777699bba7296475c2081160765896295229`.
+
+iOS commits:
+`807dec277aee261ab41dad86b9f4cee194c644cf`,
+`06d3bbfbef763d9e929735a044f32774740b41e1`.
+
+Multi-root regression tests are added but native CI remains pending. The next
+step is a native flow controller that composes the provider, read-only existing
+master-key load, explicit root choice, fingerprint prompt and orchestrator.
+Missing provider configuration or missing/incomplete master identity must stop
+the flow without generating keys or accepting trust.
