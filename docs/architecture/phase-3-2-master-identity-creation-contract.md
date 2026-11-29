@@ -57,3 +57,53 @@ Do not persist a "master created" flag before both keys have been created and in
 ## 6. Explicit exclusions
 
 This phase does not enrol additional devices, issue device certificates, approve permissions, rotate the master, initialise recovery material, or provision production trust roots. Those are later Phase 3 steps and require their own owner-authorised ceremonies.
+
+
+## 7. 2026-11-29 implementation progress
+
+Android now exposes an owner-start setup action in the companion Activity and
+a library `OwnerMasterIdentitySetupCoordinator`. The positive owner action
+issues a process-local 256-bit random token bound to
+`SENTRYIQ-MASTER-IDENTITY-SETUP-V1`; the token expires after 60 seconds and
+is consumed once before any storage or key-generation operation. Creation
+additionally requires app-supplied durable `NEVER_INITIALIZED` continuity,
+no protected trust-state material, and an exactly absent two-key Keystore
+identity. Complete identities are only loaded/displayed; incomplete identities
+enter recovery. The UI displays separate SPKI SHA-256 fingerprints, key IDs,
+actual assurance tier and keyset digest.
+
+The current registered Android application provider intentionally returns
+nil configuration and `UNKNOWN` continuity. Therefore the default companion
+build cannot create keys. This is intentional until the owner supplies and
+reviews the registry pins, owner ID, TEE policy and durable continuity source.
+
+iOS has a library `OwnerMasterIdentitySetupCoordinator` with an equivalent
+single-use, 60-second, process-local confirmation token. It requires
+`neverInitialized` continuity and a protected trust-state presence check
+before calling the Secure Enclave key-creation primitive. Tests cover unknown
+and previously initialized continuity, expiry and replay. The repository has
+no consuming iOS app target, so the native owner confirmation UI and durable
+continuity provider remain app-integration work.
+
+Android implementation/tests:
+`886199214e3084ebbcf35ae242b45414121fd2ac`,
+`b2870d8f574a158546d516ba321c6bd80cfb9b60`,
+`c5b78db836050381b19302f85d72f26cbbc33590`,
+`1a612139f066c5fea2de03d2da15ab6130244b89`,
+`689ba27408ef45a8cb968c3764c8432114983c9a`,
+`5ba4aa67977bff4172fac4cba74ca83e26addfbf`,
+`f4db7fd452088345c68a68f9be351c488a1356ba`,
+`842947f03cda5fda58d2cd743e025194e7b9407b`.
+
+iOS implementation/tests:
+`955ded0c46233ad677cefff8197342227e985d61`,
+`7bbeacc836a5f954b50bd69592d0c650eee37e37`,
+`125b810d7136a41cb180b24528bbb4de10beec55`,
+`a7b5c7517218a19daef3ffa7427c87eb9ebfcc96`,
+`bcaf5c7af9aecf77578a5d81398b2acf650e8749`,
+`96056b42c46f49f725aaa857148681f8f1299330`.
+
+At code head `842947f03cda5fda58d2cd743e025194e7b9407b`, PHP syntax/integration,
+PHP JCS, release manifest, PHP 8.1–8.5 bootstrap security, PHP 8.1–8.5 legacy
+integrity and gallery security passed. Android, iOS and Native TUF CI were
+still running; no native test pass is claimed until completion.
