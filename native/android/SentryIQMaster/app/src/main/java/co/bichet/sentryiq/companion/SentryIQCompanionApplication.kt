@@ -14,4 +14,6 @@ import co.bichet.sentryiq.master.OwnerBootstrapRuntimeConfigurationProvider
  */
 class SentryIQCompanionApplication : Application(), OwnerBootstrapRuntimeConfigurationProvider {
     override fun load(): OwnerBootstrapRuntimeConfiguration? = null
+
+    override fun identityContinuityStatus() = co.bichet.sentryiq.master.IdentityContinuityStatus.UNKNOWN
 }
