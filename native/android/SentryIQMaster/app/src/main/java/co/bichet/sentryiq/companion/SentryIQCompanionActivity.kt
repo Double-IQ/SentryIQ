@@ -225,8 +225,22 @@ class SentryIQCompanionActivity : FragmentActivity() {
             onComplete = { result ->
                 runOnUiThread {
                     result.onFailure { error ->
-                        status.text = error.message?.take(240)
-                            ?: "Owner bootstrap stopped. No trust state was advanced."
+                        val clientError = error as? OwnerBootstrapHttpClient.ClientException
+                        val response = clientError?.responseBody.orEmpty()
+                        val sessionMissing = clientError?.httpStatus == 401 ||
+                            (clientError?.httpStatus == 403 && response.contains("Authentication required.") &&
+                                !response.contains("Fresh authentication required."))
+                        val freshAuthenticationRequired = clientError?.httpStatus == 403 &&
+                            response.contains("Fresh authentication required.")
+                        when {
+                            sessionMissing -> clearNativeSession("SentryIQ session expired. Sign in again.")
+                            freshAuthenticationRequired -> {
+                                nativeSessionReady = false
+                                status.text = "Vault authentication is stale. Lock and unlock the vault, then start bootstrap again."
+                            }
+                            else -> status.text = error.message?.take(240)
+                                ?: "Owner bootstrap stopped. No trust state was advanced."
+                        }
                     }
                     result.onSuccess {
                         status.text = "SentryIQ bootstrap trust state is accepted on this device."
