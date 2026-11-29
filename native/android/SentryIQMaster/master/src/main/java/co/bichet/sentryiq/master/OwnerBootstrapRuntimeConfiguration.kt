@@ -3,7 +3,6 @@ package co.bichet.sentryiq.master
 import android.content.Context
 import java.security.KeyFactory
 import java.security.interfaces.ECPublicKey
-import java.security.spec.AlgorithmParameterSpec
 import java.security.spec.ECGenParameterSpec
 import java.security.spec.ECParameterSpec
 import java.security.AlgorithmParameters
@@ -86,17 +85,20 @@ class OwnerBootstrapRuntimeConfiguration private constructor(
         private fun isP256Spki(encoded: ByteArray): Boolean = try {
             val key = KeyFactory.getInstance("EC")
                 .generatePublic(X509EncodedKeySpec(encoded))
-            if (key !is ECPublicKey) return false
-            val expected = AlgorithmParameters.getInstance("EC").apply {
-                init(ECGenParameterSpec("secp256r1"))
-            }.getParameterSpec(ECParameterSpec::class.java)
-            val actual = key.params
-            actual.curve.field == expected.curve.field &&
-                actual.curve.a == expected.curve.a &&
-                actual.curve.b == expected.curve.b &&
-                actual.generator == expected.generator &&
-                actual.order == expected.order &&
-                actual.cofactor == expected.cofactor
+            if (key is ECPublicKey) {
+                val expected = AlgorithmParameters.getInstance("EC").apply {
+                    init(ECGenParameterSpec("secp256r1"))
+                }.getParameterSpec(ECParameterSpec::class.java)
+                val actual = key.params
+                actual.curve.field == expected.curve.field &&
+                    actual.curve.a == expected.curve.a &&
+                    actual.curve.b == expected.curve.b &&
+                    actual.generator == expected.generator &&
+                    actual.order == expected.order &&
+                    actual.cofactor == expected.cofactor
+            } else {
+                false
+            }
         } catch (_: Exception) {
             false
         }
