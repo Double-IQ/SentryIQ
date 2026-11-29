@@ -138,13 +138,23 @@ class SentryIQCompanionActivity : FragmentActivity() {
                     status.text = "Session authenticated. Trust verification and owner approval are still required."
                 }
             } catch (error: OwnerBootstrapHttpClient.ClientException) {
-                val expired = error.httpStatus == 401 || error.httpStatus == 403
+                val response = error.responseBody.orEmpty()
+                val sessionMissing = error.httpStatus == 401 ||
+                    (error.httpStatus == 403 && response.contains("Authentication required.") &&
+                        !response.contains("Fresh authentication required."))
+                val freshAuthenticationRequired = error.httpStatus == 403 &&
+                    response.contains("Fresh authentication required.")
                 runOnUiThread {
-                    if (expired) {
-                        clearNativeSession("SentryIQ session expired. Sign in again.")
-                    } else {
-                        nativeSessionReady = false
-                        status.text = "Bootstrap session check failed. No trust state was changed."
+                    when {
+                        sessionMissing -> clearNativeSession("SentryIQ session is no longer authenticated. Sign in again.")
+                        freshAuthenticationRequired -> {
+                            nativeSessionReady = false
+                            status.text = "Vault authentication is stale. Lock and unlock the vault, then check again."
+                        }
+                        else -> {
+                            nativeSessionReady = false
+                            status.text = "Bootstrap session check failed. No trust state was changed."
+                        }
                     }
                 }
             } catch (_: Exception) {
