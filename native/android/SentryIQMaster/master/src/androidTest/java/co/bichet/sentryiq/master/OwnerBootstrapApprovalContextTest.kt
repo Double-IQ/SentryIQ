@@ -26,6 +26,7 @@ class OwnerBootstrapApprovalContextTest {
     private fun prepared(
         rootPurpose: String = "release-authorisation",
         duplicateRoot: Boolean = false,
+        multipleRoots: Boolean = false,
         ownerId: String = "owner-1",
         tamperDigest: Boolean = false
     ): OwnerBootstrapHttpClient.PreparedBootstrapState {
@@ -37,6 +38,13 @@ class OwnerBootstrapApprovalContextTest {
             .put("purpose", rootPurpose)
         val roots = JSONArray().put(root)
         if (duplicateRoot) roots.put(JSONObject(root.toString()))
+        if (multipleRoots) roots.put(
+            JSONObject()
+                .put("kid", "release-root-2")
+                .put("alg", "ES256")
+                .put("public_key_pem", pem())
+                .put("purpose", "release-authorisation")
+        )
         val bundle = JSONObject()
             .put("type", "SENTRYIQ-TRUST-BUNDLE")
             .put("owner_id", ownerId)
@@ -129,4 +137,11 @@ class OwnerBootstrapApprovalContextTest {
             )
         }
     }
+    @Test fun enumeratesAllEligibleRootsForExplicitOwnerSelection() {
+        val ids = OwnerBootstrapApprovalContext.availableReleaseRootKeyIds(
+            prepared(multipleRoots = true)
+        )
+        assertEquals(listOf("release-root-1", "release-root-2"), ids)
+    }
+
 }
