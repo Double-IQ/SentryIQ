@@ -88,6 +88,13 @@ public final class ProtectedTrustStateStore {
         self.trustedSignerKeys = trustedSignerKeys
     }
 
+    /// Read-only presence check. Corrupt or inaccessible state must never be mistaken for first run.
+    public func hasStoredStateMaterial() throws -> Bool {
+        Self.processLock.lock()
+        defer { Self.processLock.unlock() }
+        return try readItem() != nil
+    }
+
     public func load(anchor: TrustRegistryAnchor, now: UInt64 = UInt64(Date().timeIntervalSince1970)) throws -> ProtectedTrustState {
         Self.processLock.lock()
         defer { Self.processLock.unlock() }
