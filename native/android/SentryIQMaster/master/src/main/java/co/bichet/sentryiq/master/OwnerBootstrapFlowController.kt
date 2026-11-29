@@ -81,8 +81,27 @@ class OwnerBootstrapFlowController(
             }
             when (result) {
                 is OwnerBootstrapOrchestrator.StartResult.AlreadyTrusted -> {
+                    val acceptedKeysetDigest = try {
+                        OwnerBootstrapApprovalContext.masterKeysetDigestFromCanonicalBundle(
+                            result.state.trustState.bundle
+                        )
+                    } catch (error: Throwable) {
+                        activity.runOnUiThread {
+                            onStatus("Accepted trust state does not contain a valid master keyset.")
+                            onComplete(Result.failure(error))
+                        }
+                        return@execute
+                    }
+                    if (!acceptedKeysetDigest.equals(localKeysetDigest, ignoreCase = true)) {
+                        val error = IllegalStateException("Accepted trust bundle does not match this device's existing master identity; recovery is required.")
+                        activity.runOnUiThread {
+                            onStatus("Master identity and accepted trust state do not match. Bootstrap is suspended.")
+                            onComplete(Result.failure(error))
+                        }
+                        return@execute
+                    }
                     activity.runOnUiThread {
-                        onStatus("This exact trust bundle is already accepted and protected locally.")
+                        onStatus("This exact trust bundle and master identity are accepted and protected locally.")
                         onComplete(Result.success(result.state))
                     }
                 }
