@@ -455,3 +455,25 @@ The next dependency is the explicit owner-start master-identity ceremony
 or Secure Enclave identity only and does not create keys implicitly. Fresh
 install must complete the separate owner-start action first; restore or
 partial identity must enter recovery, never key regeneration.
+
+
+## Phase 3.2 owner-start identity prerequisite
+
+The companion now exposes a separate **Set up master device** action. It
+requires an app-owned configuration provider, explicit owner confirmation,
+durable `NEVER_INITIALIZED` continuity evidence and an empty protected
+trust-state location. A process-local 60-second single-use token is issued
+only after the positive confirmation action and consumed before key creation.
+The UI displays the separate signing and agreement SPKI fingerprints, key IDs,
+hardware-assurance tier and device keyset digest. Existing complete keys are
+only loaded; partial keys or unknown continuity require recovery. The default
+Android Application returns nil configuration and `UNKNOWN` continuity, so
+this repository's unprovisioned build cannot create master keys.
+
+The iOS library has the corresponding explicit owner-start coordinator and
+token guard, but there is no consuming iOS app target to host the UI or supply
+durable continuity evidence.
+
+See `phase-3-2-master-identity-creation-contract.md` for the full acceptance
+contract and implementation evidence. No production keys or trust roots have
+been generated or provisioned by this work.
