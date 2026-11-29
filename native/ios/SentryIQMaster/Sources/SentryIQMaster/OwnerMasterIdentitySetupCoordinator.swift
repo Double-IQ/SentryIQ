@@ -15,8 +15,15 @@ public struct OwnerMasterIdentitySetupResult {
 /// createAfterExplicitOwnerAction(). This coordinator never creates keys from
 /// init, inspection, restore, or bootstrap callbacks.
 public final class OwnerMasterIdentitySetupCoordinator {
+    public struct ConfirmationToken {
+        fileprivate let nonce: UUID
+        fileprivate let intent: String
+        fileprivate let expiresAtEpochSeconds: UInt64
+    }
+
     public enum SetupError: Error {
         case identityAlreadyExists
+        case invalidOrExpiredConfirmation
         case identityIncompleteOrRecoveryRequired
         case identityContinuityNotEstablished
         case trustStateAlreadyExists
@@ -24,6 +31,8 @@ public final class OwnerMasterIdentitySetupCoordinator {
     }
 
     private let keyStore: SecureEnclaveMasterKeyStore
+    private let tokenLock = NSLock()
+    private var issuedTokens: [UUID: UInt64] = [:]
 
     public init(keyStore: SecureEnclaveMasterKeyStore = SecureEnclaveMasterKeyStore()) {
         self.keyStore = keyStore
@@ -41,17 +50,46 @@ public final class OwnerMasterIdentitySetupCoordinator {
         }
     }
 
-    /// Call only after the consuming app has obtained a distinct explicit owner confirmation.
-    public func createAfterExplicitOwnerAction(
+    /// Call only from the positive action in the consuming app's owner-confirmation UI.
+    public func issueConfirmationTokenAfterOwnerAction() -> ConfirmationToken {
+        issueConfirmationToken(nowEpochSeconds: UInt64(Date().timeIntervalSince1970))
+    }
+
+    func issueConfirmationToken(nowEpochSeconds: UInt64) -> ConfirmationToken {
+        let token = ConfirmationToken(
+            nonce: UUID(),
+            intent: "SENTRYIQ-MASTER-IDENTITY-SETUP-V1",
+            expiresAtEpochSeconds: nowEpochSeconds + 60
+        )
+        tokenLock.lock()
+        issuedTokens[token.nonce] = token.expiresAtEpochSeconds
+        tokenLock.unlock()
+        return token
+    }
+
+    func consumeConfirmationToken(_ token: ConfirmationToken, nowEpochSeconds: UInt64) throws {
+        tokenLock.lock()
+        let issuedExpiry = issuedTokens.removeValue(forKey: token.nonce)
+        tokenLock.unlock()
+        guard token.intent == "SENTRYIQ-MASTER-IDENTITY-SETUP-V1",
+              issuedExpiry == token.expiresAtEpochSeconds,
+              nowEpochSeconds < token.expiresAtEpochSeconds else {
+            throw SetupError.invalidOrExpiredConfirmation
+        }
+    }
+
+    /// Creation requires a process-local, short-lived, single-use token from the owner UI.
+    public func createAfterOwnerConfirmation(
+        token: ConfirmationToken,
         identityContinuity: IdentityContinuityStatus,
         trustStateStore: ProtectedTrustStateStore
     ) throws -> OwnerMasterIdentitySetupResult {
+        try consumeConfirmationToken(token, nowEpochSeconds: UInt64(Date().timeIntervalSince1970))
         guard identityContinuity == .neverInitialized else {
             throw SetupError.identityContinuityNotEstablished
         }
-        guard try !trustStateStore.hasStoredStateMaterial() else {
-            throw SetupError.trustStateAlreadyExists
-        }
+        let trustStatePresent = try trustStateStore.hasStoredStateMaterial()
+        guard !trustStatePresent else { throw SetupError.trustStateAlreadyExists }
         switch keyStore.lifecycleKeysetStatus() {
         case .absent:
             return try makeResult(keyStore.createInitialMasterKeyset())
