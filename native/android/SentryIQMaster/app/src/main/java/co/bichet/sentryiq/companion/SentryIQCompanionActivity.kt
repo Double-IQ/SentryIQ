@@ -10,6 +10,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.fragment.app.FragmentActivity
 import co.bichet.sentryiq.master.OwnerBootstrapHttpClient
+import co.bichet.sentryiq.master.OwnerBootstrapFlowController
+import co.bichet.sentryiq.master.OwnerBootstrapRuntimeConfigurationProvider
 import java.net.CookieManager
 import java.net.URL
 import java.util.concurrent.Executors
@@ -44,6 +46,10 @@ class SentryIQCompanionActivity : FragmentActivity() {
             text = "Check secure bootstrap session"
             setOnClickListener { checkAuthenticatedBootstrapSession() }
         }
+        val startBootstrap = Button(this).apply {
+            text = "Start owner bootstrap"
+            setOnClickListener { startOwnerBootstrap() }
+        }
         val lock = Button(this).apply {
             text = "Lock SentryIQ vault"
             setOnClickListener { lockWebVault() }
@@ -74,6 +80,7 @@ class SentryIQCompanionActivity : FragmentActivity() {
             orientation = LinearLayout.VERTICAL
             addView(status)
             addView(checkSession)
+            addView(startBootstrap)
             addView(lock)
             addView(webView, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
@@ -180,6 +187,54 @@ class SentryIQCompanionActivity : FragmentActivity() {
         }
     }
 
+    /**
+     * Start the native approval flow only when the consuming Application
+     * supplies independently provisioned trust configuration. A missing
+     * provider or null configuration is an intentional fail-closed outcome.
+     */
+    private fun startOwnerBootstrap() {
+        if (!nativeSessionReady) {
+            status.text = "Check the authenticated session first, then start owner bootstrap."
+            return
+        }
+        val provider = application as? OwnerBootstrapRuntimeConfigurationProvider
+        if (provider == null) {
+            status.text = "Owner bootstrap is not provisioned: the consuming app has no trusted runtime configuration provider."
+            return
+        }
+        val name = sessionCookieName
+        if (name == null || !isSameOrigin(webView.url ?: "")) {
+            status.text = "An authenticated same-origin SentryIQ session is required."
+            return
+        }
+        if (!OwnerBootstrapHttpClient.synchronizeAuthenticatedSessionCookie(
+                webView, URL(SENTRYIQ_ORIGIN), name, nativeCookies
+            )) {
+            clearNativeSession("Could not synchronize the authenticated SentryIQ session.")
+            return
+        }
+
+        OwnerBootstrapFlowController(
+            URL(SENTRYIQ_ORIGIN),
+            nativeCookies,
+            provider,
+            bootstrapExecutor
+        ).start(
+            this,
+            onStatus = { message -> runOnUiThread { status.text = message } },
+            onComplete = { result ->
+                runOnUiThread {
+                    result.onFailure { error ->
+                        status.text = error.message?.take(240)
+                            ?: "Owner bootstrap stopped. No trust state was advanced."
+                    }
+                    result.onSuccess {
+                        status.text = "SentryIQ bootstrap trust state is accepted on this device."
+                    }
+                }
+            }
+        )
+    }
     /**
      * Submit the web application's own CSRF-protected vault-lock action.
      * Clearing the native cookie alone is not equivalent to logging out the WebView.
