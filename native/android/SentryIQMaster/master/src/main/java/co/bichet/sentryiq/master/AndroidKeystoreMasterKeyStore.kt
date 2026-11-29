@@ -93,6 +93,7 @@ class AndroidKeystoreMasterKeyStore(
     /** Explicit first-run operation; caller must have completed the owner-start ceremony. */
     fun createInitialMasterKeyset(): PublicKeySet = synchronized(lock) {
         val store = keyStore()
+        if (store.containsAlias(setupMarkerAlias)) throw StoreException.IncompleteKeyset()
         val hasSigning = store.containsAlias(signingAlias)
         val hasAgreement = store.containsAlias(agreementAlias)
         if (hasSigning || hasAgreement) {
