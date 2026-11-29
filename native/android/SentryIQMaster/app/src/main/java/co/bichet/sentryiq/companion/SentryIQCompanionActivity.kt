@@ -12,6 +12,7 @@ import androidx.fragment.app.FragmentActivity
 import co.bichet.sentryiq.master.OwnerBootstrapHttpClient
 import java.net.CookieManager
 import java.net.URL
+import java.util.concurrent.Executors
 
 /**
  * Minimal native companion shell. Authentication remains on the same-origin
@@ -28,6 +29,7 @@ class SentryIQCompanionActivity : FragmentActivity() {
     private lateinit var nativeCookies: CookieManager
     private var sessionCookieName: String? = null
     private var nativeSessionReady = false
+    private val bootstrapExecutor = Executors.newSingleThreadExecutor()
     private lateinit var status: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,6 +39,10 @@ class SentryIQCompanionActivity : FragmentActivity() {
         status = TextView(this).apply {
             text = "Sign in to SentryIQ to begin secure bootstrap."
             setPadding(20, 12, 20, 12)
+        }
+        val checkSession = Button(this).apply {
+            text = "Check secure bootstrap session"
+            setOnClickListener { checkAuthenticatedBootstrapSession() }
         }
         val lock = Button(this).apply {
             text = "Lock native session"
@@ -67,6 +73,7 @@ class SentryIQCompanionActivity : FragmentActivity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(status)
+            addView(checkSession)
             addView(lock)
             addView(webView, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
@@ -101,6 +108,54 @@ class SentryIQCompanionActivity : FragmentActivity() {
         }
     }
 
+    /**
+     * Confirm the copied cookie is accepted by the authenticated bootstrap API.
+     * The returned snapshot is deliberately discarded here: it remains untrusted
+     * until separately pinned registry and TUF verification plus owner approval.
+     */
+    private fun checkAuthenticatedBootstrapSession() {
+        val name = sessionCookieName
+        if (name == null || !isSameOrigin(webView.url ?: "")) {
+            clearNativeSession("Sign in to SentryIQ before checking the bootstrap session.")
+            return
+        }
+        val synchronized = OwnerBootstrapHttpClient.synchronizeAuthenticatedSessionCookie(
+            webView, URL(SENTRYIQ_ORIGIN), name, nativeCookies
+        )
+        if (!synchronized) {
+            nativeSessionReady = false
+            status.text = "No authenticated SentryIQ session cookie is available."
+            return
+        }
+        status.text = "Checking authenticated bootstrap session…"
+        bootstrapExecutor.execute {
+            try {
+                // A successful response proves only session authentication and API reachability.
+                // Never persist, trust, or act on snapshot material in this connectivity check.
+                OwnerBootstrapHttpClient(URL(SENTRYIQ_ORIGIN), nativeCookies).fetchSnapshot()
+                runOnUiThread {
+                    nativeSessionReady = true
+                    status.text = "Session authenticated. Trust verification and owner approval are still required."
+                }
+            } catch (error: OwnerBootstrapHttpClient.ClientException) {
+                val expired = error.httpStatus == 401 || error.httpStatus == 403
+                runOnUiThread {
+                    if (expired) {
+                        clearNativeSession("SentryIQ session expired. Sign in again.")
+                    } else {
+                        nativeSessionReady = false
+                        status.text = "Bootstrap session check failed. No trust state was changed."
+                    }
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    nativeSessionReady = false
+                    status.text = "Bootstrap session check unavailable. No trust state was changed."
+                }
+            }
+        }
+    }
+
     private fun isSameOrigin(value: String): Boolean = try {
         val candidate = URL(value)
         candidate.protocol.equals("https", true) &&
@@ -125,6 +180,7 @@ class SentryIQCompanionActivity : FragmentActivity() {
 
     override fun onDestroy() {
         clearNativeSession("Native session cleared.")
+        bootstrapExecutor.shutdownNow()
         webView.stopLoading()
         webView.destroy()
         super.onDestroy()
