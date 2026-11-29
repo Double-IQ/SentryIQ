@@ -223,3 +223,47 @@ attestation policy. Until a real independently provisioned provider exists,
 the native bootstrap activation must remain fail-closed. The orchestration
 classes are not yet invoked from the Android Activity; the iOS target remains
 a library package without a consuming-app WebView lifecycle entrypoint.
+
+
+## 2026-11-29 independently provisioned runtime configuration boundary
+
+Added a validated configuration-construction boundary to both native libraries.
+
+Android: `OwnerBootstrapRuntimeConfiguration` requires an explicit immutable
+owner identifier, at least one unique registry-anchor ES256 signer pin whose
+SPKI material is valid P-256, and a non-null app-supplied TEE attestation
+policy. It provides factories for the protected trust store and Android
+Keystore adapter. The application supplies this through
+`OwnerBootstrapRuntimeConfigurationProvider`; returning null means
+unprovisioned and callers must fail closed.
+
+iOS: `OwnerBootstrapRuntimeConfiguration` applies the corresponding owner
+identifier, signer uniqueness, registry-anchor role, ES256 and P-256 SPKI
+checks, and constructs the protected trust store. The consuming app supplies
+it through `OwnerBootstrapRuntimeConfigurationProvider`; nil means
+unprovisioned. Secure Enclave is the iOS hardware-key path; no Android TEE
+policy is accepted or inferred on iOS.
+
+Android commits:
+`0ecd1a92cc4ad15c543dd5170b170fd110e44e7a`,
+`d6fae8585efa9e8352c68756a0def53951b2b49e`,
+`709fd5ba9a68797217e08c1c3884dfd82833919e`.
+
+iOS commits:
+`a9f61e1ab1f52b202a566901d648e044c0923dcd`,
+`964777037a3d75370e2e6062ee3a6c7dc4261640`.
+
+Both platforms have regression tests for missing/invalid owner configuration,
+duplicate signer IDs, wrong signer role/algorithm and malformed or non-P256
+key material. CI for code head
+`964777037a3d75370e2e6062ee3a6c7dc4261640`: PHP syntax, PHP 8.1–8.5
+bootstrap security, PHP JCS, release manifest, PHP 8.1–8.5 legacy integrity
+and gallery security passed. Android Master Adapter, iOS Master Core and
+Native TUF Core were still running at last poll, with no failures reported;
+native test results remain unverified.
+
+No production configuration or provider implementation has been supplied.
+These classes do not activate bootstrap. The next implementation task is a
+canonical-bundle approval-context extractor so the native prompt's root details
+come only from the exact verified bundle, followed by app wiring through the
+provider boundary. Bootstrap remains fail-closed while providers return nil.
