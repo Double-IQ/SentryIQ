@@ -167,3 +167,27 @@ the app has no independently provisioned runtime configuration provider for
 the immutable owner ID, registry signer pin(s), and TEE attestation policy.
 Production bootstrap therefore remains fail-closed. The iOS consuming-app
 entrypoint and logout/session-expiry lifecycle remain outstanding.
+
+
+## 2026-11-29 iOS bootstrap orchestration parity
+
+Added `OwnerBootstrapOrchestrator.swift` to the iOS native library. It invokes
+the existing signed registry-anchor and TUF-verified snapshot path, issues a
+one-use challenge, and validates that the challenge's base64url bytes, purpose,
+bundle digest and expiry window are bound to the exact candidate snapshot.
+Completion accepts only the proof for that pending challenge and delegates
+server submission and protected trust-state persistence to the existing client
+method, which writes only after a valid server receipt.
+
+Regression tests cover valid challenge binding, bundle substitution, wrong
+purpose, expiry/overlong lifetime, challenge byte/encoding mismatch, and
+malformed bundle digests. Commits:
+`83a24f206339febba1b78d134a8cb7eba0e754a8`,
+`bb05b36efd053486e18c4c9e99cbb8ebcc4a47df`, and
+`07754dabfb0b7bfc9b39750195727b51963d9124`.
+
+This remains library-level orchestration. The iOS repository target is still a
+Swift package rather than a consuming application; there is no app entrypoint
+to connect WKWebView login/lock/logout events, create the pinned store from
+owner-controlled runtime configuration, or invoke the native approval
+presenter. The new iOS build/tests are awaiting CI results.
