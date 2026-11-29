@@ -267,3 +267,39 @@ These classes do not activate bootstrap. The next implementation task is a
 canonical-bundle approval-context extractor so the native prompt's root details
 come only from the exact verified bundle, followed by app wiring through the
 provider boundary. Bootstrap remains fail-closed while providers return nil.
+
+
+## 2026-11-29 approval context extraction from the verified bundle
+
+Added matching Android and iOS `OwnerBootstrapApprovalContext` extractors.
+They require the candidate's canonical bundle SHA-256 to match the signed
+registry-anchor digest, bind the owner and sequence, require the verified
+top-level TUF metadata set, and select exactly one requested release root from
+the canonical `release_authorisation.keys` array. Only an ES256 key with the
+`release-authorisation` purpose is eligible. Root fingerprints are derived
+from DER SubjectPublicKeyInfo; device-keyset digests are derived from the
+bundle's public master signing/agreement keys and hardware-assurance label.
+
+The displayed provenance is derived from the verified path, not copied from an
+HTTP response label. The expiry text explicitly identifies the bundle expiry;
+the current bundle schema does not provide a separate expiry for each release
+key. The existing fingerprint prompt still requires the owner to compare and
+enter both full fingerprints from the independent out-of-band record.
+
+Android implementation and instrumentation tests:
+`2017ef4f360b113b48293aa2add1ccfe1670c8a6`,
+`79a056800ac6b70b08ae1545f9935913f1af0aac`.
+
+iOS implementation and tests:
+`845b7420504122f1f266f58b73e2db7ca69641e5`,
+`c1d3140aebd767c42c9e0f8452f8cdea59039212`.
+
+The tests cover valid extraction, wrong root purpose, ambiguous duplicate key
+IDs, owner mismatch and bundle-digest substitution. Android/iOS CI for the new
+extractor tests is pending; do not count them as passed until their workflows
+complete. A further selection step is required before Activity integration:
+the current extractor accepts a caller-selected key ID and correctly rejects
+ambiguous duplicate IDs, but the consuming app must enumerate available
+candidate roots and let the owner select/compare the intended key rather than
+silently choosing the first. Bootstrap remains inactive until that selection,
+the app-owned provider and owner-controlled runtime values are available.
