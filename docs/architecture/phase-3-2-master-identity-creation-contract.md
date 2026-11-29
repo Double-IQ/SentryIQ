@@ -107,3 +107,32 @@ At code head `842947f03cda5fda58d2cd743e025194e7b9407b`, PHP syntax/integration,
 PHP JCS, release manifest, PHP 8.1–8.5 bootstrap security, PHP 8.1–8.5 legacy
 integrity and gallery security passed. Android, iOS and Native TUF CI were
 still running; no native test pass is claimed until completion.
+
+
+## 8. Interrupted creation and recovery marker implementation
+
+The native stores now persist an in-progress marker before generating the first
+master key. This marker is not a "master identity created" flag; it represents
+an unfinished ceremony and is removed only after both keys have been
+independently reloaded and qualified.
+
+Android stores the marker as a separate Android Keystore HMAC key alias. It
+preserves any signing/agreement alias on failure; the previous cleanup that
+deleted surviving aliases was removed. If the marker exists, lifecycle status
+is incomplete and load/sign/ECDH operations are blocked. The marker is removed
+only after both entries are reloaded, the hardware assurance tier is checked,
+and the configured TEE policy (where applicable) accepts the attestation.
+
+iOS stores a ThisDeviceOnly Keychain marker before creating Secure Enclave
+keys. The marker remains on any failure or process interruption. Lifecycle
+status, load, signing and key agreement remain blocked while it exists. It is
+removed only after the archive is persisted and both Secure Enclave key
+references have been independently reloaded. There is no automatic cleanup or
+regeneration after interruption.
+
+Commits: Android `f2e9d8c021d65074244c15a5f8f0d2e6fc624485`; iOS
+`b7afe2cf5e7b059a868d00243a2fdeef6e0d13ac`.
+
+This fail-closed marker design still requires physical-device interruption
+tests and an explicit recovery/replacement procedure. No hardware identity was
+generated during implementation.
