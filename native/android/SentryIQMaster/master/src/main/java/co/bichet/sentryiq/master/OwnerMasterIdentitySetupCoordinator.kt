@@ -29,9 +29,10 @@ class OwnerMasterIdentitySetupCoordinator(
     fun loadIdentity(): AndroidKeystoreMasterKeyStore.PublicKeySet = keyStore.loadExisting()
 
     /** Call only from the explicit positive action in the native owner confirmation dialog. */
-    fun issueConfirmationTokenAfterOwnerAction(
-        nowEpochSeconds: Long = System.currentTimeMillis() / 1000L
-    ): ConfirmationToken {
+    fun issueConfirmationTokenAfterOwnerAction(): ConfirmationToken =
+        issueConfirmationToken(System.currentTimeMillis() / 1000L)
+
+    internal fun issueConfirmationToken(nowEpochSeconds: Long): ConfirmationToken {
         val nonceBytes = ByteArray(32).also(SecureRandom()::nextBytes)
         val nonce = nonceBytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
         val expiry = nowEpochSeconds + TOKEN_LIFETIME_SECONDS
@@ -48,9 +49,8 @@ class OwnerMasterIdentitySetupCoordinator(
         token: ConfirmationToken,
         identityContinuity: IdentityContinuityStatus,
         trustStateStore: ProtectedTrustStateStore,
-        nowEpochSeconds: Long = System.currentTimeMillis() / 1000L
     ): AndroidKeystoreMasterKeyStore.PublicKeySet {
-        consumeConfirmationToken(token, nowEpochSeconds)
+        consumeConfirmationToken(token, System.currentTimeMillis() / 1000L)
 
         if (identityContinuity != IdentityContinuityStatus.NEVER_INITIALIZED) {
             throw SetupException("Identity continuity does not prove a never-initialised device; recovery is required.")
