@@ -45,7 +45,7 @@ class SentryIQCompanionActivity : FragmentActivity() {
             setOnClickListener { checkAuthenticatedBootstrapSession() }
         }
         val lock = Button(this).apply {
-            text = "Lock native session"
+            text = "Clear native session"
             setOnClickListener { clearNativeSession("Native session locked.") }
         }
         webView = WebView(this).apply {
@@ -88,22 +88,36 @@ class SentryIQCompanionActivity : FragmentActivity() {
             clearNativeSession("Session bridge cleared after leaving the SentryIQ origin.")
             return
         }
-        // The metadata contains only the cookie identifier, never its secret value.
+        // This state is rendered by PHP from the server-side vault session. It is
+        // not inferred from a URL or accepted from a JavaScript-to-native message.
         view.evaluateJavascript(
-            """(function(){var e=document.querySelector('meta[name="$SESSION_COOKIE_META"]');return e?e.content:null;})()"""
-        ) { encoded ->
-            val name = encoded?.trim('"')?.takeIf {
-                it.matches(Regex("^[A-Za-z0-9_-]{1,64}$"))
-            } ?: return@evaluateJavascript
-            sessionCookieName = name
-            val synchronized = OwnerBootstrapHttpClient.synchronizeAuthenticatedSessionCookie(
-                view, URL(SENTRYIQ_ORIGIN), name, nativeCookies
-            )
-            nativeSessionReady = synchronized
-            status.text = if (synchronized) {
-                "Authenticated session bridged to native bootstrap transport."
-            } else {
-                "SentryIQ page loaded. Sign in to enable native bootstrap."
+            """(function(){var e=document.querySelector('meta[name="sentryiq-vault-auth-state"]');return e?e.content:null;})()"""
+        ) { authState ->
+            val authenticated = authState?.trim('"') == "authenticated"
+            view.evaluateJavascript(
+                """(function(){var e=document.querySelector('meta[name="$SESSION_COOKIE_META"]');return e?e.content:null;})()"""
+            ) { encodedName ->
+                val name = encodedName?.trim('"')?.takeIf {
+                    it.matches(Regex("^[A-Za-z0-9_-]{1,64}$"))
+                }
+                if (name != null) sessionCookieName = name
+                if (!authenticated) {
+                    clearNativeSession("SentryIQ vault is locked. Native session cleared.")
+                    return@evaluateJavascript
+                }
+                if (name == null) {
+                    clearNativeSession("Authenticated page did not expose a valid session-cookie name.")
+                    return@evaluateJavascript
+                }
+                val synchronized = OwnerBootstrapHttpClient.synchronizeAuthenticatedSessionCookie(
+                    view, URL(SENTRYIQ_ORIGIN), name, nativeCookies
+                )
+                nativeSessionReady = synchronized
+                status.text = if (synchronized) {
+                    "Authenticated SentryIQ session bridged to native transport."
+                } else {
+                    "SentryIQ is authenticated, but its native session bridge is unavailable."
+                }
             }
         }
     }
