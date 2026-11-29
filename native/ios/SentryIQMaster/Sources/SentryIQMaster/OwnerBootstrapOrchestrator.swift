@@ -78,7 +78,7 @@ public final class OwnerBootstrapOrchestrator {
                 challenge: challenge.value,
                 bundleSHA256: proof.bundleFingerprint,
                 rootRole: proof.rootRole,
-                rootKeyID: proof.rootKeyId,
+                rootKeyID: proof.rootKeyID,
                 rootFingerprint: proof.rootFingerprint,
                 deviceKeysetDigest: proof.deviceKeysetDigest,
                 purpose: proof.purpose,
