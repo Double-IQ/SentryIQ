@@ -73,4 +73,46 @@ class OwnerBootstrapOrchestratorTest {
             OwnerBootstrapOrchestrator.requireChallengeBinding(snapshot(bundleDigest = "not-a-digest"), challenge(), now)
         }
     }
+    private fun proof(
+        bundleFingerprint: String = digest,
+        purpose: String = "bootstrap-release-root",
+        challenge: ByteArray = challengeBytes,
+        expiresAt: Long = now + 300
+    ) = OwnerFingerprintApprovalCeremony.ApprovalProof(
+        bundleFingerprint = bundleFingerprint,
+        rootRole = "release-authorisation",
+        rootKeyId = "release-root-1",
+        rootFingerprint = "b".repeat(64),
+        deviceKeysetDigest = "c".repeat(64),
+        purpose = purpose,
+        challenge = challenge,
+        expiresAt = expiresAt,
+        signature = byteArrayOf(1)
+    )
+
+    @Test fun acceptsProofBoundToExactIssuedChallenge() {
+        OwnerBootstrapOrchestrator.requireProofBinding(challenge(), proof())
+    }
+
+    @Test fun rejectsProofBoundToDifferentChallengeBytes() {
+        org.junit.Assert.assertThrows(OwnerBootstrapOrchestrator.OrchestrationException::class.java) {
+            OwnerBootstrapOrchestrator.requireProofBinding(
+                challenge(),
+                proof(challenge = ByteArray(32) { 0x7f })
+            )
+        }
+    }
+
+    @Test fun rejectsProofForDifferentBundlePurposeOrExpiry() {
+        org.junit.Assert.assertThrows(OwnerBootstrapOrchestrator.OrchestrationException::class.java) {
+            OwnerBootstrapOrchestrator.requireProofBinding(challenge(), proof(bundleFingerprint = "d".repeat(64)))
+        }
+        org.junit.Assert.assertThrows(OwnerBootstrapOrchestrator.OrchestrationException::class.java) {
+            OwnerBootstrapOrchestrator.requireProofBinding(challenge(), proof(purpose = "other"))
+        }
+        org.junit.Assert.assertThrows(OwnerBootstrapOrchestrator.OrchestrationException::class.java) {
+            OwnerBootstrapOrchestrator.requireProofBinding(challenge(), proof(expiresAt = now + 299))
+        }
+    }
+
 }
