@@ -60,3 +60,8 @@ Code commits: `204f6eb7775e44078430ec17e25069360ef8d1d1` and `a899c69d774779d17a
 ### Regression coverage added
 
 The Android master unit suite now verifies that HTTP 401, 403, and 503 statuses remain distinguishable and that transport failures without an HTTP response carry no status. This supports the Activity's fail-closed rule: only explicit 401/403 responses clear the native session cookie; transient failures do not. Test change: `d846574cdb928c202436a02f5f40355c7f9f7c9f`. The test has been added but has not yet run in CI.
+
+
+### Fresh authentication versus expired session
+
+The bootstrap endpoint calls `sentryiq_require_fresh_auth()`. Its HTTP 403 response can mean either (a) no authenticated vault session, or (b) the session is still valid but its five-minute fresh-authentication window has elapsed. These cases must not be conflated: the latter requires the owner to lock and unlock the vault again, not to discard the native session cookie. The Android HTTP client now retains a bounded (4 KiB) error response body, and the Activity distinguishes the endpoint's exact fresh-authentication message from its missing-authentication message. Only HTTP 401 or an explicit missing-authentication 403 clears the named native cookie. Tests cover the status/body distinctions. Commits: `bc4675b73e3573cd1df63a178091d1d1e42861c0`, `f5af6744237f1656355d991e69ebc96fd79467b3`, `a856a9d98a3acd596ef7735c6b58ae270d77a787`. CI verification is pending.
