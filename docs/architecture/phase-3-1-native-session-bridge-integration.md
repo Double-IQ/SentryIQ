@@ -136,3 +136,34 @@ logout/session-expiry lifecycle handling and end-to-end native approval
 orchestration remain outstanding. CI success does not replace physical-device
 Secure Enclave/StrongBox qualification or private-runtime/production
 acceptance.
+
+
+## 2026-11-29 Android bootstrap orchestration layer
+
+Added `OwnerBootstrapOrchestrator` to the Android master library. The start
+operation calls the existing verified snapshot path (independent registry
+anchor pin plus Rust TUF metadata refresh), requests a one-use server challenge,
+and checks that the challenge encoding, bytes, purpose, expiry window and
+bundle digest match that exact snapshot. The completion operation accepts only
+a proof bound to that challenge, submits it to the server, and allows protected
+trust-state persistence only after a valid receipt is returned.
+
+The orchestration layer deliberately receives an already constructed
+`ProtectedTrustStateStore`; it does not obtain or infer the owner ID or registry
+signer pin from the bootstrap response. The existing
+`OwnerFingerprintApprovalPrompt` remains responsible for the owner-controlled
+out-of-band fingerprint comparison and per-use hardware-backed signing.
+
+Commits: `62d5e0d0d4baf6f6421888f25c8681c6f8926145`,
+`927b428de73e7bf55ff9ed01de8392a95a2583c6`, and
+`d616f1591a016e1018edbc37f1269b7c0001e242`.
+
+Regression tests cover valid challenge binding, bundle substitution, wrong
+purpose, expired and overlong challenges, challenge-byte/encoding mismatch,
+and malformed bundle digests. CI was triggered on
+`d616f1591a016e1018edbc37f1269b7c0001e242`; Android Kotlin test/build results
+are pending. This layer is not yet called by the companion Activity, because
+the app has no independently provisioned runtime configuration provider for
+the immutable owner ID, registry signer pin(s), and TEE attestation policy.
+Production bootstrap therefore remains fail-closed. The iOS consuming-app
+entrypoint and logout/session-expiry lifecycle remain outstanding.
