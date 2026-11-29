@@ -45,8 +45,8 @@ class SentryIQCompanionActivity : FragmentActivity() {
             setOnClickListener { checkAuthenticatedBootstrapSession() }
         }
         val lock = Button(this).apply {
-            text = "Clear native session"
-            setOnClickListener { clearNativeSession("Native session locked.") }
+            text = "Lock SentryIQ vault"
+            setOnClickListener { lockWebVault() }
         }
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
@@ -176,6 +176,40 @@ class SentryIQCompanionActivity : FragmentActivity() {
                     nativeSessionReady = false
                     status.text = "Bootstrap session check unavailable. No trust state was changed."
                 }
+            }
+        }
+    }
+
+    /**
+     * Submit the web application's own CSRF-protected vault-lock action.
+     * Clearing the native cookie alone is not equivalent to logging out the WebView.
+     */
+    private fun lockWebVault() {
+        if (!isSameOrigin(webView.url ?: "")) {
+            clearNativeSession("Cannot lock the SentryIQ vault from a non-SentryIQ page.")
+            return
+        }
+        clearNativeSession("Clearing native session and locking the SentryIQ vault…")
+        webView.evaluateJavascript(
+            """(function(){
+                var token=document.querySelector('meta[name="csrf-token"]');
+                var csrf=token?token.content:null;
+                if(!csrf)return false;
+                var form=document.createElement('form');
+                form.method='POST';
+                form.action='/index.php';
+                [['csrf_token',csrf],['lock_vault','1']].forEach(function(pair){
+                    var input=document.createElement('input');
+                    input.type='hidden';input.name=pair[0];input.value=pair[1];
+                    form.appendChild(input);
+                });
+                document.body.appendChild(form);
+                form.submit();
+                return true;
+            })()"""
+        ) { submitted ->
+            if (submitted != "true") {
+                status.text = "Native session cleared, but the web vault lock request could not be submitted."
             }
         }
     }
