@@ -14,6 +14,7 @@ import co.bichet.sentryiq.master.OwnerBootstrapHttpClient
 import co.bichet.sentryiq.master.OwnerBootstrapFlowController
 import co.bichet.sentryiq.master.OwnerBootstrapRuntimeConfigurationProvider
 import co.bichet.sentryiq.master.MasterKeysetStatus
+import co.bichet.sentryiq.master.OwnerMasterIdentitySetupCoordinator
 import java.security.MessageDigest
 import java.util.Base64
 import java.net.CookieManager
@@ -213,6 +214,7 @@ class SentryIQCompanionActivity : FragmentActivity() {
             return
         }
         val keyStore = configuration.createMasterKeyStore()
+        val setupCoordinator = OwnerMasterIdentitySetupCoordinator(keyStore)
         val trustStore = try {
             configuration.createTrustStateStore(applicationContext)
         } catch (_: Throwable) {
@@ -225,10 +227,10 @@ class SentryIQCompanionActivity : FragmentActivity() {
             status.text = "Identity continuity evidence is unavailable. Master identity creation is disabled."
             return
         }
-        when (keyStore.lifecycleKeysetStatus()) {
+        when (setupCoordinator.inspectIdentity()) {
             MasterKeysetStatus.COMPLETE -> {
                 try {
-                    showMasterIdentity(keyStore.loadExisting())
+                    showMasterIdentity(setupCoordinator.loadIdentity())
                 } catch (error: Throwable) {
                     status.text = "Existing master identity cannot be loaded. Recovery is required."
                 }
@@ -250,7 +252,12 @@ class SentryIQCompanionActivity : FragmentActivity() {
                         status.text = "Creating hardware-backed master identity…"
                         bootstrapExecutor.execute {
                             try {
-                                val keyset = keyStore.createInitialMasterKeyset()
+                                val confirmation = setupCoordinator.issueConfirmationTokenAfterOwnerAction()
+                                val keyset = setupCoordinator.createAfterOwnerConfirmation(
+                                    confirmation,
+                                    continuity,
+                                    trustStore
+                                )
                                 runOnUiThread { showMasterIdentity(keyset) }
                             } catch (error: Throwable) {
                                 runOnUiThread {
