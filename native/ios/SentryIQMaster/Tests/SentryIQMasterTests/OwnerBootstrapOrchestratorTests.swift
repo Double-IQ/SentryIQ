@@ -85,4 +85,49 @@ final class OwnerBootstrapOrchestratorTests: XCTestCase {
             now: now
         ))
     }
+    private func proof(
+        bundleFingerprint: String? = nil,
+        purpose: String = "bootstrap-release-root",
+        challenge: Data? = nil,
+        expiresAt: UInt64? = nil
+    ) -> OwnerFingerprintApprovalCeremony.ApprovalProof {
+        OwnerFingerprintApprovalCeremony.ApprovalProof(
+            bundleFingerprint: bundleFingerprint ?? digest,
+            rootRole: "release-authorisation",
+            rootKeyID: "release-root-1",
+            rootFingerprint: String(repeating: "b", count: 64),
+            deviceKeysetDigest: String(repeating: "c", count: 64),
+            purpose: purpose,
+            challenge: challenge ?? challengeBytes,
+            expiresAt: expiresAt ?? now + 300,
+            signature: Data([1])
+        )
+    }
+
+    func testAcceptsProofBoundToExactIssuedChallenge() throws {
+        XCTAssertNoThrow(try OwnerBootstrapOrchestrator.requireProofBinding(
+            challenge: challenge(), proof: proof()
+        ))
+    }
+
+    func testRejectsProofBoundToDifferentChallengeBytes() {
+        XCTAssertThrowsError(try OwnerBootstrapOrchestrator.requireProofBinding(
+            challenge: challenge(),
+            proof: proof(challenge: Data(repeating: 0x7f, count: 32))
+        ))
+    }
+
+    func testRejectsProofForDifferentBundlePurposeOrExpiry() {
+        XCTAssertThrowsError(try OwnerBootstrapOrchestrator.requireProofBinding(
+            challenge: challenge(),
+            proof: proof(bundleFingerprint: String(repeating: "d", count: 64))
+        ))
+        XCTAssertThrowsError(try OwnerBootstrapOrchestrator.requireProofBinding(
+            challenge: challenge(), proof: proof(purpose: "other")
+        ))
+        XCTAssertThrowsError(try OwnerBootstrapOrchestrator.requireProofBinding(
+            challenge: challenge(), proof: proof(expiresAt: now + 299)
+        ))
+    }
+
 }
