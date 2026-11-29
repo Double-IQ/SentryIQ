@@ -98,10 +98,7 @@ class OwnerBootstrapOrchestrator(
 
         private fun decodeBase64Url(value: String): ByteArray =
             try {
-                android.util.Base64.decode(
-                    value,
-                    android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING
-                )
+                java.util.Base64.getUrlDecoder().decode(value)
             } catch (error: IllegalArgumentException) {
                 throw OrchestrationException("Server challenge encoding is invalid.")
             }
