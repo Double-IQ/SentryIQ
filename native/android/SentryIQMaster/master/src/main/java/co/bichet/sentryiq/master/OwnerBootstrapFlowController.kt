@@ -1,6 +1,6 @@
 package co.bichet.sentryiq.master
 
-import androidx.appcompat.app.AlertDialog
+import android.app.AlertDialog
 import androidx.fragment.app.FragmentActivity
 import java.net.CookieManager
 import java.net.URL
