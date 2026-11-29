@@ -63,6 +63,12 @@ class ProtectedTrustStateStore(
     private val file = File(context.noBackupFilesDir, "sentryiq-trust-state-v1.bin")
     private val keyAlias = "co.bichet.sentryiq.trust-state-aes-gcm.v1"
 
+    /** Read-only guard for first-run identity creation; any existing path blocks regeneration. */
+    fun hasStoredStateMaterial(): Boolean = synchronized(processLock) {
+        val path = file.toPath()
+        Files.isSymbolicLink(path) || file.exists()
+    }
+
     fun load(
         anchor: RegistryAnchor,
         nowEpochSeconds: Long = System.currentTimeMillis() / 1000L
