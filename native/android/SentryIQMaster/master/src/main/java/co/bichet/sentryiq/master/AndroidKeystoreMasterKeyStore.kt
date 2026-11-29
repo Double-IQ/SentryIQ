@@ -14,6 +14,7 @@ import java.security.Signature
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import javax.crypto.KeyAgreement
+import javax.crypto.KeyGenerator
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
@@ -52,6 +53,7 @@ class AndroidKeystoreMasterKeyStore(
 
     private val signingAlias = "$aliasPrefix.signing.v1"
     private val agreementAlias = "$aliasPrefix.agreement.v1"
+    private val setupMarkerAlias = "$aliasPrefix.identity-setup-in-progress.v1"
     private val lock = Any()
 
     /**
@@ -61,6 +63,7 @@ class AndroidKeystoreMasterKeyStore(
     fun lifecycleKeysetStatus(): MasterKeysetStatus = synchronized(lock) {
         try {
             val store = keyStore()
+            if (store.containsAlias(setupMarkerAlias)) return@synchronized MasterKeysetStatus.INCOMPLETE
             val hasSigning = store.containsAlias(signingAlias)
             val hasAgreement = store.containsAlias(agreementAlias)
             when {
@@ -79,6 +82,7 @@ class AndroidKeystoreMasterKeyStore(
     /** Reads existing keys only. It never creates or replaces a missing identity. */
     fun loadExisting(): PublicKeySet = synchronized(lock) {
         val store = keyStore()
+        if (store.containsAlias(setupMarkerAlias)) throw StoreException.IncompleteKeyset()
         val signing = store.getEntry(signingAlias, null) as? KeyStore.PrivateKeyEntry
         val agreement = store.getEntry(agreementAlias, null) as? KeyStore.PrivateKeyEntry
         if (signing == null || agreement == null) throw StoreException.IncompleteKeyset()
@@ -98,21 +102,33 @@ class AndroidKeystoreMasterKeyStore(
 
         val challenge = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
         try {
-            val signing = generate(signingAlias, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY, challenge)
-            val agreement = generate(agreementAlias, KeyProperties.PURPOSE_AGREE_KEY, challenge)
-            val signingEntry = store.getEntry(signingAlias, null) as KeyStore.PrivateKeyEntry
-            val agreementEntry = store.getEntry(agreementAlias, null) as KeyStore.PrivateKeyEntry
+            createSetupMarker(store)
+            generate(signingAlias, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY, challenge)
+            generate(agreementAlias, KeyProperties.PURPOSE_AGREE_KEY, challenge)
+            // Reload both entries from Android Keystore; never trust only the generated KeyPair objects.
+            val signingEntry = store.getEntry(signingAlias, null) as? KeyStore.PrivateKeyEntry
+                ?: throw StoreException.IncompleteKeyset()
+            val agreementEntry = store.getEntry(agreementAlias, null) as? KeyStore.PrivateKeyEntry
+                ?: throw StoreException.IncompleteKeyset()
             val level = assurance(signingEntry, agreementEntry)
             if (level == "android-tee-qualified") {
                 val signingChain = store.getCertificateChain(signingAlias)?.toList().orEmpty()
                 val agreementChain = store.getCertificateChain(agreementAlias)?.toList().orEmpty()
                 if (!teeAttestationPolicy(signingChain, agreementChain, challenge)) throw StoreException.UnqualifiedTee()
             }
-            describe(signing.public.encoded, agreement.public.encoded, level)
+            val keyset = describe(
+                signingEntry.certificate.publicKey.encoded,
+                agreementEntry.certificate.publicKey.encoded,
+                level
+            )
+            // Remove the in-progress marker only after both keys are reloaded and qualified.
+            store.deleteEntry(setupMarkerAlias)
+            keyset
         } catch (error: Throwable) {
-            // Do not leave a half-created identity that a later run might mistake as valid.
-            runCatching { store.deleteEntry(signingAlias) }
-            runCatching { store.deleteEntry(agreementAlias) }
+            // Preserve any generated key and the marker. A partial or unqualified setup is recovery-required.
+            if (!store.containsAlias(signingAlias) && !store.containsAlias(agreementAlias)) {
+                runCatching { store.deleteEntry(setupMarkerAlias) }
+            }
             throw error
         }
     }
@@ -150,6 +166,18 @@ class AndroidKeystoreMasterKeyStore(
         return hkdfSha256(agreement.generateSecret(), salt, info, 32)
     }
 
+    private fun createSetupMarker(store: KeyStore) {
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_HMAC_SHA256, "AndroidKeyStore")
+        val spec = KeyGenParameterSpec.Builder(
+            setupMarkerAlias,
+            KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY
+        )
+            .setKeySize(256)
+            .setDigests(KeyProperties.DIGEST_SHA256)
+            .build()
+        generator.init(spec)
+        generator.generateKey()
+    }
     private fun generate(alias: String, purposes: Int, challenge: ByteArray): KeyPair {
         val generator = KeyPairGenerator.getInstance("EC", "AndroidKeyStore")
         fun spec(strongBox: Boolean) = KeyGenParameterSpec.Builder(alias, purposes)
@@ -173,7 +201,6 @@ class AndroidKeystoreMasterKeyStore(
         val pair = generator.generateKeyPair()
         val info = keyInfo(pair.private)
         if (info.securityLevel != KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT) {
-            keyStore().deleteEntry(alias)
             throw StoreException.UnsupportedHardware()
         }
         return pair
