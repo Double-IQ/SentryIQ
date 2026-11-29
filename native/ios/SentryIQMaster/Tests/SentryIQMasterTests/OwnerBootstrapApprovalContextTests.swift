@@ -18,6 +18,7 @@ final class OwnerBootstrapApprovalContextTests: XCTestCase {
     private func prepared(
         rootPurpose: String = "release-authorisation",
         duplicateRoot: Bool = false,
+        multipleRoots: Bool = false,
         ownerID: String? = nil,
         tamperDigest: Bool = false
     ) throws -> OwnerBootstrapHTTPClient.PreparedBootstrapState {
@@ -30,6 +31,14 @@ final class OwnerBootstrapApprovalContextTests: XCTestCase {
         ]
         var roots = [root]
         if duplicateRoot { roots.append(root) }
+        if multipleRoots {
+            roots.append([
+                "kid": "release-root-2",
+                "alg": "ES256",
+                "public_key_pem": pem(),
+                "purpose": "release-authorisation"
+            ])
+        }
         let bundle: [String: Any] = [
             "type": "SENTRYIQ-TRUST-BUNDLE",
             "owner_id": actualOwner,
@@ -126,4 +135,11 @@ private extension Data {
         }
         self.init(bytes)
     }
+    func testEnumeratesAllEligibleRootsForExplicitOwnerSelection() throws {
+        let ids = try OwnerBootstrapApprovalContext.availableReleaseRootKeyIDs(
+            in: prepared(multipleRoots: true)
+        )
+        XCTAssertEqual(ids, ["release-root-1", "release-root-2"])
+    }
+
 }
