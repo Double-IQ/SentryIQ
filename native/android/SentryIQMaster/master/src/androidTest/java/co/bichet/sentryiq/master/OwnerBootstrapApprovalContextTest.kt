@@ -27,6 +27,7 @@ class OwnerBootstrapApprovalContextTest {
         rootPurpose: String = "release-authorisation",
         duplicateRoot: Boolean = false,
         multipleRoots: Boolean = false,
+        revokeRoot: Boolean = false,
         ownerId: String = "owner-1",
         tamperDigest: Boolean = false
     ): OwnerBootstrapHttpClient.PreparedBootstrapState {
@@ -54,6 +55,11 @@ class OwnerBootstrapApprovalContextTest {
                 .put("signing", JSONObject().put("kid", "master-sign-1").put("alg", "ES256").put("public_key_pem", pem()))
                 .put("key_agreement", JSONObject().put("kid", "master-agree-1").put("alg", "ECDH-ES").put("public_key_pem", pem())))
             .put("release_authorisation", JSONObject().put("keys", roots))
+            .put("revocations", if (revokeRoot) JSONArray().put(
+                JSONObject().put("kid", "release-root-1")
+                    .put("effective_at", "2026-11-01T00:00:00Z")
+                    .put("reason", "test revocation")
+            ) else JSONArray())
         val bytes = bundle.toString().toByteArray(Charsets.UTF_8)
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
         val digestHex = digest.joinToString("") { "%02x".format(it.toInt() and 0xff) }
@@ -151,6 +157,12 @@ class OwnerBootstrapApprovalContextTest {
             context.deviceKeysetDigest,
             OwnerBootstrapApprovalContext.masterKeysetDigestFromCanonicalBundle(candidate.snapshot.canonicalBundle)
         )
+    }
+
+    @Test fun rejectsRevokedReleaseRoot() {
+        assertThrows(IllegalArgumentException::class.java) {
+            OwnerBootstrapApprovalContext.availableReleaseRootKeyIds(prepared(revokeRoot = true))
+        }
     }
 
 }
