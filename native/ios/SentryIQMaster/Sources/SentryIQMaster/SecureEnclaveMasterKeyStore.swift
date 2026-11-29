@@ -95,13 +95,9 @@ public final class SecureEnclaveMasterKeyStore {
         Self.processLock.lock()
         defer { Self.processLock.unlock() }
         do {
-            guard let archive = try readArchive() else {
-                return try hasSetupMarker() ? .incomplete : .absent
-            }
+            if try hasSetupMarker() { return .incomplete }
+            guard let archive = try readArchive() else { return .absent }
             _ = try publicKeySet(from: archive, context: context)
-            // A marker left by a crash after archive persistence is cleared only
-            // after both Secure Enclave keys have been independently reloaded.
-            if try hasSetupMarker() { try clearSetupMarker() }
             return .complete
         } catch {
             return .incomplete
@@ -117,13 +113,11 @@ public final class SecureEnclaveMasterKeyStore {
         Self.processLock.lock()
         defer { Self.processLock.unlock() }
 
+        if try hasSetupMarker() { throw MasterKeyStoreError.incompleteKeyArchive }
         guard let archive = try readArchive() else {
-            if try hasSetupMarker() { throw MasterKeyStoreError.incompleteKeyArchive }
             throw MasterKeyStoreError.incompleteKeyArchive
         }
-        let keyset = try publicKeySet(from: archive, context: context)
-        if try hasSetupMarker() { try clearSetupMarker() }
-        return keyset
+        return try publicKeySet(from: archive, context: context)
     }
 
     /// Explicit first-run creation. The caller must only invoke this after the
@@ -137,12 +131,10 @@ public final class SecureEnclaveMasterKeyStore {
         Self.processLock.lock()
         defer { Self.processLock.unlock() }
 
-        if let existing = try readArchive() {
-            let keyset = try publicKeySet(from: existing, context: context)
-            if try hasSetupMarker() { try clearSetupMarker() }
-            return keyset
-        }
         if try hasSetupMarker() { throw MasterKeyStoreError.incompleteKeyArchive }
+        if let existing = try readArchive() {
+            return try publicKeySet(from: existing, context: context)
+        }
         try writeSetupMarker()
 
         // Leave the marker in place on every failure. A key may have been
