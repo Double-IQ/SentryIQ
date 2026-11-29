@@ -1,6 +1,6 @@
 # Phase 3.1 — Native authenticated-session bridge integration
 
-**Status:** Android companion WebView shell and library bridge primitives are present on the Phase 3.1 branch; consuming-app authentication lifecycle remains incomplete. The shell's initial Android compile failure and corrective change are recorded in the governing implementation plan; the correction awaits a passing CI rerun. Static review confirms the Activity currently copies the named cookie and updates a status label only: it does not instantiate `OwnerBootstrapHttpClient`, execute bootstrap requests, establish a trusted post-login state, or invoke the web application's logout flow. `nativeSessionReady` is not consumed elsewhere. The shell is therefore a bridge demonstration, not end-to-end app integration. The Android build correction is committed as `2108bbfca04f02de8616020ff0ceb1633040b6bd`; the first CI attempt was cancelled before compilation and its explicitly re-run Android job is still in progress. See the dated implementation-plan update for the exact workflow evidence.
+**Status:** Android companion WebView shell now has server-authoritative authenticated/locked state detection, a named-cookie bridge, a session/connectivity check, and an explicit CSRF-protected vault-lock action. Android companion build, master unit tests, emulator boot and native TUF FFI instrumentation all pass on CI head `fa8c76c9ecb7b6b8d3b2ef307d4661a1f6b5da9f` (Android workflow `46236987013`, job `141265100340`). The full bootstrap trust/approval journey is not yet invoked from the Activity: its current check fetches and discards a snapshot. iOS has tested library and UIKit approval/bootstrap components but no consuming-app WebView lifecycle entrypoint. Therefore Phase 3.1 remains open; the bridge is not end-to-end app integration.
 **Scope:** Transfer the current authenticated SentryIQ web session to the native bootstrap HTTP client without exposing the PHP session cookie to JavaScript.
 
 ## Server-side session-cookie identifier
@@ -116,3 +116,23 @@ a successful web logout.
 This is a user-triggered lock, not a background logout, and does not bypass the
 server's CSRF check. App stop/destruction still clears only the native cookie;
 it intentionally does not silently lock the web vault.
+
+
+## 2026-11-29 CI verification of session bridge and native cores
+
+At branch head `fa8c76c9ecb7b6b8d3b2ef307d4661a1f6b5da9f`, Android Master Adapter workflow
+`46236987013` passed all steps, including Android companion application build,
+master unit tests, x86_64 emulator boot and native TUF FFI instrumentation
+(job `141265100340`). iOS Master Core workflow `46236987025` passed the
+XCFramework/core builds, UIKit approval/bootstrap simulator compilation and
+iOS companion tests (job `141265104635`). Native TUF Core workflow
+`46236987056` passed Rust formatting/tests, shared library build and
+Kotlin/Swift binding generation.
+
+The Activity's "Lock SentryIQ vault" action submits the web app's existing
+same-origin CSRF-protected lock request. This is not a general logout
+integration: the user-triggered lock path is implemented, while explicit
+logout/session-expiry lifecycle handling and end-to-end native approval
+orchestration remain outstanding. CI success does not replace physical-device
+Secure Enclave/StrongBox qualification or private-runtime/production
+acceptance.
