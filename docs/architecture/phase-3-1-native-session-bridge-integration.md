@@ -328,3 +328,42 @@ step is a native flow controller that composes the provider, read-only existing
 master-key load, explicit root choice, fingerprint prompt and orchestrator.
 Missing provider configuration or missing/incomplete master identity must stop
 the flow without generating keys or accepting trust.
+
+
+## 2026-11-29 native bootstrap flow composition
+
+Android now has `OwnerBootstrapFlowController`, which composes the
+application-owned runtime provider, protected trust store, read-only load of
+the existing Android Keystore master identity, verified snapshot/challenge
+orchestrator, explicit release-root selection, bundle-derived approval
+context, fingerprint/biometric prompt, and server-receipt-gated trust
+persistence. It compares the candidate bundle's master-keyset digest to the
+existing device identity before presenting approval. It never creates or
+repairs master keys.
+
+The Android Activity now has a separate **Start owner bootstrap** action. It
+requires the consuming Application to implement
+`OwnerBootstrapRuntimeConfigurationProvider`; if no provider or no provisioned
+configuration exists, it stops before fetching or accepting trust. It also
+requires an authenticated same-origin session. A missing/incomplete master
+identity, keyset mismatch, owner cancellation, or any verification/approval
+failure leaves trust state unchanged.
+
+Commits:
+`a4dbc3b6a5e402712a0dcf3fd0ecef2bd87957c7`,
+`9bb820ab95c00e6dd1d6c092e3159604d50cff94`,
+`d4ecc47b573d0fa69a6e7c90ee2c9e4099f00f3d`.
+
+iOS now has library-level `OwnerBootstrapFlowCoordinator`. The consuming app
+supplies an authenticated `OwnerBootstrapHTTPClient`, runtime configuration
+provider and root-selection UI. The coordinator loads existing Secure Enclave
+keys only, verifies the candidate keyset digest, presents the existing
+fingerprint/biometric approval UI and completes through the orchestrator.
+Commit: `84e19f40c1734dcb2909e8a542d908daf3f1285a`.
+
+This is not production activation. The Android consuming Application has not
+provided independently provisioned configuration, and the repository has no
+iOS consuming-app target. The Android/iOS flow code and tests are awaiting the
+native CI results at head
+`84e19f40c1734dcb2909e8a542d908daf3f1285a`. No platform test pass is claimed
+until those jobs finish.
