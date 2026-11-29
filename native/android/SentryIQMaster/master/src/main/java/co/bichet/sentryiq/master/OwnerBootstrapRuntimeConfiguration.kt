@@ -106,7 +106,10 @@ class OwnerBootstrapRuntimeConfiguration private constructor(
 }
 
 /** Application-owned source of independently provisioned bootstrap configuration. */
-fun interface OwnerBootstrapRuntimeConfigurationProvider {
+interface OwnerBootstrapRuntimeConfigurationProvider {
     /** Null means the application has not provisioned bootstrap trust; callers must fail closed. */
     fun load(): OwnerBootstrapRuntimeConfiguration?
+
+    /** Must come from durable owner/device continuity evidence, never from key absence alone. */
+    fun identityContinuityStatus(): IdentityContinuityStatus
 }
