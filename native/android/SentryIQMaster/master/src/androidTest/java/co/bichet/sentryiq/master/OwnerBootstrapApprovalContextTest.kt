@@ -144,4 +144,13 @@ class OwnerBootstrapApprovalContextTest {
         assertEquals(listOf("release-root-1", "release-root-2"), ids)
     }
 
+    @Test fun derivesSameMasterKeysetDigestForPendingAndAcceptedBundles() {
+        val candidate = prepared()
+        val context = OwnerBootstrapApprovalContext.fromVerifiedCandidate(candidate, "release-root-1")
+        assertEquals(
+            context.deviceKeysetDigest,
+            OwnerBootstrapApprovalContext.masterKeysetDigestFromCanonicalBundle(candidate.snapshot.canonicalBundle)
+        )
+    }
+
 }
