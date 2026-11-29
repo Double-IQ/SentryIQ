@@ -59,12 +59,7 @@ class OwnerBootstrapOrchestrator(
         proof: OwnerFingerprintApprovalCeremony.ApprovalProof
     ): OwnerBootstrapHttpClient.VerifiedBootstrapState {
         requireChallengeBinding(pending.prepared.snapshot, pending.challenge)
-        if (!MessageDigest.isEqual(proof.challenge, pending.challenge.bytes) ||
-            proof.bundleFingerprint != pending.challenge.bundleSha256 ||
-            proof.purpose != pending.challenge.purpose ||
-            proof.expiresAt.toLong() != pending.challenge.expiresAt) {
-            throw OrchestrationException("Owner proof does not belong to this pending bootstrap challenge.")
-        }
+        requireProofBinding(pending.challenge, proof)
         val (_, verified) = client.submitApprovalAndPersist(
             proof,
             pending.challenge,
@@ -76,6 +71,17 @@ class OwnerBootstrapOrchestrator(
     }
 
     companion object {
+        internal fun requireProofBinding(
+            challenge: OwnerBootstrapHttpClient.Challenge,
+            proof: OwnerFingerprintApprovalCeremony.ApprovalProof
+        ) {
+            if (!MessageDigest.isEqual(proof.challenge, challenge.bytes) ||
+                proof.bundleFingerprint != challenge.bundleSha256 ||
+                proof.purpose != challenge.purpose ||
+                proof.expiresAt.toLong() != challenge.expiresAt) {
+                throw OrchestrationException("Owner proof does not belong to this pending bootstrap challenge.")
+            }
+        }
         internal fun requireChallengeBinding(
             snapshot: OwnerBootstrapHttpClient.Snapshot,
             challenge: OwnerBootstrapHttpClient.Challenge,
