@@ -477,3 +477,26 @@ durable continuity evidence.
 See `phase-3-2-master-identity-creation-contract.md` for the full acceptance
 contract and implementation evidence. No production keys or trust roots have
 been generated or provisioned by this work.
+
+
+## Phase 3.2 interrupted identity setup is recovery-required
+
+Both native keystores now persist an in-progress marker before the first master
+key is generated. The marker is not a completed-identity flag. It is removed
+only after both keys are independently reloaded and qualified.
+
+Android uses a separate HMAC alias in Android Keystore. It no longer deletes
+surviving master-key aliases on failure. While the marker exists, lifecycle
+status is incomplete and load, signing and ECDH are blocked. iOS uses a
+ThisDeviceOnly Keychain marker before Secure Enclave key creation; while it
+exists, lifecycle status is incomplete and load/sign/key-agreement are blocked.
+Neither platform automatically clears an interrupted marker or regenerates
+keys. Recovery/replacement remains a separate owner-authorized procedure.
+
+Android implementation commit: `f2e9d8c021d65074244c15a5f8f0d2e6fc624485`.
+iOS implementation commit: `b7afe2cf5e7b059a868d00243a2fdeef6e0d13ac`.
+
+Native TUF Core passed on code head `b7afe2cf5e7b059a868d00243a2fdeef6e0d13ac`.
+Android Master Adapter and iOS Master Core were still building at last poll;
+platform compilation and tests are pending. Physical-device interruption and
+recovery tests remain outstanding.
