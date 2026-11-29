@@ -10,7 +10,7 @@ class OwnerMasterIdentitySetupCoordinatorTest {
 
     @Test fun confirmationTokenIsSingleUse() {
         val coordinator = coordinator()
-        val token = coordinator.issueConfirmationTokenAfterOwnerAction(nowEpochSeconds = 1_000)
+        val token = coordinator.issueConfirmationToken(nowEpochSeconds = 1_000)
         coordinator.consumeConfirmationToken(token, nowEpochSeconds = 1_001)
         assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
             coordinator.consumeConfirmationToken(token, nowEpochSeconds = 1_002)
