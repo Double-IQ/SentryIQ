@@ -72,7 +72,18 @@ public final class OwnerBootstrapFlowCoordinator {
                 case .failure(let error):
                     completion(.failure(error))
                 case .success(.alreadyTrusted(let verified)):
-                    completion(.success(verified))
+                    do {
+                        let acceptedKeysetDigest = try OwnerBootstrapApprovalContext.masterKeysetDigest(
+                            fromCanonicalBundle: verified.trustState.bundle
+                        )
+                        guard acceptedKeysetDigest == localDigest else {
+                            completion(.failure(FlowError.candidateMasterKeysetMismatch))
+                            return
+                        }
+                        completion(.success(verified))
+                    } catch {
+                        completion(.failure(error))
+                    }
                 case .success(.awaitingOwnerApproval(let prepared, let challenge)):
                     let rootIDs: [String]
                     do {
