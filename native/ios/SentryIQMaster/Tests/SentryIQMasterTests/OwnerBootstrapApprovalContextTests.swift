@@ -19,6 +19,7 @@ final class OwnerBootstrapApprovalContextTests: XCTestCase {
         rootPurpose: String = "release-authorisation",
         duplicateRoot: Bool = false,
         multipleRoots: Bool = false,
+        revokeRoot: Bool = false,
         ownerID: String? = nil,
         tamperDigest: Bool = false
     ) throws -> OwnerBootstrapHTTPClient.PreparedBootstrapState {
@@ -48,7 +49,12 @@ final class OwnerBootstrapApprovalContextTests: XCTestCase {
                 "signing": ["kid": "master-sign-1", "alg": "ES256", "public_key_pem": pem()],
                 "key_agreement": ["kid": "master-agree-1", "alg": "ECDH-ES", "public_key_pem": pem()]
             ],
-            "release_authorisation": ["keys": roots]
+            "release_authorisation": ["keys": roots],
+            "revocations": revokeRoot ? [[
+                "kid": "release-root-1",
+                "effective_at": "2026-11-01T00:00:00Z",
+                "reason": "test revocation"
+            ]] : []
         ]
         let bytes = try JSONSerialization.data(withJSONObject: bundle, options: [.sortedKeys])
         let digest = Data(SHA256.hash(data: bytes))
@@ -151,6 +157,12 @@ private extension Data {
             context.deviceKeysetDigest,
             try OwnerBootstrapApprovalContext.masterKeysetDigest(fromCanonicalBundle: candidate.snapshot.canonicalBundle)
         )
+    }
+
+    func testRejectsRevokedReleaseRoot() throws {
+        XCTAssertThrowsError(try OwnerBootstrapApprovalContext.availableReleaseRootKeyIDs(
+            in: prepared(revokeRoot: true)
+        ))
     }
 
 }
