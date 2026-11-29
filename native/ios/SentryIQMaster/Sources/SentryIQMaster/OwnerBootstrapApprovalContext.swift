@@ -39,14 +39,17 @@ public struct OwnerBootstrapApprovalContext {
         guard let bundle = try? JSONSerialization.jsonObject(with: snapshot.canonicalBundle) as? [String: Any],
               bundle["owner_id"] as? String == snapshot.ownerID,
               let release = bundle["release_authorisation"] as? [String: Any],
-              let keys = release["keys"] as? [[String: Any]] else {
+              let keys = release["keys"] as? [[String: Any]],
+              let revocations = bundle["revocations"] as? [[String: Any]] else {
             throw ContextError.invalidBundle
         }
+        let revokedIDs = Set(revocations.compactMap { $0["kid"] as? String })
         var ids = [String]()
         for key in keys {
             guard let id = key["kid"] as? String,
                   !id.isEmpty,
                   !ids.contains(id),
+                  !revokedIDs.contains(id),
                   key["alg"] as? String == "ES256",
                   key["purpose"] as? String == "release-authorisation",
                   let pem = key["public_key_pem"] as? String,
@@ -90,6 +93,9 @@ public struct OwnerBootstrapApprovalContext {
         rootKeyID: String
     ) throws -> OwnerBootstrapApprovalContext {
         let snapshot = prepared.snapshot
+        guard try availableReleaseRootKeyIDs(in: prepared).contains(rootKeyID) else {
+            throw ContextError.invalidRootRole
+        }
         let bundleDigest = Data(SHA256.hash(data: snapshot.canonicalBundle))
         let bundleHex = bundleDigest.map { String(format: "%02x", $0) }.joined()
         guard bundleHex == snapshot.bundleSHA256,
