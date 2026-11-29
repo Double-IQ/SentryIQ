@@ -17,6 +17,18 @@ This plan supersedes the former Cloudflare Node A operational deployment plan. I
 - A design statement or passing unit test is not proof of host isolation or production acceptance.
 - The master phone is the sole normal device-enrolment authority. Emergency replacement uses the offline recovery ceremony.
 
+## Verification ledger and no-repeat-work rule
+
+The plan is the source of truth for completed implementation and verification. Before starting a task, check its recorded code commits, test coverage, workflow results, and remaining acceptance gates. Do not restart a completed task merely because it appears in the next-step list or because a new chat/session has begun.
+
+- Treat an implementation item as complete only to the level supported by its recorded evidence. Keep implementation, CI verification, real-device/host qualification, and owner acceptance as distinct statuses.
+- Record the exact commit SHA, workflow/run and job, test matrix, and outcome for each meaningful verification. A passing result applies to the commit actually tested; it is not silently carried forward to changed code.
+- Rerun only the checks affected by new code/configuration changes, checks required by the relevant acceptance gate, or checks whose prior result is absent, cancelled, failed, or otherwise invalid. Do not rerun the entire matrix by habit when a focused check is sufficient.
+- If a new commit changes no code covered by a check (for example, a documentation-only update), retain the existing code-test evidence and do not repeat those tests solely because the branch head moved.
+- When a required full CI matrix must run on a new head, mark it as **revalidation**, not new implementation progress. Do not count repeated compilation, unchanged regression tests, or polling workflow status as completion of outstanding Phase 3.1 functionality.
+- Before reporting progress, compare the current branch head and changed files against the last verified commit. State clearly what is new work, what is revalidation, and what remains unfinished. Never describe an unchanged task as newly completed.
+- If a previously completed check must be repeated, record the reason and link it to the specific changed code or acceptance requirement. Once it passes for the relevant code, carry that evidence forward until relevant code changes.
+
 ## Phase 0 — Freeze and reconcile the architecture
 - [x] 0.1 Record canonical origin as `https://sentryiq.bichet.co.za`.
 - [x] 0.2 Record SentryIQ as the application at that origin; HelioHost is the separate security node, not the application host and not a second full SentryIQ installation.
