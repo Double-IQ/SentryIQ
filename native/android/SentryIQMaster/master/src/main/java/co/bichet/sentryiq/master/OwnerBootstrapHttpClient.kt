@@ -144,7 +144,7 @@ class OwnerBootstrapHttpClient(
         data class AlreadyAccepted internal constructor(val verified: VerifiedBootstrapState) : BootstrapResult()
     }
 
-    class ClientException(message: String, cause: Throwable? = null) : Exception(message, cause)
+    class ClientException(message: String, cause: Throwable? = null, val httpStatus: Int? = null) : Exception(message, cause)
 
     private val endpoint: URL
 
@@ -530,7 +530,7 @@ class OwnerBootstrapHttpClient(
                 if (name != null && values != null) responseHeaders[name] = values
             }
             cookies.put(URI(requestUrl.toString()), responseHeaders)
-            if (status != 200) throw ClientException("Bootstrap endpoint returned HTTP $status.")
+            if (status != 200) throw ClientException("Bootstrap endpoint returned HTTP $status.", httpStatus = status)
             val contentType = connection.contentType ?: ""
             if (!contentType.lowercase().startsWith("application/json")) {
                 throw ClientException("Bootstrap endpoint did not return JSON.")
