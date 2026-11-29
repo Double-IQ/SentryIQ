@@ -25,6 +25,39 @@ data class OwnerBootstrapApprovalContext(
             "3059301306072a8648ce3d020106082a8648ce3d03010703420004"
         )
 
+        /** Enumerate every eligible release root; callers must present the choice to the owner. */
+        fun availableReleaseRootKeyIds(
+            prepared: OwnerBootstrapHttpClient.PreparedBootstrapState
+        ): List<String> {
+            val snapshot = prepared.snapshot
+            val digest = sha256(snapshot.canonicalBundle)
+            require(hex(digest) == snapshot.bundleSha256 &&
+                MessageDigest.isEqual(digest, prepared.anchor.bundleSha256) &&
+                prepared.anchor.ownerId == snapshot.ownerId &&
+                prepared.anchor.sequence.toString() == snapshot.sequence) {
+                "Candidate bundle is not bound to the verified registry anchor."
+            }
+            require(listOf("root.json", "timestamp.json", "snapshot.json", "targets.json")
+                .all { it in prepared.verifiedTufMetadata })
+            val bundle = JSONObject(snapshot.canonicalBundle.toString(Charsets.UTF_8))
+            require(bundle.optString("owner_id") == snapshot.ownerId)
+            val keys = bundle.getJSONObject("release_authorisation").getJSONArray("keys")
+            val ids = mutableListOf<String>()
+            for (index in 0 until keys.length()) {
+                val key = keys.getJSONObject(index)
+                val id = key.getString("kid")
+                require(id.isNotBlank() && id !in ids) { "Release root key IDs are missing or duplicated." }
+                require(key.optString("alg") == "ES256" &&
+                    key.optString("purpose") == "release-authorisation") {
+                    "Release-authorisation key has an unsupported algorithm or purpose."
+                }
+                decodeP256Spki(key.getString("public_key_pem"))
+                ids += id
+            }
+            require(ids.isNotEmpty()) { "No release-authorisation root is available for owner approval." }
+            return ids.sorted()
+        }
+
         fun fromVerifiedCandidate(
             prepared: OwnerBootstrapHttpClient.PreparedBootstrapState,
             rootKeyId: String
