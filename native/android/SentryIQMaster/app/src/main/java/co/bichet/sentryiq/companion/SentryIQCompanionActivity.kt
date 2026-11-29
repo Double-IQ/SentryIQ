@@ -1,6 +1,7 @@
 package co.bichet.sentryiq.companion
 
 import android.os.Bundle
+import android.app.AlertDialog
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -12,6 +13,9 @@ import androidx.fragment.app.FragmentActivity
 import co.bichet.sentryiq.master.OwnerBootstrapHttpClient
 import co.bichet.sentryiq.master.OwnerBootstrapFlowController
 import co.bichet.sentryiq.master.OwnerBootstrapRuntimeConfigurationProvider
+import co.bichet.sentryiq.master.MasterKeysetStatus
+import java.security.MessageDigest
+import java.util.Base64
 import java.net.CookieManager
 import java.net.URL
 import java.util.concurrent.Executors
@@ -50,6 +54,10 @@ class SentryIQCompanionActivity : FragmentActivity() {
             text = "Start owner bootstrap"
             setOnClickListener { startOwnerBootstrap() }
         }
+        val setupMaster = Button(this).apply {
+            text = "Set up master device"
+            setOnClickListener { setupMasterIdentity() }
+        }
         val lock = Button(this).apply {
             text = "Lock SentryIQ vault"
             setOnClickListener { lockWebVault() }
@@ -81,6 +89,7 @@ class SentryIQCompanionActivity : FragmentActivity() {
             addView(status)
             addView(checkSession)
             addView(startBootstrap)
+            addView(setupMaster)
             addView(lock)
             addView(webView, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
@@ -187,6 +196,84 @@ class SentryIQCompanionActivity : FragmentActivity() {
         }
     }
 
+    /**
+     * Explicit owner-start operation. It is never invoked automatically on
+     * first launch, restore, missing keys or partial keyset detection.
+     */
+    private fun setupMasterIdentity() {
+        val provider = application as? OwnerBootstrapRuntimeConfigurationProvider
+        if (provider == null) {
+            status.text = "Master identity setup is disabled: no app-owned hardware attestation policy is configured."
+            return
+        }
+        val configuration = try {
+            provider.load() ?: throw IllegalStateException("Independent owner ID, registry pins and TEE policy are not provisioned.")
+        } catch (error: Throwable) {
+            status.text = error.message ?: "Master identity configuration is unavailable."
+            return
+        }
+        val keyStore = configuration.createMasterKeyStore()
+        when (keyStore.lifecycleKeysetStatus()) {
+            MasterKeysetStatus.COMPLETE -> {
+                try {
+                    showMasterIdentity(keyStore.loadExisting())
+                } catch (error: Throwable) {
+                    status.text = "Existing master identity cannot be loaded. Recovery is required."
+                }
+            }
+            MasterKeysetStatus.INCOMPLETE -> {
+                status.text = "Master identity is partial or invalid. Recovery is required; keys will not be regenerated."
+            }
+            MasterKeysetStatus.ABSENT -> {
+                AlertDialog.Builder(this)
+                    .setTitle("Create this device's master identity?")
+                    .setMessage("This creates separate hardware-backed signing and key-agreement keys in Android Keystore. The private keys cannot be exported. Save the displayed public fingerprints in your independent owner record. This action is never repeated automatically.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Create master identity") { _, _ ->
+                        status.text = "Creating hardware-backed master identity…"
+                        bootstrapExecutor.execute {
+                            try {
+                                val keyset = keyStore.createInitialMasterKeyset()
+                                runOnUiThread { showMasterIdentity(keyset) }
+                            } catch (error: Throwable) {
+                                runOnUiThread {
+                                    status.text = error.message?.take(240)
+                                        ?: "Hardware-backed master identity creation failed; no identity was accepted."
+                                }
+                            }
+                        }
+                    }
+                    .show()
+            }
+        }
+    }
+
+    private fun showMasterIdentity(keyset: co.bichet.sentryiq.master.AndroidKeystoreMasterKeyStore.PublicKeySet) {
+        fun fingerprint(pem: String): String {
+            val body = pem.replace("-----BEGIN PUBLIC KEY-----", "")
+                .replace("-----END PUBLIC KEY-----", "")
+                .filterNot(Char::isWhitespace)
+            val der = Base64.getMimeDecoder().decode(body)
+            return MessageDigest.getInstance("SHA-256").digest(der)
+                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        }
+        val message = listOf(
+            "Hardware assurance: ${keyset.hardwareAssurance}",
+            "Signing key ID: ${keyset.signing.kid}",
+            "Signing SPKI SHA-256: ${fingerprint(keyset.signing.publicKeyPem)}",
+            "Key-agreement ID: ${keyset.keyAgreement.kid}",
+            "Key-agreement SPKI SHA-256: ${fingerprint(keyset.keyAgreement.publicKeyPem)}",
+            "Device keyset digest: ${keyset.deviceKeysetDigest}",
+            "",
+            "Record both full public fingerprints independently. No trust root has been accepted by this operation."
+        ).joinToString("\n")
+        AlertDialog.Builder(this)
+            .setTitle("Master identity ready")
+            .setMessage(message)
+            .setPositiveButton("I have recorded the fingerprints", null)
+            .show()
+        status.text = "Hardware-backed master identity exists. Trust-root bootstrap remains a separate owner approval."
+    }
     /**
      * Start the native approval flow only when the consuming Application
      * supplies independently provisioned trust configuration. A missing
