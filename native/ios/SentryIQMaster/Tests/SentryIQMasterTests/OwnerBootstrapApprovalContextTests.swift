@@ -142,4 +142,15 @@ private extension Data {
         XCTAssertEqual(ids, ["release-root-1", "release-root-2"])
     }
 
+    func testDerivesSameMasterKeysetDigestForPendingAndAcceptedBundles() throws {
+        let candidate = try prepared()
+        let context = try OwnerBootstrapApprovalContext.fromVerifiedCandidate(
+            candidate, rootKeyID: "release-root-1"
+        )
+        XCTAssertEqual(
+            context.deviceKeysetDigest,
+            try OwnerBootstrapApprovalContext.masterKeysetDigest(fromCanonicalBundle: candidate.snapshot.canonicalBundle)
+        )
+    }
+
 }
