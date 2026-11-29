@@ -213,6 +213,18 @@ class SentryIQCompanionActivity : FragmentActivity() {
             return
         }
         val keyStore = configuration.createMasterKeyStore()
+        val trustStore = try {
+            configuration.createTrustStateStore(applicationContext)
+        } catch (_: Throwable) {
+            status.text = "Protected trust-state inspection failed. Master identity creation is disabled."
+            return
+        }
+        val continuity = try {
+            provider.identityContinuityStatus()
+        } catch (_: Throwable) {
+            status.text = "Identity continuity evidence is unavailable. Master identity creation is disabled."
+            return
+        }
         when (keyStore.lifecycleKeysetStatus()) {
             MasterKeysetStatus.COMPLETE -> {
                 try {
@@ -225,6 +237,11 @@ class SentryIQCompanionActivity : FragmentActivity() {
                 status.text = "Master identity is partial or invalid. Recovery is required; keys will not be regenerated."
             }
             MasterKeysetStatus.ABSENT -> {
+                if (continuity != co.bichet.sentryiq.master.IdentityContinuityStatus.NEVER_INITIALIZED ||
+                    trustStore.hasStoredStateMaterial()) {
+                    status.text = "Identity continuity is not proven to be first-run, or protected trust material already exists. Recovery is required; keys will not be regenerated."
+                    return
+                }
                 AlertDialog.Builder(this)
                     .setTitle("Create this device's master identity?")
                     .setMessage("This creates separate hardware-backed signing and key-agreement keys in Android Keystore. The private keys cannot be exported. Save the displayed public fingerprints in your independent owner record. This action is never repeated automatically.")
