@@ -645,8 +645,7 @@ public final class OwnerBootstrapHTTPClient {
                   response.url?.scheme?.lowercased() == "https",
                   response.url?.host?.lowercased() == self.endpoint.host?.lowercased(),
                   response.url?.port == self.endpoint.port,
-                  response.url == request.url,
-                  response.mimeType?.lowercased() == "application/json" else {
+                  response.url == request.url else {
                 completion(.failure(ClientError.invalidResponse)); return
             }
             guard response.statusCode == 200 else {
@@ -657,6 +656,9 @@ public final class OwnerBootstrapHTTPClient {
                     completion(.failure(ClientError.httpStatus(response.statusCode)))
                 }
                 return
+            }
+            guard response.mimeType?.lowercased() == "application/json" else {
+                completion(.failure(ClientError.invalidResponse)); return
             }
             guard let data, data.count <= maxResponseBytes,
                   let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
