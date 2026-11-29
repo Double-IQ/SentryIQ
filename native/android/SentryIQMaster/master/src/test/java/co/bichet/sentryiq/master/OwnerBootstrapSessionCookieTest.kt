@@ -78,4 +78,21 @@ class OwnerBootstrapSessionCookieTest {
     fun doesNotAcceptANameOtherThanTheConfiguredSessionCookie() {
         assertNull(OwnerBootstrapHttpClient.extractSessionCookie("PHPSESSID=abcDEF0123456789_-", "OTHER"))
     }
+    @Test
+    fun preservesAuthenticationFailureStatusForSessionExpiryHandling() {
+        val unauthorized = OwnerBootstrapHttpClient.ClientException("HTTP 401", httpStatus = 401)
+        val forbidden = OwnerBootstrapHttpClient.ClientException("HTTP 403", httpStatus = 403)
+        val unavailable = OwnerBootstrapHttpClient.ClientException("HTTP 503", httpStatus = 503)
+
+        assertEquals(401, unauthorized.httpStatus)
+        assertEquals(403, forbidden.httpStatus)
+        assertEquals(503, unavailable.httpStatus)
+    }
+
+    @Test
+    fun transportErrorsWithoutHttpResponseHaveNoStatus() {
+        val failure = OwnerBootstrapHttpClient.ClientException("Connection timed out")
+        assertNull(failure.httpStatus)
+    }
+
 }
