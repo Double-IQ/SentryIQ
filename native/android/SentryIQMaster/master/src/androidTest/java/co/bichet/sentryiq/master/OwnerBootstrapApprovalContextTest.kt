@@ -29,6 +29,7 @@ class OwnerBootstrapApprovalContextTest {
         multipleRoots: Boolean = false,
         revokeRoot: Boolean = false,
         ownerId: String = "owner-1",
+        bundleOwnerId: String = ownerId,
         tamperDigest: Boolean = false
     ): OwnerBootstrapHttpClient.PreparedBootstrapState {
         val rootPem = pem()
@@ -48,7 +49,7 @@ class OwnerBootstrapApprovalContextTest {
         )
         val bundle = JSONObject()
             .put("type", "SENTRYIQ-TRUST-BUNDLE")
-            .put("owner_id", ownerId)
+            .put("owner_id", bundleOwnerId)
             .put("expires_at", "2026-12-01T00:00:00Z")
             .put("master_keyset", JSONObject()
                 .put("hardware_assurance", "android-strongbox")
@@ -132,7 +133,7 @@ class OwnerBootstrapApprovalContextTest {
     @Test fun rejectsOwnerOrBundleDigestSubstitution() {
         assertThrows(IllegalArgumentException::class.java) {
             OwnerBootstrapApprovalContext.fromVerifiedCandidate(
-                prepared(ownerId = "other-owner"),
+                prepared(bundleOwnerId = "other-owner"),
                 "release-root-1"
             )
         }
