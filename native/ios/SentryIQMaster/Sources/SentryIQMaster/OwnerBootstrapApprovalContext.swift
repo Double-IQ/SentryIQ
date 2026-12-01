@@ -3,7 +3,7 @@ import Foundation
 
 /// Display and signing context derived only from a verified candidate bundle.
 public struct OwnerBootstrapApprovalContext {
-    public let rootDetails: OwnerFingerprintApprovalPresenter.RootDetails
+    public let rootDetails: OwnerFingerprintApprovalRootDetails
     public let rootFingerprint: Data
     public let ownerIdentifier: String
     public let canonicalBundle: Data
