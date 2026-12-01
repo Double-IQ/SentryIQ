@@ -130,7 +130,7 @@ public struct OwnerBootstrapApprovalContext {
             throw ContextError.invalidBundle
         }
         let keysetDigest = try masterKeysetDigest(fromCanonicalBundle: snapshot.canonicalBundle)
-        let details = OwnerFingerprintApprovalPresenter.RootDetails(
+        let details = OwnerFingerprintApprovalRootDetails(
             role: "release-authorisation",
             keyID: rootKeyID,
             algorithm: "ES256",
