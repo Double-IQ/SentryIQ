@@ -69,18 +69,8 @@ public final class OwnerBootstrapOrchestrator {
         do {
             try Self.requireChallengeBinding(snapshot: prepared.snapshot, challenge: challenge)
             try Self.requireProofBinding(challenge: challenge, proof: proof)
-            let transportProof = OwnerBootstrapHTTPClient.ApprovalProof(
-                challenge: challenge.value,
-                bundleSHA256: proof.bundleFingerprint,
-                rootRole: proof.rootRole,
-                rootKeyID: proof.rootKeyID,
-                rootFingerprint: proof.rootFingerprint,
-                deviceKeysetDigest: proof.deviceKeysetDigest,
-                purpose: proof.purpose,
-                signature: proof.signature
-            )
             client.submitApproval(
-                transportProof,
+                proof,
                 challenge: challenge,
                 csrfToken: prepared.snapshot.csrfToken,
                 preparedState: prepared,
