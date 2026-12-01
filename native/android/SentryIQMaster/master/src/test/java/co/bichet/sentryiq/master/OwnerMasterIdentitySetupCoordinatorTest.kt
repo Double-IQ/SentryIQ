@@ -19,7 +19,7 @@ class OwnerMasterIdentitySetupCoordinatorTest {
 
     @Test fun confirmationTokenExpiresAtSixtySeconds() {
         val coordinator = coordinator()
-        val token = coordinator.issueConfirmationTokenAfterOwnerAction(nowEpochSeconds = 1_000)
+        val token = coordinator.issueConfirmationToken(nowEpochSeconds = 1_000)
         assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
             coordinator.consumeConfirmationToken(token, nowEpochSeconds = 1_060)
         }
@@ -27,7 +27,7 @@ class OwnerMasterIdentitySetupCoordinatorTest {
 
     @Test fun confirmationTokenCannotBeReboundToAnotherIntentOrExpiry() {
         val coordinator = coordinator()
-        val token = coordinator.issueConfirmationTokenAfterOwnerAction(nowEpochSeconds = 1_000)
+        val token = coordinator.issueConfirmationToken(nowEpochSeconds = 1_000)
         val altered = token.copy(intent = "SENTRYIQ-OTHER-INTENT")
         assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
             coordinator.consumeConfirmationToken(altered, nowEpochSeconds = 1_001)
