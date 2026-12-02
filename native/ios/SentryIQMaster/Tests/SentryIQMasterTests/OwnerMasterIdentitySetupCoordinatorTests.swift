@@ -115,4 +115,36 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
         }
     }
 
+    func testInterruptedSecureEnclaveSetupMarkerRequiresRecovery() throws {
+        guard SecureEnclave.isAvailable else {
+            throw XCTSkip("Secure Enclave is unavailable on this simulator.")
+        }
+        let service = "co.bichet.sentryiq.tests.setup-marker.\\(UUID().uuidString)"
+        let account = "owner-master-keyset-setup-in-progress-v1"
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecUseDataProtectionKeychain as String: true
+        ]
+        defer { SecItemDelete(query as CFDictionary) }
+        var item = query
+        item[kSecValueData as String] = Data(UUID().uuidString.utf8)
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly
+        item[kSecAttrSynchronizable as String] = false
+        let status = SecItemAdd(item as CFDictionary, nil)
+        guard status == errSecSuccess else {
+            throw XCTSkip("Device Keychain cannot create a passcode-bound test marker (status \\(status)).")
+        }
+
+        let keyStore = SecureEnclaveMasterKeyStore(keychainService: service)
+        XCTAssertEqual(keyStore.lifecycleKeysetStatus(), .incomplete)
+        XCTAssertThrowsError(try keyStore.loadExisting()) { error in
+            guard case MasterKeyStoreError.incompleteKeyArchive = error else {
+                return XCTFail("Expected interrupted setup marker to block loading, got \\(error)")
+            }
+        }
+    }
+
+
 }
