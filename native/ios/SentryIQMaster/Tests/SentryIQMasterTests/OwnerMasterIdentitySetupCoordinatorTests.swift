@@ -1,5 +1,6 @@
 import XCTest
 import Security
+import CryptoKit
 @testable import SentryIQMaster
 
 final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
