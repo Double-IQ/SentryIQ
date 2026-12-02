@@ -5,6 +5,93 @@ import LocalAuthentication
 @testable import SentryIQMaster
 
 final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
+
+    private final class StubMasterIdentityKeyStore: OwnerMasterIdentityKeyStore {
+        enum StubError: Error {
+            case creationReached
+            case loadReached
+        }
+
+        var status: MasterKeysetStatus
+        private(set) var createCount = 0
+        private(set) var loadCount = 0
+
+        init(status: MasterKeysetStatus) {
+            self.status = status
+        }
+
+        func lifecycleKeysetStatus() -> MasterKeysetStatus { status }
+
+        func loadExisting() throws -> MasterPublicKeySet {
+            loadCount += 1
+            throw StubError.loadReached
+        }
+
+        func createInitialMasterKeyset() throws -> MasterPublicKeySet {
+            createCount += 1
+            throw StubError.creationReached
+        }
+    }
+
+    private func emptyTrustStateStore() -> ProtectedTrustStateStore {
+        ProtectedTrustStateStore(
+            service: "co.bichet.sentryiq.tests.coordinator.\\(UUID().uuidString)",
+            expectedOwnerID: "owner-1",
+            trustedSignerKeys: []
+        )
+    }
+
+    func testCoordinatorRejectsCompleteIdentityBeforeCallingCreation() {
+        let keyStore = StubMasterIdentityKeyStore(status: .complete)
+        let coordinator = OwnerMasterIdentitySetupCoordinator(keyStore: keyStore)
+        let token = coordinator.issueConfirmationTokenAfterOwnerAction()
+
+        XCTAssertThrowsError(try coordinator.createAfterOwnerConfirmation(
+            token: token,
+            identityContinuity: .neverInitialized,
+            trustStateStore: emptyTrustStateStore()
+        )) { error in
+            guard case OwnerMasterIdentitySetupCoordinator.SetupError.identityAlreadyExists = error else {
+                return XCTFail("Expected complete identity to be rejected before creation, got \\(error)")
+            }
+        }
+        XCTAssertEqual(keyStore.createCount, 0)
+    }
+
+    func testCoordinatorRejectsIncompleteIdentityBeforeCallingCreation() {
+        let keyStore = StubMasterIdentityKeyStore(status: .incomplete)
+        let coordinator = OwnerMasterIdentitySetupCoordinator(keyStore: keyStore)
+        let token = coordinator.issueConfirmationTokenAfterOwnerAction()
+
+        XCTAssertThrowsError(try coordinator.createAfterOwnerConfirmation(
+            token: token,
+            identityContinuity: .neverInitialized,
+            trustStateStore: emptyTrustStateStore()
+        )) { error in
+            guard case OwnerMasterIdentitySetupCoordinator.SetupError.identityIncompleteOrRecoveryRequired = error else {
+                return XCTFail("Expected incomplete identity to require recovery, got \\(error)")
+            }
+        }
+        XCTAssertEqual(keyStore.createCount, 0)
+    }
+
+    func testCoordinatorCallsCreationOnlyAfterAbsentIdentityPassesAllGates() {
+        let keyStore = StubMasterIdentityKeyStore(status: .absent)
+        let coordinator = OwnerMasterIdentitySetupCoordinator(keyStore: keyStore)
+        let token = coordinator.issueConfirmationTokenAfterOwnerAction()
+
+        XCTAssertThrowsError(try coordinator.createAfterOwnerConfirmation(
+            token: token,
+            identityContinuity: .neverInitialized,
+            trustStateStore: emptyTrustStateStore()
+        )) { error in
+            guard case StubMasterIdentityKeyStore.StubError.creationReached = error else {
+                return XCTFail("Expected the isolated key store creation seam to be reached, got \\(error)")
+            }
+        }
+        XCTAssertEqual(keyStore.createCount, 1)
+    }
+
     func testUnknownContinuityCannotCreateMasterIdentity() {
         let coordinator = OwnerMasterIdentitySetupCoordinator()
         let store = ProtectedTrustStateStore(
