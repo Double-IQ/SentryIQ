@@ -76,7 +76,7 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
     }
 
     func testCoordinatorDoesNotCreateWhenProtectedTrustMaterialAlreadyExists() throws {
-        let service = "co.bichet.sentryiq.tests.coordinator-trust-state.\\(UUID().uuidString)"
+        let service = "co.bichet.sentryiq.tests.coordinator-trust-state.\(UUID().uuidString)"
         let account = "accepted-trust-bundle-v1"
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -105,7 +105,7 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
             trustStateStore: trustStore
         )) { error in
             guard case OwnerMasterIdentitySetupCoordinator.SetupError.trustStateAlreadyExists = error else {
-                return XCTFail("Expected existing protected trust material to block creation, got \\(error)")
+                return XCTFail("Expected existing protected trust material to block creation, got \(error)")
             }
         }
         XCTAssertEqual(keyStore.createCount, 0)
