@@ -107,13 +107,26 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
         try {
             val coordinator = OwnerMasterIdentitySetupCoordinator(keyStore)
             val token = coordinator.issueConfirmationTokenAfterOwnerAction()
-            assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
+            val failure = assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
                 coordinator.createAfterOwnerConfirmation(
                     token,
                     IdentityContinuityStatus.UNKNOWN,
                     trustStore
                 )
             }
+            assertTrue(failure.message.orEmpty().contains("continuity"))
+            assertEquals(MasterKeysetStatus.ABSENT, keyStore.lifecycleKeysetStatus())
+
+            val priorCoordinator = OwnerMasterIdentitySetupCoordinator(keyStore)
+            val priorToken = priorCoordinator.issueConfirmationTokenAfterOwnerAction()
+            val priorFailure = assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
+                priorCoordinator.createAfterOwnerConfirmation(
+                    priorToken,
+                    IdentityContinuityStatus.PREVIOUSLY_INITIALIZED,
+                    trustStore
+                )
+            }
+            assertTrue(priorFailure.message.orEmpty().contains("continuity"))
             assertEquals(MasterKeysetStatus.ABSENT, keyStore.lifecycleKeysetStatus())
         } finally {
             isolatedDirectory.deleteRecursively()
@@ -141,13 +154,14 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
             path.writeBytes(byteArrayOf(0x53, 0x49, 0x51))
             val coordinator = OwnerMasterIdentitySetupCoordinator(keyStore)
             val token = coordinator.issueConfirmationTokenAfterOwnerAction()
-            assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
+            val failure = assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
                 coordinator.createAfterOwnerConfirmation(
                     token,
                     IdentityContinuityStatus.NEVER_INITIALIZED,
                     trustStore
                 )
             }
+            assertTrue(failure.message.orEmpty().contains("trust material"))
             assertEquals(MasterKeysetStatus.ABSENT, keyStore.lifecycleKeysetStatus())
         } finally {
             path.delete()
