@@ -294,7 +294,7 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
                         trustStore
                     )
                 }
-                assertTrue(failure.message.orEmpty().contains("already present or incomplete"))
+                assertTrue(failure.message.orEmpty().contains("already exists"))
                 assertEquals(reloaded, reconstructedStore.loadExisting())
                 assertEquals(MasterKeysetStatus.COMPLETE, reconstructedStore.lifecycleKeysetStatus())
             } finally {
