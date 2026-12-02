@@ -292,6 +292,13 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
                 return XCTFail("Expected interrupted setup marker to block loading, got \(error)")
             }
         }
+        XCTAssertThrowsError(try keyStore.createInitialMasterKeyset()) { error in
+            guard case MasterKeyStoreError.incompleteKeyArchive = error else {
+                return XCTFail("Expected interrupted setup marker to block creation/reinitialisation, got \(error)")
+            }
+        }
+        // A rejected retry must not clear the recovery marker.
+        XCTAssertEqual(keyStore.lifecycleKeysetStatus(), .incomplete)
 
         XCTAssertThrowsError(try keyStore.sign(Data("marker-guard".utf8), context: LAContext())) { error in
             guard case MasterKeyStoreError.incompleteKeyArchive = error else {
