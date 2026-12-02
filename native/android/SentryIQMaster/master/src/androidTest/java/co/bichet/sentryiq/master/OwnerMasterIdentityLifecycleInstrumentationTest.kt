@@ -1,6 +1,7 @@
 package co.bichet.sentryiq.master
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.test.platform.app.InstrumentationRegistry
@@ -59,9 +60,14 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
 
     @Test
     fun anyExistingOrCorruptTrustStatePathBlocksFirstRun() {
-        val path = File(context.noBackupFilesDir, "sentryiq-trust-state-v1.bin")
+        val isolatedDirectory = File(context.cacheDir, "identity-lifecycle-${System.nanoTime()}").apply { mkdirs() }
+        val isolatedContext = object : ContextWrapper(context) {
+            override fun getApplicationContext(): Context = this
+            override fun getNoBackupFilesDir(): File = isolatedDirectory
+        }
+        val path = File(isolatedDirectory, "sentryiq-trust-state-v1.bin")
         val store = ProtectedTrustStateStore(
-            context,
+            isolatedContext,
             expectedOwnerId = "lifecycle-test-owner",
             trustedSignerKeys = emptyList()
         )
@@ -93,6 +99,7 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
         } finally {
             path.delete()
             if (original != null && originalWasFile) path.writeBytes(original)
+            isolatedDirectory.deleteRecursively()
         }
     }
 }
