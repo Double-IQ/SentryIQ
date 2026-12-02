@@ -14,7 +14,11 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
             token: token,
             identityContinuity: .unknown,
             trustStateStore: store
-        ))
+        )) { error in
+            guard case OwnerMasterIdentitySetupCoordinator.SetupError.identityContinuityNotEstablished = error else {
+                return XCTFail("Expected unknown continuity to block first-run creation, got \\(error)")
+            }
+        }
         let neverInitializedToken = coordinator.issueConfirmationTokenAfterOwnerAction()
         XCTAssertThrowsError(try coordinator.createAfterOwnerConfirmation(
             token: neverInitializedToken,
@@ -34,7 +38,11 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
             token: token,
             identityContinuity: .previouslyInitialized,
             trustStateStore: store
-        ))
+        )) { error in
+            guard case OwnerMasterIdentitySetupCoordinator.SetupError.identityContinuityNotEstablished = error else {
+                return XCTFail("Expected prior initialization to block regeneration, got \\(error)")
+            }
+        }
     }
 
     func testConfirmationTokenExpiresAndCannotBeReplayed() {
@@ -80,7 +88,7 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
 
 
     func testCorruptTrustStateBlocksIdentityCreationBeforeKeyGeneration() throws {
-        let service = "co.bichet.sentryiq.tests.identity-setup.\\(UUID().uuidString)"
+        let service = "co.bichet.sentryiq.tests.identity-setup.\(UUID().uuidString)"
         let account = "accepted-trust-bundle-v1"
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -107,7 +115,7 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
             trustStateStore: store
         )) { error in
             guard case OwnerMasterIdentitySetupCoordinator.SetupError.trustStateAlreadyExists = error else {
-                return XCTFail("Expected existing corrupt trust material to block first-run creation, got \\(error)")
+                return XCTFail("Expected existing corrupt trust material to block first-run creation, got \(error)")
             }
         }
     }
