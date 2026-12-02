@@ -85,9 +85,7 @@ public final class OwnerMasterIdentitySetupCoordinator {
         trustStateStore: ProtectedTrustStateStore
     ) throws -> OwnerMasterIdentitySetupResult {
         try consumeConfirmationToken(token, nowEpochSeconds: UInt64(Date().timeIntervalSince1970))
-        guard identityContinuity == .neverInitialized else {
-            throw SetupError.identityContinuityNotEstablished
-        }
+        try validateIdentityContinuity(identityContinuity)
         let trustStatePresent = try trustStateStore.hasStoredStateMaterial()
         guard !trustStatePresent else { throw SetupError.trustStateAlreadyExists }
         switch keyStore.lifecycleKeysetStatus() {
@@ -97,6 +95,14 @@ public final class OwnerMasterIdentitySetupCoordinator {
             throw SetupError.identityAlreadyExists
         case .incomplete:
             throw SetupError.identityIncompleteOrRecoveryRequired
+        }
+    }
+
+    /// Shared gate exposed internally so tests can verify the positive first-run case
+    /// without generating real Secure Enclave keys on a device.
+    func validateIdentityContinuity(_ identityContinuity: IdentityContinuityStatus) throws {
+        guard identityContinuity == .neverInitialized else {
+            throw SetupError.identityContinuityNotEstablished
         }
     }
 
