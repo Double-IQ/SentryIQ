@@ -36,6 +36,24 @@ class OwnerMasterIdentitySetupCoordinatorTest {
             coordinator.consumeConfirmationToken(token, nowEpochSeconds = 1_002)
         }
     }
+    @Test fun absentKeysetPassesFirstRunCreationGate() {
+        coordinator().validateKeysetStatusBeforeCreation(MasterKeysetStatus.ABSENT)
+    }
+
+    @Test fun completeKeysetIsRejectedByFirstRunCreationGate() {
+        val error = assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
+            coordinator().validateKeysetStatusBeforeCreation(MasterKeysetStatus.COMPLETE)
+        }
+        org.junit.Assert.assertTrue(error.message!!.contains("already exists"))
+    }
+
+    @Test fun incompleteKeysetRequiresRecoveryAndIsRejectedByFirstRunGate() {
+        val error = assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
+            coordinator().validateKeysetStatusBeforeCreation(MasterKeysetStatus.INCOMPLETE)
+        }
+        org.junit.Assert.assertTrue(error.message!!.contains("recovery"))
+    }
+
     @Test fun onlyNeverInitializedContinuityPassesFirstRunGate() {
         val coordinator = coordinator()
         coordinator.validateIdentityContinuity(IdentityContinuityStatus.NEVER_INITIALIZED)

@@ -56,10 +56,19 @@ class OwnerMasterIdentitySetupCoordinator(
         if (trustStateStore.hasStoredStateMaterial()) {
             throw SetupException("Protected trust material already exists; master identity replacement is forbidden.")
         }
-        if (keyStore.lifecycleKeysetStatus() != MasterKeysetStatus.ABSENT) {
-            throw SetupException("Master identity is already present or incomplete; recovery is required.")
-        }
+        validateKeysetStatusBeforeCreation(keyStore.lifecycleKeysetStatus())
         return keyStore.createInitialMasterKeyset()
+    }
+
+    /** Shared pure gate keeps complete and incomplete identities out of first-run creation. */
+    internal fun validateKeysetStatusBeforeCreation(status: MasterKeysetStatus) {
+        when (status) {
+            MasterKeysetStatus.ABSENT -> Unit
+            MasterKeysetStatus.COMPLETE ->
+                throw SetupException("Master identity already exists; first-run creation is forbidden.")
+            MasterKeysetStatus.INCOMPLETE ->
+                throw SetupException("Master identity is incomplete; recovery is required.")
+        }
     }
 
     /** Shared gate lets unit tests exercise the positive path without creating hardware keys. */
