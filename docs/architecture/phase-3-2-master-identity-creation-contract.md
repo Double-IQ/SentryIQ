@@ -349,3 +349,35 @@ Latest documented branch head: `3af0fe03b83b2facec326ed9a209c33f19fc3ac9`.
 - All 18 PR check runs on this head completed successfully, including native Android/iOS, TUF, bootstrap security, release manifest, gallery security, PHP syntax/JCS and legacy integrity checks.
 
 The Android gate implementation is now CI-verified; the earlier CI-pending note in section 14 is superseded by this section. These hosted results do not establish physical Secure Enclave, StrongBox/TEE attestation, passcode-bound Keychain marker behavior, interrupted key-creation recovery on retail devices, durable continuity-provider integration or production provisioning. Phase 3.2 remains in progress and Phase 3.3 remains gated on Phase 3.2 acceptance.
+
+
+## 17. 2026-12-02 iOS coordinator-path lifecycle tests (CI pending)
+
+Commits `9174320733ef78d2cb1d83e3eab58d7597a6a861` and
+`547195d0377687f4f404bb3557aed651d9cb0df6` introduce an internal
+`OwnerMasterIdentityKeyStore` protocol implemented by
+`SecureEnclaveMasterKeyStore`, plus an internal test initializer. The existing
+public initializer signature remains unchanged. The isolated fake store allows
+tests to exercise `createAfterOwnerConfirmation` without creating hardware keys:
+
+- Complete status: coordinator throws `identityAlreadyExists`; create count is 0.
+- Incomplete status: coordinator throws recovery-required; create count is 0.
+- Absent status: token, continuity and protected-trust-state gates pass, then
+  the fake creation method is reached exactly once and throws its sentinel error.
+
+The tests are present in the current code head
+`547195d0377687f4f404bb3557aed651d9cb0df6`. At the time of this update,
+GitHub reports zero check runs and zero status contexts for that exact head.
+Earlier successful iOS CI only covers the prior pure lifecycle-gate tests; it
+does not verify this coordinator-path test seam. Treat these tests as
+implemented but CI-pending. Static inspection confirms the production Secure
+Enclave store's methods accept the optional LAContext parameter adapted by the
+protocol implementation; this is not a substitute for compiler/test execution.
+
+The Android companion's current application path still requires an app-owned
+runtime configuration and a durable `NEVER_INITIALIZED` continuity provider;
+the default app deliberately lacks these inputs and fails closed. No iOS
+consuming-app target or durable continuity provider is present. Owner-specific
+pins, TEE policy, retail-device Secure Enclave/StrongBox qualification and
+interrupted-creation recovery on actual devices remain open. Phase 3.2 remains
+in progress; do not begin Phase 3.3 until its acceptance gates are met.
