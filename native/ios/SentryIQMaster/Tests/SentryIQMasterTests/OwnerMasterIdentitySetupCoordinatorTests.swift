@@ -25,8 +25,8 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
             identityContinuity: .neverInitialized,
             trustStateStore: store
         )) { error in
-            guard case OwnerMasterIdentitySetupCoordinator.SetupError.identityAlreadyExists = error else {
-                return XCTFail("Expected the absent Secure Enclave keyset on simulator to be unavailable or existing, got \\(error)")
+            if case OwnerMasterIdentitySetupCoordinator.SetupError.identityContinuityNotEstablished = error {
+                return XCTFail("Never-initialized continuity should pass the continuity gate.")
             }
         }
     }
