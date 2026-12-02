@@ -169,4 +169,56 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
         }
     }
 
+    @Test
+    fun absentIdentityRemainsAbsentAfterReadOnlyInspectionAndLoadFailure() {
+        val prefix = "sentryiq.absent-test.${System.nanoTime()}"
+        val store = AndroidKeystoreMasterKeyStore(
+            aliasPrefix = prefix,
+            teeAttestationPolicy = { _, _, _ -> false }
+        )
+        assertEquals(MasterKeysetStatus.ABSENT, store.lifecycleKeysetStatus())
+        assertThrows(AndroidKeystoreMasterKeyStore.StoreException.IncompleteKeyset::class.java) {
+            store.loadExisting()
+        }
+        assertEquals(MasterKeysetStatus.ABSENT, store.lifecycleKeysetStatus())
+    }
+
+    @Test
+    fun onePresentKeyAliasIsIncompleteAndNeverTreatedAsFirstRun() {
+        val prefix = "sentryiq.partial-test.${System.nanoTime()}"
+        val signingAlias = "$prefix.signing.v1"
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        try {
+            val generator = KeyGenerator.getInstance(
+                KeyProperties.KEY_ALGORITHM_HMAC_SHA256,
+                "AndroidKeyStore"
+            )
+            generator.init(
+                KeyGenParameterSpec.Builder(
+                    signingAlias,
+                    KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY
+                ).setKeySize(256).setDigests(KeyProperties.DIGEST_SHA256).build()
+            )
+            generator.generateKey()
+
+            val store = AndroidKeystoreMasterKeyStore(
+                aliasPrefix = prefix,
+                teeAttestationPolicy = { _, _, _ -> false }
+            )
+            assertEquals(MasterKeysetStatus.INCOMPLETE, store.lifecycleKeysetStatus())
+            assertThrows(AndroidKeystoreMasterKeyStore.StoreException.IncompleteKeyset::class.java) {
+                store.loadExisting()
+            }
+            assertThrows(AndroidKeystoreMasterKeyStore.StoreException.IncompleteKeyset::class.java) {
+                store.createInitialMasterKeyset()
+            }
+            assertEquals(MasterKeysetStatus.INCOMPLETE, store.lifecycleKeysetStatus())
+        } finally {
+            keyStore.deleteEntry(signingAlias)
+            keyStore.deleteEntry("$prefix.agreement.v1")
+            keyStore.deleteEntry("$prefix.identity-setup-in-progress.v1")
+        }
+    }
+
+
 }
