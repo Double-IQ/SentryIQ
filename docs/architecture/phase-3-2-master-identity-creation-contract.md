@@ -412,3 +412,42 @@ Secure Enclave/StrongBox hardware, durable app-owned continuity providers,
 owner-supplied production pins/TEE policy, or real-device interrupted-creation
 recovery. Phase 3.2 remains in progress; do not begin Phase 3.3 until its
 remaining acceptance gates are met.
+
+
+## 19. 2026-12-02 Android coordinator-path lifecycle tests (CI pending)
+
+Code commit `a10ba3a11d253e5813a454eb0b7753d4cfb6871a` adds an internal
+`OwnerMasterIdentityKeyStore` adapter seam to the Android
+`OwnerMasterIdentitySetupCoordinator`, preserving its public constructor and
+creation method. The coordinator's production creation path is exercised by
+JVM tests with a fake key store and injected trust-material presence check:
+
+- `coordinatorRejectsCompleteKeysetBeforeCreation` and
+  `coordinatorRejectsIncompleteKeysetBeforeCreation` assert zero creation calls;
+- `coordinatorRejectsUnknownContinuityBeforeTrustOrKeyStoreAccess` proves
+  UNKNOWN continuity short-circuits before querying trust storage;
+- `coordinatorRejectsExistingTrustMaterialBeforeKeyGeneration` proves the
+  presence gate prevents creation;
+- `coordinatorReachesCreationOnlyAfterAllFirstRunGatesPass` proves only the
+  absent + NEVER_INITIALIZED + no-trust-material path reaches creation, exactly
+  once. The fake throws at that boundary; no hardware keys are generated.
+
+The same Android test class also covers single-use confirmation, the 60-second
+expiry boundary, and intent/expiry rebinding. Source and test blob SHAs are
+`23dd4d5d54fe770acc5edace9591221c7f0ee910` and
+`27317e8a84a0fad7fe9aca33d702dcaa10c389ae`, respectively. No PR workflow run
+was returned for the exact code commit during this audit; these new tests are
+implemented but CI-pending. Do not infer success from earlier CI on a different
+code SHA.
+
+This complements the iOS coordinator tests recorded in Sections 17–18, which
+exercise actual isolated Keychain presence including corrupt bytes. Android's
+new test seam injects the presence predicate rather than constructing corrupt
+Android Keystore trust-state bytes; this is coordinator ordering coverage, not
+an end-to-end protected-store corruption test. Physical marker interruption,
+operation blocking and key-store recovery still require hardware-capable device
+execution. Durable consuming-app continuity providers, owner-supplied pins and
+TEE policy, and independent owner/security acceptance remain outstanding.
+
+Phase 3.2 remains in progress. Phase 3.3 pairing must not begin until all
+lifecycle and device qualification gates are closed.
