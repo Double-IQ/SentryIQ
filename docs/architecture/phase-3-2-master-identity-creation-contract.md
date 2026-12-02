@@ -136,3 +136,16 @@ Commits: Android `f2e9d8c021d65074244c15a5f8f0d2e6fc624485`; iOS
 This fail-closed marker design still requires physical-device interruption
 tests and an explicit recovery/replacement procedure. No hardware identity was
 generated during implementation.
+
+
+## 9. 2026-12-02 native CI verification checkpoint
+
+Code head: `e8004b1ae3fb0015a0c2493434a346d2beed96a9`.
+
+- Android Master Adapter workflow run `46842486426`, job `143326338176`: passed. Shared Rust ABI libraries, Android adapter, companion app, unit tests, emulator setup, and `:master:connectedDebugAndroidTest` all completed successfully. The connected instrumentation suite reports 20 tests completed and a successful Gradle build. The Android lifecycle instrumentation source was compiled into the test APK; the available job log reports aggregate test count rather than per-method names.
+- iOS Master Core workflow run `46842486423`, job `143326336987`: passed. Shared Rust XCFramework, core build, UIKit simulator compilation, and companion test suite passed; XCTest reports 67 tests with 0 failures.
+- Additional passing workflows on the same SHA: Gallery Security `46842486276`, Release Manifest `46842486244`, PHP JCS `46842486408`, Legacy Integrity `46842486202`, Phase 3.1 Bootstrap Security `46842486404`, PHP Syntax `46842486316`, and Native TUF Core `46842486681`.
+- Android test correction: `20ed45e` supplies a valid EC peer key so the interrupted-setup test reaches the intended incomplete-keyset guard rather than failing during peer-key parsing.
+- iOS test correction: `e8004b1` preserves the trusted owner/anchor in the fixture while substituting only the bundle owner, exercising the intended owner-binding rejection.
+
+These hosted CI results do not replace physical-device interruption/recovery tests or establish actual StrongBox/TEE/Secure Enclave hardware qualification. No production identity or trust material was generated. Phase 3.2 remains in progress pending the remaining lifecycle matrix and device-level qualification. Phase 3.3 pairing must not begin until Phase 3.2 acceptance gates are closed.
