@@ -36,4 +36,15 @@ class OwnerMasterIdentitySetupCoordinatorTest {
             coordinator.consumeConfirmationToken(token, nowEpochSeconds = 1_002)
         }
     }
+    @Test fun onlyNeverInitializedContinuityPassesFirstRunGate() {
+        val coordinator = coordinator()
+        coordinator.validateIdentityContinuity(IdentityContinuityStatus.NEVER_INITIALIZED)
+        assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
+            coordinator.validateIdentityContinuity(IdentityContinuityStatus.UNKNOWN)
+        }
+        assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
+            coordinator.validateIdentityContinuity(IdentityContinuityStatus.PREVIOUSLY_INITIALIZED)
+        }
+    }
+
 }
