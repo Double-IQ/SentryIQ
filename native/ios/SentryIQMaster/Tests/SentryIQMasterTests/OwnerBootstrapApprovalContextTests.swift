@@ -126,21 +126,7 @@ final class OwnerBootstrapApprovalContextTests: XCTestCase {
             prepared(tamperDigest: true), rootKeyID: "release-root-1"
         ))
     }
-}
 
-private extension Data {
-    init?(hex: String) {
-        guard hex.count.isMultiple(of: 2) else { return nil }
-        var bytes = [UInt8]()
-        var index = hex.startIndex
-        while index < hex.endIndex {
-            let next = hex.index(index, offsetBy: 2)
-            guard let byte = UInt8(hex[index..<next], radix: 16) else { return nil }
-            bytes.append(byte)
-            index = next
-        }
-        self.init(bytes)
-    }
     func testEnumeratesAllEligibleRootsForExplicitOwnerSelection() throws {
         let ids = try OwnerBootstrapApprovalContext.availableReleaseRootKeyIDs(
             in: prepared(multipleRoots: true)
@@ -164,5 +150,19 @@ private extension Data {
             in: prepared(revokeRoot: true)
         ))
     }
+}
 
+private extension Data {
+    init?(hex: String) {
+        guard hex.count.isMultiple(of: 2) else { return nil }
+        var bytes = [UInt8]()
+        var index = hex.startIndex
+        while index < hex.endIndex {
+            let next = hex.index(index, offsetBy: 2)
+            guard let byte = UInt8(hex[index..<next], radix: 16) else { return nil }
+            bytes.append(byte)
+            index = next
+        }
+        self.init(bytes)
+    }
 }
