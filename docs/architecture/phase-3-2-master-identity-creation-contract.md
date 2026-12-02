@@ -381,3 +381,21 @@ consuming-app target or durable continuity provider is present. Owner-specific
 pins, TEE policy, retail-device Secure Enclave/StrongBox qualification and
 interrupted-creation recovery on actual devices remain open. Phase 3.2 remains
 in progress; do not begin Phase 3.3 until its acceptance gates are met.
+
+
+## 18. Protected trust-state gate exercised through the iOS coordinator (CI pending)
+
+Commit `d6e75c6a322462ad11c23461c9bb12964fdaaa8a`, corrected by
+`2628dda5ca1af30df315409506ae333e662198e4`, adds
+`testCoordinatorDoesNotCreateWhenProtectedTrustMaterialAlreadyExists`.
+The test writes corrupt-but-present protected Keychain material under an
+isolated service, supplies an absent fake keyset and valid first-run continuity,
+then calls `createAfterOwnerConfirmation`. It expects
+`trustStateAlreadyExists` and verifies the fake key store's create count stays
+zero. This checks the actual coordinator ordering: existing protected trust
+material blocks key generation even when the stored payload is corrupt. The
+fake key store means no Secure Enclave keys are generated.
+
+Latest code head: `2628dda5ca1af30df315409506ae333e662198e4`. The newly added
+iOS coordinator seam tests and this protected-trust guard test are implemented
+but remain CI-pending; no passing run for this exact code has been observed.
