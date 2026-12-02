@@ -15,8 +15,9 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
             identityContinuity: .unknown,
             trustStateStore: store
         ))
+        let neverInitializedToken = coordinator.issueConfirmationTokenAfterOwnerAction()
         XCTAssertThrowsError(try coordinator.createAfterOwnerConfirmation(
-            token: token,
+            token: neverInitializedToken,
             identityContinuity: .neverInitialized,
             trustStateStore: store
         ))
@@ -75,6 +76,40 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
             trustedSignerKeys: []
         )
         XCTAssertTrue(try store.hasStoredStateMaterial())
+    }
+
+
+    func testCorruptTrustStateBlocksIdentityCreationBeforeKeyGeneration() throws {
+        let service = "co.bichet.sentryiq.tests.identity-setup.\\(UUID().uuidString)"
+        let account = "accepted-trust-bundle-v1"
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        defer { SecItemDelete(query as CFDictionary) }
+
+        var item = query
+        item[kSecValueData as String] = Data([0x00, 0xFF, 0x13])
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        XCTAssertEqual(SecItemAdd(item as CFDictionary, nil), errSecSuccess)
+
+        let store = ProtectedTrustStateStore(
+            service: service,
+            expectedOwnerID: "owner-1",
+            trustedSignerKeys: []
+        )
+        let coordinator = OwnerMasterIdentitySetupCoordinator()
+        let token = coordinator.issueConfirmationTokenAfterOwnerAction()
+        XCTAssertThrowsError(try coordinator.createAfterOwnerConfirmation(
+            token: token,
+            identityContinuity: .neverInitialized,
+            trustStateStore: store
+        )) { error in
+            guard case OwnerMasterIdentitySetupCoordinator.SetupError.trustStateAlreadyExists = error else {
+                return XCTFail("Expected existing corrupt trust material to block first-run creation, got \\(error)")
+            }
+        }
     }
 
 }
