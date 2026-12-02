@@ -295,3 +295,42 @@ complete-keyset instrumentation assertion to match the more precise
 `already exists` coordinator error emitted by the new gate. This was found in
 the post-change test audit and corrected before CI verification. The combined
 Android lifecycle change is still pending CI.
+
+
+## 15. 2026-12-02 Android deterministic keyset lifecycle gate (CI pending)
+
+Android commit `fab35e2415ab8065954fbcb2ac986737682d589b` routes the
+coordinator's production pre-creation decision through the internal pure
+`validateKeysetStatusBeforeCreation` gate, shared by production and unit tests:
+
+- `ABSENT` permits first-run creation to continue;
+- `COMPLETE` is rejected as an already-existing identity;
+- `INCOMPLETE` is rejected and requires recovery, never regeneration.
+
+Added unit tests (no Android Keystore keys are generated):
+
+- `absentKeysetPassesFirstRunCreationGate`
+- `completeKeysetIsRejectedByFirstRunCreationGate`
+- `incompleteKeysetRequiresRecoveryAndIsRejectedByFirstRunGate`
+
+The follow-up commit `fab35e2415ab8065954fbcb2ac986737682d589b` also aligns
+the existing complete-keyset instrumentation assertion with the coordinator's
+more precise `already exists` error. These Android changes are present in the
+current branch head `6f04c17ab13f5f7c5c51dbae37d49eb768d4026d`, but no Actions
+run for that Android code commit was visible at this checkpoint. The new
+Android gate tests are therefore implementation-complete but CI-pending.
+
+The iOS gate on commit `22684e6b015e4eda7fe1d9045dcde8e22dc59d2f` is verified:
+iOS Master Core run `46871213979`, job `143425577802`, passed with 74 tests,
+0 failures and 1 simulator-only skip. All three iOS absent/complete/incomplete
+gate tests passed. The interrupted Secure Enclave marker test was skipped
+because simulator Keychain could not create the passcode-bound ThisDeviceOnly
+marker (OSStatus `-34018`). Android Master Adapter run `46871214015`, job
+`143425610306`, passed on that same head; the hardware-keyset instrumentation
+test was skipped because the hosted emulator had no secure lock screen.
+
+Neither hosted workflow establishes physical Secure Enclave, StrongBox/TEE
+attestation, passcode-bound Keychain marker behavior, interrupted-creation
+recovery on retail hardware, durable identity continuity, or production
+provisioning. Phase 3.2 remains in progress; Phase 3.3 remains gated on Phase
+3.2 acceptance.
