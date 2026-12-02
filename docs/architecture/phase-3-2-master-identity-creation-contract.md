@@ -263,3 +263,26 @@ consuming-app target. The skipped device-dependent tests remain explicit
 qualification items. No production identity, keys or trust material were
 generated. Phase 3.2 remains in progress and Phase 3.3 remains gated on Phase
 3.2 acceptance.
+
+
+## 14. 2026-12-02 Android deterministic keyset lifecycle gate (CI pending)
+
+Commit: `c7c920c69b474b5fedaaf47a8972f8e472e2884c`.
+
+The Android coordinator now routes its production pre-creation decision
+through the internal pure `validateKeysetStatusBeforeCreation` gate:
+
+- `ABSENT` permits first-run creation to continue;
+- `COMPLETE` is rejected as an already-existing identity;
+- `INCOMPLETE` is rejected and requires recovery, never regeneration.
+
+The following unit tests were added without generating Android Keystore keys:
+
+- `absentKeysetPassesFirstRunCreationGate`
+- `completeKeysetIsRejectedByFirstRunCreationGate`
+- `incompleteKeysetRequiresRecoveryAndIsRejectedByFirstRunGate`
+
+**Verification status:** no GitHub Actions run/check was visible yet for this
+commit when this note was written. The source and tests are therefore pending
+CI verification, not a test pass. Hosted CI still cannot qualify physical
+StrongBox/TEE or Secure Enclave behavior. Phase 3.2 remains in progress.
