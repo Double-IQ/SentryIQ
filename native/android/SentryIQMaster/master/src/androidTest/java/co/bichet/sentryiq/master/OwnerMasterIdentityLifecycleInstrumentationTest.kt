@@ -11,8 +11,9 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
-import java.nio.file.Files
 import java.security.KeyStore
+import java.security.KeyPairGenerator
+import java.security.spec.ECGenParameterSpec
 import javax.crypto.KeyGenerator
 
 class OwnerMasterIdentityLifecycleInstrumentationTest {
@@ -48,8 +49,11 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
             assertThrows(AndroidKeystoreMasterKeyStore.StoreException.IncompleteKeyset::class.java) {
                 store.beginSigningOperation(byteArrayOf(1))
             }
+            val peer = KeyPairGenerator.getInstance("EC").apply {
+                initialize(ECGenParameterSpec("secp256r1"))
+            }.generateKeyPair()
             assertThrows(AndroidKeystoreMasterKeyStore.StoreException.IncompleteKeyset::class.java) {
-                store.deriveKey(byteArrayOf(1), byteArrayOf(), byteArrayOf())
+                store.deriveKey(peer.public.encoded, byteArrayOf(), byteArrayOf())
             }
         } finally {
             keyStore.deleteEntry(markerAlias)
