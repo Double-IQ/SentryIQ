@@ -52,9 +52,7 @@ class OwnerMasterIdentitySetupCoordinator(
     ): AndroidKeystoreMasterKeyStore.PublicKeySet {
         consumeConfirmationToken(token, System.currentTimeMillis() / 1000L)
 
-        if (identityContinuity != IdentityContinuityStatus.NEVER_INITIALIZED) {
-            throw SetupException("Identity continuity does not prove a never-initialised device; recovery is required.")
-        }
+        validateIdentityContinuity(identityContinuity)
         if (trustStateStore.hasStoredStateMaterial()) {
             throw SetupException("Protected trust material already exists; master identity replacement is forbidden.")
         }
@@ -62,6 +60,13 @@ class OwnerMasterIdentitySetupCoordinator(
             throw SetupException("Master identity is already present or incomplete; recovery is required.")
         }
         return keyStore.createInitialMasterKeyset()
+    }
+
+    /** Shared gate lets unit tests exercise the positive path without creating hardware keys. */
+    internal fun validateIdentityContinuity(identityContinuity: IdentityContinuityStatus) {
+        if (identityContinuity != IdentityContinuityStatus.NEVER_INITIALIZED) {
+            throw SetupException("Identity continuity does not prove a never-initialised device; recovery is required.")
+        }
     }
 
     internal fun consumeConfirmationToken(
