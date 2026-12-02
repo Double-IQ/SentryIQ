@@ -21,9 +21,11 @@ final class OwnerBootstrapApprovalContextTests: XCTestCase {
         multipleRoots: Bool = false,
         revokeRoot: Bool = false,
         ownerID: String? = nil,
+        bundleOwnerID: String? = nil,
         tamperDigest: Bool = false
     ) throws -> OwnerBootstrapHTTPClient.PreparedBootstrapState {
         let actualOwner = ownerID ?? self.ownerID
+        let actualBundleOwner = bundleOwnerID ?? actualOwner
         let root: [String: Any] = [
             "kid": "release-root-1",
             "alg": "ES256",
@@ -42,7 +44,7 @@ final class OwnerBootstrapApprovalContextTests: XCTestCase {
         }
         let bundle: [String: Any] = [
             "type": "SENTRYIQ-TRUST-BUNDLE",
-            "owner_id": actualOwner,
+            "owner_id": actualBundleOwner,
             "expires_at": "2026-12-01T00:00:00Z",
             "master_keyset": [
                 "hardware_assurance": "secure-enclave",
@@ -120,7 +122,7 @@ final class OwnerBootstrapApprovalContextTests: XCTestCase {
 
     func testRejectsOwnerOrBundleDigestSubstitution() throws {
         XCTAssertThrowsError(try OwnerBootstrapApprovalContext.fromVerifiedCandidate(
-            prepared(ownerID: "other-owner"), rootKeyID: "release-root-1"
+            prepared(bundleOwnerID: "other-owner"), rootKeyID: "release-root-1"
         ))
         XCTAssertThrowsError(try OwnerBootstrapApprovalContext.fromVerifiedCandidate(
             prepared(tamperDigest: true), rootKeyID: "release-root-1"
