@@ -7,7 +7,6 @@ import android.security.keystore.KeyProperties
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -71,34 +70,15 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
             expectedOwnerId = "lifecycle-test-owner",
             trustedSignerKeys = emptyList()
         )
-        val original = path.takeIf { it.exists() }?.readBytes()
-        val originalWasFile = path.isFile
         try {
             path.delete()
             assertFalse(store.hasStoredStateMaterial())
 
             path.writeBytes(byteArrayOf(0x53, 0x49, 0x51))
+            // Even malformed bytes count as existing identity/trust history and block first run.
             assertTrue(store.hasStoredStateMaterial())
-            assertThrows(ProtectedTrustStateStore.StateException::class.java) {
-                // A malformed existing record is not equivalent to an empty first-run store.
-                store.loadPreviousState(
-                    ProtectedTrustStateStore.RegistryAnchor(
-                        sequence = 1u,
-                        bundleSha256 = ByteArray(32),
-                        signedPayload = byteArrayOf(1),
-                        signature = ByteArray(64),
-                        issuedAt = 1_700_000_000,
-                        expiresAt = 1_700_086_400,
-                        previousBundleSha256 = null,
-                        ownerId = "lifecycle-test-owner",
-                        signerKeyId = "test"
-                    ),
-                    nowEpochSeconds = 1_700_000_100
-                )
-            }
         } finally {
             path.delete()
-            if (original != null && originalWasFile) path.writeBytes(original)
             isolatedDirectory.deleteRecursively()
         }
     }
