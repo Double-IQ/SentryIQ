@@ -19,16 +19,7 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
                 return XCTFail("Expected unknown continuity to block first-run creation, got \(error)")
             }
         }
-        let neverInitializedToken = coordinator.issueConfirmationTokenAfterOwnerAction()
-        XCTAssertThrowsError(try coordinator.createAfterOwnerConfirmation(
-            token: neverInitializedToken,
-            identityContinuity: .neverInitialized,
-            trustStateStore: store
-        )) { error in
-            if case OwnerMasterIdentitySetupCoordinator.SetupError.identityContinuityNotEstablished = error {
-                return XCTFail("Never-initialized continuity should pass the continuity gate.")
-            }
-        }
+        XCTAssertNoThrow(try coordinator.validateIdentityContinuity(.neverInitialized))
     }
 
     func testPreviouslyInitializedContinuityCannotRegenerateMasterIdentity() {
