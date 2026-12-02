@@ -55,12 +55,12 @@ public final class OwnerMasterIdentitySetupCoordinator {
     private let tokenLock = NSLock()
     private var issuedTokens: [UUID: UInt64] = [:]
 
-    public convenience init() {
-        self.init(keyStore: SecureEnclaveMasterKeyStore())
+    public init(keyStore: SecureEnclaveMasterKeyStore = SecureEnclaveMasterKeyStore()) {
+        self.keyStore = keyStore
     }
 
-    init(keyStore: any OwnerMasterIdentityKeyStore) {
-        self.keyStore = keyStore
+    init(testKeyStore: any OwnerMasterIdentityKeyStore) {
+        self.keyStore = testKeyStore
     }
 
     /// Read-only inspection; never creates, repairs or replaces identity.
