@@ -383,7 +383,7 @@ interrupted-creation recovery on actual devices remain open. Phase 3.2 remains
 in progress; do not begin Phase 3.3 until its acceptance gates are met.
 
 
-## 18. Protected trust-state gate exercised through the iOS coordinator (CI pending)
+## 18. Protected trust-state gate exercised through the iOS coordinator (CI verified)
 
 Commit `d6e75c6a322462ad11c23461c9bb12964fdaaa8a`, corrected by
 `2628dda5ca1af30df315409506ae333e662198e4`, adds
@@ -396,6 +396,19 @@ zero. This checks the actual coordinator ordering: existing protected trust
 material blocks key generation even when the stored payload is corrupt. The
 fake key store means no Secure Enclave keys are generated.
 
-Latest code head: `2628dda5ca1af30df315409506ae333e662198e4`. The newly added
-iOS coordinator seam tests and this protected-trust guard test are implemented
-but remain CI-pending; no passing run for this exact code has been observed.
+The tests above are included in PR head
+`e7b738f873afde6fc050526fb5aa5604450ca952`. GitHub Actions iOS Master Core
+run [46935827398](https://github.com/Double-IQ/SentryIQ/actions/runs/46935827398)
+passed on 2026-12-02: Rust XCFramework build, Swift package build, UIKit
+simulator-target compile and 78 XCTest cases completed with 0 failures and 1
+platform-dependent skip. Android Master Adapter run
+[46935827302](https://github.com/Double-IQ/SentryIQ/actions/runs/46935827302)
+and Native TUF Core run
+[46935827229](https://github.com/Double-IQ/SentryIQ/actions/runs/46935827229)
+also passed; all 18 PR checks on this head succeeded.
+
+This confirms hosted CI compilation and tests only. It does not qualify actual
+Secure Enclave/StrongBox hardware, durable app-owned continuity providers,
+owner-supplied production pins/TEE policy, or real-device interrupted-creation
+recovery. Phase 3.2 remains in progress; do not begin Phase 3.3 until its
+remaining acceptance gates are met.
