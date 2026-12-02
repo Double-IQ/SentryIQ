@@ -43,7 +43,7 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
 
     func testCoordinatorRejectsCompleteIdentityBeforeCallingCreation() {
         let keyStore = StubMasterIdentityKeyStore(status: .complete)
-        let coordinator = OwnerMasterIdentitySetupCoordinator(keyStore: keyStore)
+        let coordinator = OwnerMasterIdentitySetupCoordinator(testKeyStore: keyStore)
         let token = coordinator.issueConfirmationTokenAfterOwnerAction()
 
         XCTAssertThrowsError(try coordinator.createAfterOwnerConfirmation(
@@ -60,7 +60,7 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
 
     func testCoordinatorRejectsIncompleteIdentityBeforeCallingCreation() {
         let keyStore = StubMasterIdentityKeyStore(status: .incomplete)
-        let coordinator = OwnerMasterIdentitySetupCoordinator(keyStore: keyStore)
+        let coordinator = OwnerMasterIdentitySetupCoordinator(testKeyStore: keyStore)
         let token = coordinator.issueConfirmationTokenAfterOwnerAction()
 
         XCTAssertThrowsError(try coordinator.createAfterOwnerConfirmation(
@@ -77,7 +77,7 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
 
     func testCoordinatorCallsCreationOnlyAfterAbsentIdentityPassesAllGates() {
         let keyStore = StubMasterIdentityKeyStore(status: .absent)
-        let coordinator = OwnerMasterIdentitySetupCoordinator(keyStore: keyStore)
+        let coordinator = OwnerMasterIdentitySetupCoordinator(testKeyStore: keyStore)
         let token = coordinator.issueConfirmationTokenAfterOwnerAction()
 
         XCTAssertThrowsError(try coordinator.createAfterOwnerConfirmation(
