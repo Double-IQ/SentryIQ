@@ -194,3 +194,17 @@ Branch head: `4b259b53ecc6a22f61962545f20ac1874821856d`.
 This successful Android run is the retry after the earlier Maven Central HTTP 429 dependency-resolution failure on code commit `9ea9d44`. The earlier iOS run on that code commit was cancelled after the branch advanced; neither earlier run is used as verification for this checkpoint.
 
 The result verifies hosted CI builds and tests only. It does not establish physical Secure Enclave/StrongBox behaviour, interrupted key-generation recovery on retail devices, durable continuity-provider integration, owner configuration or production provisioning. Phase 3.2 remains in progress; Phase 3.3 pairing must not begin until its lifecycle acceptance gates and device-level qualification are closed.
+
+
+## 12. 2026-12-02 latest-head native CI and hardware-test boundary
+
+Code head: `0e648f43ee6cd6cff5ed6d02c1c07243a513a59a`.
+
+- Android Master Adapter run `46866313915`, job `143408520707`: passed. Shared Rust Android ABI libraries, master adapter, companion app, unit tests, emulator creation/boot and connected instrumentation all completed successfully. The instrumentation log reports 25 tests started and explicitly skips `completeHardwareKeysetSurvivesStoreReconstructionAndCreationIsIdempotent` because `KeyguardManager.isDeviceSecure` is false on the hosted emulator. The Gradle build completed successfully. The test's real hardware key creation/reconstruction/coordinator path is therefore compiled but not executed in hosted CI.
+- iOS Master Core run `46866313791`, job `143408521241`: passed. Shared Rust XCFramework, iOS core build, UIKit simulator compilation and XCTest completed successfully. XCTest reports 71 tests, 0 failures and 1 skipped.
+- The skipped iOS test is `testInterruptedSecureEnclaveSetupMarkerRequiresRecovery`; the simulator Keychain returned OSStatus `-34018` when asked to create the passcode-bound ThisDeviceOnly marker. The marker's lifecycle/load/sign/derive assertions were not executed in this simulator and remain a physical-device qualification item.
+- The seven other passing workflows on this exact head are Release Manifest `46866313809`, PHP JCS Candidate Qualification `46866314081`, Phase 3.1 Bootstrap Security `46866313918`, PHP Syntax `46866313826`, Legacy Integrity `46866314084`, Gallery Security `46866313788`, and Native TUF Core `46866314083`.
+
+The Android secure-lock-screen preflight corrects the prior emulator failure without weakening production behavior: the test skips when the emulator cannot satisfy the platform prerequisite. This CI checkpoint is a hosted build/test pass only. It does not qualify Secure Enclave, StrongBox/TEE attestation, passcode-bound Keychain marker behavior, interrupted key creation recovery, or real-device restart persistence.
+
+Next: add isolated iOS complete-keyset reconstruction and coordinator duplicate-creation coverage; keep device-dependent tests guarded and arrange physical-device execution. Phase 3.2 remains in progress. Phase 3.3 pairing remains gated on lifecycle acceptance and device qualification. No production identity or trust material was created.
