@@ -149,3 +149,34 @@ Code head: `e8004b1ae3fb0015a0c2493434a346d2beed96a9`.
 - iOS test correction: `e8004b1` preserves the trusted owner/anchor in the fixture while substituting only the bundle owner, exercising the intended owner-binding rejection.
 
 These hosted CI results do not replace physical-device interruption/recovery tests or establish actual StrongBox/TEE/Secure Enclave hardware qualification. No production identity or trust material was generated. Phase 3.2 remains in progress pending the remaining lifecycle matrix and device-level qualification. Phase 3.3 pairing must not begin until Phase 3.2 acceptance gates are closed.
+
+
+## 10. 2026-12-02 iOS interrupted-marker operation coverage
+
+Commit `9ea9d44ce8a049c359362e7f5c3b7da036774578` extends the interrupted
+Secure Enclave setup-marker test. In addition to asserting incomplete lifecycle
+status and rejection by `loadExisting()`, the test now asserts that `sign()`
+and `deriveKey()` reject with `incompleteKeyArchive` while the marker exists.
+The key-agreement call uses empty peer-key bytes so the expected marker error
+demonstrates that the marker check precedes peer-key parsing. The test does not
+create Secure Enclave keys.
+
+CI at this commit (2026-12-02):
+- iOS Master Core run `46851193057`: in progress when this note was written;
+  the new test is not yet considered verified.
+- Android Master Adapter run `46851193291`: failed because Maven Central
+  returned HTTP 429 resolving `org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.4`
+  for the companion app. The shared Rust Android ABI build and Android master
+  adapter build succeeded, but the companion app build failed before Android
+  unit tests or emulator instrumentation could run. This is an external
+  dependency-resolution failure; it is not a passing Android test run and
+  must be rerun.
+- Native TUF Core `46851193019`, PHP JCS `46851193041`, Phase 3.1 Bootstrap
+  Security `46851193012`, Legacy Integrity `46851193273`, PHP Syntax
+  `46851193058`, Gallery Security `46851193271`, and Release Manifest
+  `46851193389`: passed.
+
+The marker's fail-closed operation coverage is now explicitly represented in
+both platform test suites, but the new iOS assertions and a fresh Android
+emulator run remain pending CI verification. Physical-device Secure Enclave
+and StrongBox/TEE qualification remains separate and outstanding.
