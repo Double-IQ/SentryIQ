@@ -2,6 +2,7 @@ package co.bichet.sentryiq.master
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.app.KeyguardManager
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.test.platform.app.InstrumentationRegistry
@@ -226,6 +227,11 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
 
     @Test
     fun completeHardwareKeysetSurvivesStoreReconstructionAndCreationIsIdempotent() {
+        val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        org.junit.Assume.assumeTrue(
+            "A secure lock screen is required for authentication-bound Android Keystore keys.",
+            keyguard.isDeviceSecure
+        )
         val prefix = "sentryiq.restart-test.${System.nanoTime()}"
         val aliases = listOf(
             "$prefix.signing.v1",
@@ -266,8 +272,36 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
             assertEquals(created.deviceKeysetDigest, reloaded.deviceKeysetDigest)
             assertEquals(created.hardwareAssurance, reloaded.hardwareAssurance)
 
-            // Calling the explicit creation API against a complete keyset must
-            // return the existing identity, never replace it.
+            // The owner-facing coordinator must reject a second first-run ceremony
+            // when the complete identity already exists, preserving every key.
+            val isolatedDirectory = File(context.cacheDir, "identity-recreate-${System.nanoTime()}").apply { mkdirs() }
+            val isolatedContext = object : ContextWrapper(context) {
+                override fun getApplicationContext(): Context = this
+                override fun getNoBackupFilesDir(): File = isolatedDirectory
+            }
+            val trustStore = ProtectedTrustStateStore(
+                isolatedContext,
+                expectedOwnerId = "lifecycle-test-owner",
+                trustedSignerKeys = emptyList()
+            )
+            try {
+                val coordinator = OwnerMasterIdentitySetupCoordinator(reconstructedStore)
+                val token = coordinator.issueConfirmationTokenAfterOwnerAction()
+                val failure = assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
+                    coordinator.createAfterOwnerConfirmation(
+                        token,
+                        IdentityContinuityStatus.NEVER_INITIALIZED,
+                        trustStore
+                    )
+                }
+                assertTrue(failure.message.orEmpty().contains("already present or incomplete"))
+                assertEquals(reloaded, reconstructedStore.loadExisting())
+                assertEquals(MasterKeysetStatus.COMPLETE, reconstructedStore.lifecycleKeysetStatus())
+            } finally {
+                isolatedDirectory.deleteRecursively()
+            }
+
+            // The explicit store API itself is also idempotent for a complete keyset.
             assertEquals(reloaded, reconstructedStore.createInitialMasterKeyset())
             assertEquals(reloaded, reconstructedStore.loadExisting())
             assertEquals(MasterKeysetStatus.COMPLETE, reconstructedStore.lifecycleKeysetStatus())
