@@ -180,3 +180,17 @@ The marker's fail-closed operation coverage is now explicitly represented in
 both platform test suites, but the new iOS assertions and a fresh Android
 emulator run remain pending CI verification. Physical-device Secure Enclave
 and StrongBox/TEE qualification remains separate and outstanding.
+
+
+## 11. 2026-12-02 latest-head native CI completion
+
+Branch head: `4b259b53ecc6a22f61962545f20ac1874821856d`.
+
+- Android Master Adapter run `46853385109`, attempt 2, job `143364164055`: passed. The workflow built shared Rust Android ABI libraries, the Android master adapter and companion application; `:master:testDebugUnitTest` passed; the emulator was created and booted; and `:master:connectedDebugAndroidTest` completed with Gradle reporting `BUILD SUCCESSFUL`. The available job summary does not provide a reliable individual test count or per-method results, so this record does not claim a specific lifecycle test method passed.
+- iOS Master Core run `46853385673`, job `143363815061`: passed. Shared Rust TUF XCFramework, iOS core, UIKit simulator compilation and XCTest all passed. XCTest reported 71 tests, 0 failures and 1 skipped.
+- The skipped iOS test was `testInterruptedSecureEnclaveSetupMarkerRequiresRecovery`. The simulator could not create the passcode-bound ThisDeviceOnly Keychain marker (OSStatus `-34018`). Therefore the test's marker-presence assertions for lifecycle, load, signing and key agreement have not been executed successfully on this simulator; physical-device verification remains required.
+- Other passing workflows on this branch head: Native TUF Core `46853385397`, Gallery Security `46853385537`, Release Manifest `46853385685`, PHP JCS Candidate Qualification `46853386309`, Legacy Integrity `46853385521`, Phase 3.1 Bootstrap Security `46853385840`, and PHP Syntax `46853385921`.
+
+This successful Android run is the retry after the earlier Maven Central HTTP 429 dependency-resolution failure on code commit `9ea9d44`. The earlier iOS run on that code commit was cancelled after the branch advanced; neither earlier run is used as verification for this checkpoint.
+
+The result verifies hosted CI builds and tests only. It does not establish physical Secure Enclave/StrongBox behaviour, interrupted key-generation recovery on retail devices, durable continuity-provider integration, owner configuration or production provisioning. Phase 3.2 remains in progress; Phase 3.3 pairing must not begin until its lifecycle acceptance gates and device-level qualification are closed.
