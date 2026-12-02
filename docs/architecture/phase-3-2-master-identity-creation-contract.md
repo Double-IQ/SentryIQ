@@ -208,3 +208,58 @@ Code head: `0e648f43ee6cd6cff5ed6d02c1c07243a513a59a`.
 The Android secure-lock-screen preflight corrects the prior emulator failure without weakening production behavior: the test skips when the emulator cannot satisfy the platform prerequisite. This CI checkpoint is a hosted build/test pass only. It does not qualify Secure Enclave, StrongBox/TEE attestation, passcode-bound Keychain marker behavior, interrupted key creation recovery, or real-device restart persistence.
 
 Next: add isolated iOS complete-keyset reconstruction and coordinator duplicate-creation coverage; keep device-dependent tests guarded and arrange physical-device execution. Phase 3.2 remains in progress. Phase 3.3 pairing remains gated on lifecycle acceptance and device qualification. No production identity or trust material was created.
+
+
+## 13. 2026-12-02 deterministic iOS keyset lifecycle gate and native CI
+
+Commit: `22684e6b015e4eda7fe1d9045dcde8e22dc59d2f`.
+
+The iOS coordinator's pre-creation decision now passes through the internal
+pure function `validateKeysetStatusBeforeCreation(_:) `. The production
+creation path and unit tests share this exact gate:
+
+- `.absent` permits the coordinator to continue to key creation;
+- `.complete` throws `identityAlreadyExists` and cannot be treated as first run;
+- `.incomplete` throws `identityIncompleteOrRecoveryRequired` and requires recovery,
+  never regeneration.
+
+The following XCTest cases passed:
+
+- `testAbsentMasterIdentityPassesTheLifecycleGate`
+- `testCompleteMasterIdentityCannotBeTreatedAsFirstRun`
+- `testIncompleteMasterIdentityRequiresRecoveryInsteadOfRegeneration`
+
+No Secure Enclave key generation is needed by these pure gate tests.
+
+### CI evidence on this exact commit
+
+- iOS Master Core run `46871213979`, job `143425577802`: passed. Shared Rust
+  XCFramework, iOS core, UIKit simulator compilation and XCTest passed. XCTest
+  reported 74 tests, 0 failures and 1 skipped; all three lifecycle-gate tests
+  above passed. `testInterruptedSecureEnclaveSetupMarkerRequiresRecovery` was
+  skipped because simulator Keychain could not create the passcode-bound
+  ThisDeviceOnly marker (OSStatus `-34018`).
+- Android Master Adapter run `46871214015`, job `143425610306`: passed.
+  Shared Rust Android ABI libraries, master adapter, companion app, unit
+  tests, emulator setup/boot and connected instrumentation passed. The suite
+  started 25 tests; `completeHardwareKeysetSurvivesStoreReconstructionAndCreationIsIdempotent`
+  was skipped because the hosted emulator has no secure lock screen. Gradle
+  reported `BUILD SUCCESSFUL`.
+- Other passing workflows on this exact SHA: Gallery Security
+  `46871213967`, Native TUF Core `46871213996`, Phase 3.1 Bootstrap Security
+  `46871213994`, Legacy Integrity `46871214014`, Release Manifest
+  `46871214067`, PHP Syntax `46871214189`, and PHP JCS Candidate
+  Qualification `46871214283`.
+
+### Qualification boundary and remaining gates
+
+These results establish hosted build/test success and deterministic iOS
+lifecycle-gate behavior. They do not establish physical Secure Enclave,
+StrongBox/TEE attestation, passcode-bound Keychain marker behavior, interrupted
+creation recovery on retail hardware, durable continuity-provider integration,
+or production provisioning. Android's default app provider remains
+unprovisioned (nil configuration and UNKNOWN continuity); there is no iOS
+consuming-app target. The skipped device-dependent tests remain explicit
+qualification items. No production identity, keys or trust material were
+generated. Phase 3.2 remains in progress and Phase 3.3 remains gated on Phase
+3.2 acceptance.
