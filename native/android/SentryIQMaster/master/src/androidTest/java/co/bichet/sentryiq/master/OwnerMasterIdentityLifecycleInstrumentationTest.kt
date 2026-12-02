@@ -224,4 +224,57 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
     }
 
 
+    @Test
+    fun completeHardwareKeysetSurvivesStoreReconstructionAndCreationIsIdempotent() {
+        val prefix = "sentryiq.restart-test.${System.nanoTime()}"
+        val aliases = listOf(
+            "$prefix.signing.v1",
+            "$prefix.agreement.v1",
+            "$prefix.identity-setup-in-progress.v1"
+        )
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        try {
+            val firstStore = AndroidKeystoreMasterKeyStore(
+                aliasPrefix = prefix,
+                // Test policy accepts the emulator/device's TEE attestation path;
+                // production policy remains app-supplied and independently validated.
+                teeAttestationPolicy = { _, _, _ -> true }
+            )
+            val created = try {
+                firstStore.createInitialMasterKeyset()
+            } catch (unsupported: AndroidKeystoreMasterKeyStore.StoreException.UnsupportedHardware) {
+                org.junit.Assume.assumeNoException(
+                    "This device does not expose the required hardware-backed Keystore tier.",
+                    unsupported
+                )
+                return
+            }
+
+            assertEquals(MasterKeysetStatus.COMPLETE, firstStore.lifecycleKeysetStatus())
+            assertEquals(created, firstStore.loadExisting())
+
+            // A fresh adapter instance models process/store reconstruction: it must
+            // derive the same public descriptor from the surviving Keystore keys.
+            val reconstructedStore = AndroidKeystoreMasterKeyStore(
+                aliasPrefix = prefix,
+                teeAttestationPolicy = { _, _, _ -> true }
+            )
+            assertEquals(MasterKeysetStatus.COMPLETE, reconstructedStore.lifecycleKeysetStatus())
+            val reloaded = reconstructedStore.loadExisting()
+            assertEquals(created.signing, reloaded.signing)
+            assertEquals(created.keyAgreement, reloaded.keyAgreement)
+            assertEquals(created.deviceKeysetDigest, reloaded.deviceKeysetDigest)
+            assertEquals(created.hardwareAssurance, reloaded.hardwareAssurance)
+
+            // Calling the explicit creation API against a complete keyset must
+            // return the existing identity, never replace it.
+            assertEquals(reloaded, reconstructedStore.createInitialMasterKeyset())
+            assertEquals(reloaded, reconstructedStore.loadExisting())
+            assertEquals(MasterKeysetStatus.COMPLETE, reconstructedStore.lifecycleKeysetStatus())
+        } finally {
+            aliases.forEach { keyStore.deleteEntry(it) }
+        }
+    }
+
+
 }
