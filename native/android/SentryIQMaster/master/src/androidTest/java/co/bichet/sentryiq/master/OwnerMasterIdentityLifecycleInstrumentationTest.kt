@@ -3,7 +3,7 @@ package co.bichet.sentryiq.master
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -16,7 +16,7 @@ import javax.crypto.KeyGenerator
 
 class OwnerMasterIdentityLifecycleInstrumentationTest {
     private val context: Context
-        get() = ApplicationProvider.getApplicationContext()
+        get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
     fun setupMarkerMakesIdentityIncompleteAndBlocksKeyOperations() {
