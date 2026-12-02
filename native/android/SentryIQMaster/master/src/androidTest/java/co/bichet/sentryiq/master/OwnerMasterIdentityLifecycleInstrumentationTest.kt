@@ -47,6 +47,9 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
                 store.loadExisting()
             }
             assertThrows(AndroidKeystoreMasterKeyStore.StoreException.IncompleteKeyset::class.java) {
+                store.createInitialMasterKeyset()
+            }
+            assertThrows(AndroidKeystoreMasterKeyStore.StoreException.IncompleteKeyset::class.java) {
                 store.beginSigningOperation(byteArrayOf(1))
             }
             val peer = KeyPairGenerator.getInstance("EC").apply {
