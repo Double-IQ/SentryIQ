@@ -1,4 +1,5 @@
 import XCTest
+import Security
 @testable import SentryIQMaster
 
 final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
@@ -40,6 +41,40 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
         let token = coordinator.issueConfirmationToken(nowEpochSeconds: 1_000)
         XCTAssertThrowsError(try coordinator.consumeConfirmationToken(token, nowEpochSeconds: 1_060))
         XCTAssertThrowsError(try coordinator.consumeConfirmationToken(token, nowEpochSeconds: 1_001))
+    }
+
+
+    func testAbsentProtectedTrustStateDoesNotBlockFirstRunPresenceCheck() throws {
+        let service = "co.bichet.sentryiq.tests.identity-setup.\(UUID().uuidString)"
+        let store = ProtectedTrustStateStore(
+            service: service,
+            expectedOwnerID: "owner-1",
+            trustedSignerKeys: []
+        )
+        XCTAssertFalse(try store.hasStoredStateMaterial())
+    }
+
+    func testCorruptProtectedTrustStateStillBlocksFirstRun() throws {
+        let service = "co.bichet.sentryiq.tests.identity-setup.\(UUID().uuidString)"
+        let account = "accepted-trust-bundle-v1"
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        defer { SecItemDelete(query as CFDictionary) }
+
+        var item = query
+        item[kSecValueData as String] = Data([0x00, 0xFF, 0x13])
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        XCTAssertEqual(SecItemAdd(item as CFDictionary, nil), errSecSuccess)
+
+        let store = ProtectedTrustStateStore(
+            service: service,
+            expectedOwnerID: "owner-1",
+            trustedSignerKeys: []
+        )
+        XCTAssertTrue(try store.hasStoredStateMaterial())
     }
 
 }
