@@ -75,6 +75,42 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
         XCTAssertEqual(keyStore.createCount, 0)
     }
 
+    func testCoordinatorDoesNotCreateWhenProtectedTrustMaterialAlreadyExists() throws {
+        let service = "co.bichet.sentryiq.tests.coordinator-trust-state.\\(UUID().uuidString)"
+        let account = "accepted-trust-bundle-v1"
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        defer { SecItemDelete(query as CFDictionary) }
+
+        var item = query
+        item[kSecValueData as String] = Data([0x00, 0xFF, 0x13])
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        XCTAssertEqual(SecItemAdd(item as CFDictionary, nil), errSecSuccess)
+
+        let keyStore = StubMasterIdentityKeyStore(status: .absent)
+        let coordinator = OwnerMasterIdentitySetupCoordinator(testKeyStore: keyStore)
+        let token = coordinator.issueConfirmationTokenAfterOwnerAction()
+        let trustStore = ProtectedTrustStateStore(
+            service: service,
+            expectedOwnerID: "owner-1",
+            trustedSignerKeys: []
+        )
+
+        XCTAssertThrowsError(try coordinator.createAfterOwnerConfirmation(
+            token: token,
+            identityContinuity: .neverInitialized,
+            trustStateStore: trustStore
+        )) { error in
+            guard case OwnerMasterIdentitySetupCoordinator.SetupError.trustStateAlreadyExists = error else {
+                return XCTFail("Expected existing protected trust material to block creation, got \\(error)")
+            }
+        }
+        XCTAssertEqual(keyStore.createCount, 0)
+    }
+
     func testCoordinatorCallsCreationOnlyAfterAbsentIdentityPassesAllGates() {
         let keyStore = StubMasterIdentityKeyStore(status: .absent)
         let coordinator = OwnerMasterIdentitySetupCoordinator(testKeyStore: keyStore)
