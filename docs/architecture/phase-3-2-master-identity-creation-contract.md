@@ -463,3 +463,35 @@ Android coordinator-path test implementation commit `a10ba3a11d253e5813a454eb0b7
 The run also passed iOS Master Core `46942256778`, Native TUF Core `46942256788`, Phase 3.1 Bootstrap Security `46942256765`, PHP JCS Candidate Qualification `46942256807`, Legacy Integrity `46942256769`, Release Manifest `46942256665`, PHP Syntax `46942256723`, and Gallery Security `46942256759`.
 
 This hosted CI result verifies the Android coordinator-path implementation on the PR merge tree; it is not a standalone workflow run on the isolated `a10ba3a...` commit. It does not establish physical Secure Enclave/StrongBox/TEE behavior or interrupted-creation recovery on retail hardware. Durable continuity providers, owner-supplied configuration, app integration and independent acceptance remain open. Phase 3.2 remains in progress; Phase 3.3 remains gated.
+
+
+## 21. 2026-12-02 latest lifecycle update — all hosted PR checks green
+
+The latest marker-recovery test update is commit
+`d6b2fc06db65718da32fc229bb8a67656cf4d153`. In
+`testInterruptedSecureEnclaveSetupMarkerRequiresRecovery`, the test now
+asserts that `createInitialMasterKeyset()` is rejected while the interrupted
+setup marker exists and that `lifecycleKeysetStatus()` remains incomplete
+after the rejected retry. This guards against a retry accidentally clearing
+the recovery marker.
+
+GitHub reports all 18 PR checks completed successfully on this exact head.
+The iOS Master Core run `46950107640` and Android Master Core run
+`46950107586` both concluded success, as did Native TUF Core, PHP lint/JCS,
+bootstrap security across PHP 8.1–8.5, legacy integrity, release manifest and
+gallery security. This supersedes the CI-pending notes for the latest code
+head. The Android coordinator-path suite is additionally verified on the PR
+merge tree containing its implementation commit as detailed in Section 20.
+
+**Important qualification:** the hosted iOS simulator can skip the
+passcode-bound Keychain marker test when Keychain returns OSStatus `-34018`.
+The workflow's success must not be represented as proof that this specific
+test ran on simulator or that Secure Enclave marker behavior has been
+qualified on a physical device. Likewise, hosted Android CI is not physical
+StrongBox/TEE qualification.
+
+Phase 3.2 remains in progress. Durable consuming-app continuity providers,
+owner-provisioned immutable identity/pins/TEE policy, physical Secure Enclave
+and StrongBox/TEE qualification, retail-device interrupted-creation recovery,
+app integration and independent owner/security acceptance remain open. Do
+not begin Phase 3.3 until Phase 3.2 acceptance is complete.
