@@ -16,7 +16,7 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
             trustStateStore: store
         )) { error in
             guard case OwnerMasterIdentitySetupCoordinator.SetupError.identityContinuityNotEstablished = error else {
-                return XCTFail("Expected unknown continuity to block first-run creation, got \\(error)")
+                return XCTFail("Expected unknown continuity to block first-run creation, got \(error)")
             }
         }
         let neverInitializedToken = coordinator.issueConfirmationTokenAfterOwnerAction()
@@ -24,7 +24,11 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
             token: neverInitializedToken,
             identityContinuity: .neverInitialized,
             trustStateStore: store
-        ))
+        )) { error in
+            guard case OwnerMasterIdentitySetupCoordinator.SetupError.identityAlreadyExists = error else {
+                return XCTFail("Expected the absent Secure Enclave keyset on simulator to be unavailable or existing, got \\(error)")
+            }
+        }
     }
 
     func testPreviouslyInitializedContinuityCannotRegenerateMasterIdentity() {
@@ -40,7 +44,7 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
             trustStateStore: store
         )) { error in
             guard case OwnerMasterIdentitySetupCoordinator.SetupError.identityContinuityNotEstablished = error else {
-                return XCTFail("Expected prior initialization to block regeneration, got \\(error)")
+                return XCTFail("Expected prior initialization to block regeneration, got \(error)")
             }
         }
     }
