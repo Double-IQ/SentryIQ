@@ -451,3 +451,6 @@ TEE policy, and independent owner/security acceptance remain outstanding.
 
 Phase 3.2 remains in progress. Phase 3.3 pairing must not begin until all
 lifecycle and device qualification gates are closed.
+
+
+Audit clarification: Android instrumentation also exercises malformed bytes in an isolated ProtectedTrustStateStore path (`anyExistingOrCorruptTrustStatePathBlocksFirstRun` and `corruptTrustStateBlocksFirstRunBeforeKeyGeneration`); this complements the coordinator JVM seam and is not hardware qualification.
