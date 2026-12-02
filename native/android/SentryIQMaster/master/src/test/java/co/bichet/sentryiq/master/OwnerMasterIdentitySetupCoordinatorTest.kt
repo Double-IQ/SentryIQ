@@ -4,6 +4,20 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class OwnerMasterIdentitySetupCoordinatorTest {
+    private class FakeKeyStore(var status: MasterKeysetStatus) : OwnerMasterIdentityKeyStore {
+        var createCount = 0
+        var loadCount = 0
+        override fun lifecycleKeysetStatus() = status
+        override fun loadExisting(): AndroidKeystoreMasterKeyStore.PublicKeySet {
+            loadCount++
+            throw IllegalStateException("load should not be called by first-run creation")
+        }
+        override fun createInitialMasterKeyset(): AndroidKeystoreMasterKeyStore.PublicKeySet {
+            createCount++
+            throw IllegalStateException("creation boundary reached")
+        }
+    }
+
     private fun coordinator() = OwnerMasterIdentitySetupCoordinator(
         AndroidKeystoreMasterKeyStore(teeAttestationPolicy = { _, _, _ -> true })
     )
@@ -63,6 +77,59 @@ class OwnerMasterIdentitySetupCoordinatorTest {
         assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
             coordinator.validateIdentityContinuity(IdentityContinuityStatus.PREVIOUSLY_INITIALIZED)
         }
+    }
+
+    @Test fun coordinatorRejectsCompleteKeysetBeforeCreation() {
+        val store = FakeKeyStore(MasterKeysetStatus.COMPLETE)
+        val coordinator = OwnerMasterIdentitySetupCoordinator(store, Unit)
+        val token = coordinator.issueConfirmationTokenAfterOwnerAction()
+        assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
+            coordinator.createAfterOwnerConfirmation(token, IdentityContinuityStatus.NEVER_INITIALIZED) { false }
+        }
+        org.junit.Assert.assertEquals(0, store.createCount)
+    }
+
+    @Test fun coordinatorRejectsIncompleteKeysetBeforeCreation() {
+        val store = FakeKeyStore(MasterKeysetStatus.INCOMPLETE)
+        val coordinator = OwnerMasterIdentitySetupCoordinator(store, Unit)
+        val token = coordinator.issueConfirmationTokenAfterOwnerAction()
+        assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
+            coordinator.createAfterOwnerConfirmation(token, IdentityContinuityStatus.NEVER_INITIALIZED) { false }
+        }
+        org.junit.Assert.assertEquals(0, store.createCount)
+    }
+
+    @Test fun coordinatorRejectsUnknownContinuityBeforeTrustOrKeyStoreAccess() {
+        val store = FakeKeyStore(MasterKeysetStatus.ABSENT)
+        val coordinator = OwnerMasterIdentitySetupCoordinator(store, Unit)
+        val token = coordinator.issueConfirmationTokenAfterOwnerAction()
+        assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
+            coordinator.createAfterOwnerConfirmation(token, IdentityContinuityStatus.UNKNOWN) {
+                throw AssertionError("trust state must not be queried when continuity is unknown")
+            }
+        }
+        org.junit.Assert.assertEquals(0, store.createCount)
+    }
+
+    @Test fun coordinatorRejectsExistingTrustMaterialBeforeKeyGeneration() {
+        val store = FakeKeyStore(MasterKeysetStatus.ABSENT)
+        val coordinator = OwnerMasterIdentitySetupCoordinator(store, Unit)
+        val token = coordinator.issueConfirmationTokenAfterOwnerAction()
+        assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
+            coordinator.createAfterOwnerConfirmation(token, IdentityContinuityStatus.NEVER_INITIALIZED) { true }
+        }
+        org.junit.Assert.assertEquals(0, store.createCount)
+    }
+
+    @Test fun coordinatorReachesCreationOnlyAfterAllFirstRunGatesPass() {
+        val store = FakeKeyStore(MasterKeysetStatus.ABSENT)
+        val coordinator = OwnerMasterIdentitySetupCoordinator(store, Unit)
+        val token = coordinator.issueConfirmationTokenAfterOwnerAction()
+        assertThrows(IllegalStateException::class.java) {
+            coordinator.createAfterOwnerConfirmation(token, IdentityContinuityStatus.NEVER_INITIALIZED) { false }
+        }
+        org.junit.Assert.assertEquals(1, store.createCount)
+        org.junit.Assert.assertEquals(0, store.loadCount)
     }
 
 }

@@ -11,9 +11,25 @@ import java.util.concurrent.ConcurrentHashMap
  * returned process-local token to createAfterOwnerConfirmation(). Tokens expire
  * after 60 seconds, are bound to this exact setup intent, and are single-use.
  */
-class OwnerMasterIdentitySetupCoordinator(
-    private val keyStore: AndroidKeystoreMasterKeyStore
+internal interface OwnerMasterIdentityKeyStore {
+    fun lifecycleKeysetStatus(): MasterKeysetStatus
+    fun loadExisting(): AndroidKeystoreMasterKeyStore.PublicKeySet
+    fun createInitialMasterKeyset(): AndroidKeystoreMasterKeyStore.PublicKeySet
+}
+
+private class AndroidMasterIdentityKeyStoreAdapter(
+    private val store: AndroidKeystoreMasterKeyStore
+) : OwnerMasterIdentityKeyStore {
+    override fun lifecycleKeysetStatus() = store.lifecycleKeysetStatus()
+    override fun loadExisting() = store.loadExisting()
+    override fun createInitialMasterKeyset() = store.createInitialMasterKeyset()
+}
+
+class OwnerMasterIdentitySetupCoordinator private constructor(
+    private val keyStore: OwnerMasterIdentityKeyStore
 ) {
+    constructor(keyStore: AndroidKeystoreMasterKeyStore) : this(AndroidMasterIdentityKeyStoreAdapter(keyStore))
+    internal constructor(testKeyStore: OwnerMasterIdentityKeyStore, testOnly: Unit) : this(testKeyStore)
     data class ConfirmationToken internal constructor(
         internal val nonce: String,
         internal val intent: String,
@@ -49,11 +65,17 @@ class OwnerMasterIdentitySetupCoordinator(
         token: ConfirmationToken,
         identityContinuity: IdentityContinuityStatus,
         trustStateStore: ProtectedTrustStateStore,
+    ): AndroidKeystoreMasterKeyStore.PublicKeySet =
+        createAfterOwnerConfirmation(token, identityContinuity) { trustStateStore.hasStoredStateMaterial() }
+
+    internal fun createAfterOwnerConfirmation(
+        token: ConfirmationToken,
+        identityContinuity: IdentityContinuityStatus,
+        hasStoredTrustMaterial: () -> Boolean,
     ): AndroidKeystoreMasterKeyStore.PublicKeySet {
         consumeConfirmationToken(token, System.currentTimeMillis() / 1000L)
-
         validateIdentityContinuity(identityContinuity)
-        if (trustStateStore.hasStoredStateMaterial()) {
+        if (hasStoredTrustMaterial()) {
             throw SetupException("Protected trust material already exists; master identity replacement is forbidden.")
         }
         validateKeysetStatusBeforeCreation(keyStore.lifecycleKeysetStatus())
