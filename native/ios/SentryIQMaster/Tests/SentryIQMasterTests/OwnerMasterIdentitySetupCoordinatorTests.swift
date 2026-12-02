@@ -1,6 +1,7 @@
 import XCTest
 import Security
 import CryptoKit
+import LocalAuthentication
 @testable import SentryIQMaster
 
 final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
@@ -143,6 +144,22 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
         XCTAssertThrowsError(try keyStore.loadExisting()) { error in
             guard case MasterKeyStoreError.incompleteKeyArchive = error else {
                 return XCTFail("Expected interrupted setup marker to block loading, got \(error)")
+            }
+        }
+
+        XCTAssertThrowsError(try keyStore.sign(Data("marker-guard".utf8), context: LAContext())) { error in
+            guard case MasterKeyStoreError.incompleteKeyArchive = error else {
+                return XCTFail("Expected interrupted setup marker to block signing, got \(error)")
+            }
+        }
+        XCTAssertThrowsError(try keyStore.deriveKey(
+            peerPublicKeyRaw: Data(),
+            salt: Data(),
+            sharedInfo: Data(),
+            context: LAContext()
+        )) { error in
+            guard case MasterKeyStoreError.incompleteKeyArchive = error else {
+                return XCTFail("Expected interrupted setup marker to block key agreement, got \(error)")
             }
         }
     }
