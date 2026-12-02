@@ -267,7 +267,7 @@ generated. Phase 3.2 remains in progress and Phase 3.3 remains gated on Phase
 
 ## 14. 2026-12-02 Android deterministic keyset lifecycle gate (CI pending)
 
-Commit: `c7c920c69b474b5fedaaf47a8972f8e472e2884c`.
+Commit: `fab35e2415ab8065954fbcb2ac986737682d589b`.
 
 The Android coordinator now routes its production pre-creation decision
 through the internal pure `validateKeysetStatusBeforeCreation` gate:
@@ -286,3 +286,12 @@ The following unit tests were added without generating Android Keystore keys:
 commit when this note was written. The source and tests are therefore pending
 CI verification, not a test pass. Hosted CI still cannot qualify physical
 StrongBox/TEE or Secure Enclave behavior. Phase 3.2 remains in progress.
+
+
+### Follow-up test consistency fix
+
+Commit `fab35e2415ab8065954fbcb2ac986737682d589b` updates the existing
+complete-keyset instrumentation assertion to match the more precise
+`already exists` coordinator error emitted by the new gate. This was found in
+the post-change test audit and corrected before CI verification. The combined
+Android lifecycle change is still pending CI.
