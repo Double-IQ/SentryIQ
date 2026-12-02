@@ -1,6 +1,27 @@
 import CryptoKit
 import Foundation
 
+/// Narrow seam for deterministic coordinator lifecycle tests; production uses Secure Enclave.
+protocol OwnerMasterIdentityKeyStore {
+    func lifecycleKeysetStatus() -> MasterKeysetStatus
+    func loadExisting() throws -> MasterPublicKeySet
+    func createInitialMasterKeyset() throws -> MasterPublicKeySet
+}
+
+extension SecureEnclaveMasterKeyStore: OwnerMasterIdentityKeyStore {
+    func lifecycleKeysetStatus() -> MasterKeysetStatus {
+        lifecycleKeysetStatus(context: nil)
+    }
+
+    func loadExisting() throws -> MasterPublicKeySet {
+        try loadExisting(context: nil)
+    }
+
+    func createInitialMasterKeyset() throws -> MasterPublicKeySet {
+        try createInitialMasterKeyset(context: nil)
+    }
+}
+
 /// Result of an explicit first-run master identity setup or read-only inspection.
 public struct OwnerMasterIdentitySetupResult {
     public let keyset: MasterPublicKeySet
@@ -30,11 +51,15 @@ public final class OwnerMasterIdentitySetupCoordinator {
         case invalidPublicKeyMaterial
     }
 
-    private let keyStore: SecureEnclaveMasterKeyStore
+    private let keyStore: any OwnerMasterIdentityKeyStore
     private let tokenLock = NSLock()
     private var issuedTokens: [UUID: UInt64] = [:]
 
-    public init(keyStore: SecureEnclaveMasterKeyStore = SecureEnclaveMasterKeyStore()) {
+    public convenience init() {
+        self.init(keyStore: SecureEnclaveMasterKeyStore())
+    }
+
+    init(keyStore: any OwnerMasterIdentityKeyStore) {
         self.keyStore = keyStore
     }
 
@@ -46,7 +71,7 @@ public final class OwnerMasterIdentitySetupCoordinator {
         case .incomplete:
             throw SetupError.identityIncompleteOrRecoveryRequired
         case .complete:
-            return try makeResult(keyStore.loadExisting())
+            return try makeResult(try keyStore.loadExisting())
         }
     }
 
@@ -89,7 +114,7 @@ public final class OwnerMasterIdentitySetupCoordinator {
         let trustStatePresent = try trustStateStore.hasStoredStateMaterial()
         guard !trustStatePresent else { throw SetupError.trustStateAlreadyExists }
         try validateKeysetStatusBeforeCreation(keyStore.lifecycleKeysetStatus())
-        return try makeResult(keyStore.createInitialMasterKeyset())
+        return try makeResult(try keyStore.createInitialMasterKeyset())
     }
 
     /// Pure lifecycle gate shared by the creation path and deterministic tests.
