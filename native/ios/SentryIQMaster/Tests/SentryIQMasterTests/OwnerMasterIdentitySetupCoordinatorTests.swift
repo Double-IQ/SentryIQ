@@ -42,6 +42,29 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
         }
     }
 
+    func testCompleteMasterIdentityCannotBeTreatedAsFirstRun() {
+        let coordinator = OwnerMasterIdentitySetupCoordinator()
+        XCTAssertThrowsError(try coordinator.validateKeysetStatusBeforeCreation(.complete)) { error in
+            guard case OwnerMasterIdentitySetupCoordinator.SetupError.identityAlreadyExists = error else {
+                return XCTFail("Expected a complete identity to block first-run creation, got \\(error)")
+            }
+        }
+    }
+
+    func testIncompleteMasterIdentityRequiresRecoveryInsteadOfRegeneration() {
+        let coordinator = OwnerMasterIdentitySetupCoordinator()
+        XCTAssertThrowsError(try coordinator.validateKeysetStatusBeforeCreation(.incomplete)) { error in
+            guard case OwnerMasterIdentitySetupCoordinator.SetupError.identityIncompleteOrRecoveryRequired = error else {
+                return XCTFail("Expected an incomplete identity to require recovery, got \\(error)")
+            }
+        }
+    }
+
+    func testAbsentMasterIdentityPassesTheLifecycleGate() {
+        let coordinator = OwnerMasterIdentitySetupCoordinator()
+        XCTAssertNoThrow(try coordinator.validateKeysetStatusBeforeCreation(.absent))
+    }
+
     func testConfirmationTokenExpiresAndCannotBeReplayed() {
         let coordinator = OwnerMasterIdentitySetupCoordinator()
         let token = coordinator.issueConfirmationToken(nowEpochSeconds: 1_000)
