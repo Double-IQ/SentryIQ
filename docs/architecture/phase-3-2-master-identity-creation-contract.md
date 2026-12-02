@@ -454,3 +454,12 @@ lifecycle and device qualification gates are closed.
 
 
 Audit clarification: Android instrumentation also exercises malformed bytes in an isolated ProtectedTrustStateStore path (`anyExistingOrCorruptTrustStatePathBlocksFirstRun` and `corruptTrustStateBlocksFirstRunBeforeKeyGeneration`); this complements the coordinator JVM seam and is not hardware qualification.
+
+
+## 20. 2026-12-02 Android coordinator-path tests — hosted CI verified
+
+Android coordinator-path test implementation commit `a10ba3a11d253e5813a454eb0b7753d4cfb6871a` is an ancestor of PR head `579d3304aac81d4268c318fcfa760d0bb97d2cd5`. GitHub Actions checked out merge commit `76eb65cc1a0d4c0da7fabe80dbdf2764777d37b3` and all nine tracked workflows passed. Android Master Adapter run `46942256649`, job `143680047591`, completed the Android adapter/app builds, Gradle `:master:testDebugUnitTest`, emulator boot and native TUF FFI instrumentation successfully. The unit-test task and overall job completed successfully. The available log does not print individual coordinator test names, so this is recorded at task level rather than as independently log-confirmed test-by-test evidence.
+
+The run also passed iOS Master Core `46942256778`, Native TUF Core `46942256788`, Phase 3.1 Bootstrap Security `46942256765`, PHP JCS Candidate Qualification `46942256807`, Legacy Integrity `46942256769`, Release Manifest `46942256665`, PHP Syntax `46942256723`, and Gallery Security `46942256759`.
+
+This hosted CI result verifies the Android coordinator-path implementation on the PR merge tree; it is not a standalone workflow run on the isolated `a10ba3a...` commit. It does not establish physical Secure Enclave/StrongBox/TEE behavior or interrupted-creation recovery on retail hardware. Durable continuity providers, owner-supplied configuration, app integration and independent acceptance remain open. Phase 3.2 remains in progress; Phase 3.3 remains gated.
