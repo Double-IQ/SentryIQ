@@ -87,4 +87,72 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
             isolatedDirectory.deleteRecursively()
         }
     }
+
+    @Test
+    fun unknownIdentityContinuityBlocksFirstRunBeforeKeyGeneration() {
+        val isolatedDirectory = File(context.cacheDir, "identity-continuity-${System.nanoTime()}").apply { mkdirs() }
+        val isolatedContext = object : ContextWrapper(context) {
+            override fun getApplicationContext(): Context = this
+            override fun getNoBackupFilesDir(): File = isolatedDirectory
+        }
+        val trustStore = ProtectedTrustStateStore(
+            isolatedContext,
+            expectedOwnerId = "lifecycle-test-owner",
+            trustedSignerKeys = emptyList()
+        )
+        val keyStore = AndroidKeystoreMasterKeyStore(
+            aliasPrefix = "sentryiq.continuity-test.${System.nanoTime()}",
+            teeAttestationPolicy = { _, _, _ -> false }
+        )
+        try {
+            val coordinator = OwnerMasterIdentitySetupCoordinator(keyStore)
+            val token = coordinator.issueConfirmationTokenAfterOwnerAction()
+            assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
+                coordinator.createAfterOwnerConfirmation(
+                    token,
+                    IdentityContinuityStatus.UNKNOWN,
+                    trustStore
+                )
+            }
+            assertEquals(MasterKeysetStatus.ABSENT, keyStore.lifecycleKeysetStatus())
+        } finally {
+            isolatedDirectory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun corruptTrustStateBlocksFirstRunBeforeKeyGeneration() {
+        val isolatedDirectory = File(context.cacheDir, "identity-trust-test-${System.nanoTime()}").apply { mkdirs() }
+        val isolatedContext = object : ContextWrapper(context) {
+            override fun getApplicationContext(): Context = this
+            override fun getNoBackupFilesDir(): File = isolatedDirectory
+        }
+        val path = File(isolatedDirectory, "sentryiq-trust-state-v1.bin")
+        val trustStore = ProtectedTrustStateStore(
+            isolatedContext,
+            expectedOwnerId = "lifecycle-test-owner",
+            trustedSignerKeys = emptyList()
+        )
+        val keyStore = AndroidKeystoreMasterKeyStore(
+            aliasPrefix = "sentryiq.trust-test.${System.nanoTime()}",
+            teeAttestationPolicy = { _, _, _ -> false }
+        )
+        try {
+            path.writeBytes(byteArrayOf(0x53, 0x49, 0x51))
+            val coordinator = OwnerMasterIdentitySetupCoordinator(keyStore)
+            val token = coordinator.issueConfirmationTokenAfterOwnerAction()
+            assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
+                coordinator.createAfterOwnerConfirmation(
+                    token,
+                    IdentityContinuityStatus.NEVER_INITIALIZED,
+                    trustStore
+                )
+            }
+            assertEquals(MasterKeysetStatus.ABSENT, keyStore.lifecycleKeysetStatus())
+        } finally {
+            path.delete()
+            isolatedDirectory.deleteRecursively()
+        }
+    }
+
 }
