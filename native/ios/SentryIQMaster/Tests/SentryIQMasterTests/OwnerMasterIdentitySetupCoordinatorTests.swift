@@ -35,7 +35,7 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
 
     private func emptyTrustStateStore() -> ProtectedTrustStateStore {
         ProtectedTrustStateStore(
-            service: "co.bichet.sentryiq.tests.coordinator.\\(UUID().uuidString)",
+            service: "co.bichet.sentryiq.tests.coordinator.\(UUID().uuidString)",
             expectedOwnerID: "owner-1",
             trustedSignerKeys: []
         )
@@ -52,7 +52,7 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
             trustStateStore: emptyTrustStateStore()
         )) { error in
             guard case OwnerMasterIdentitySetupCoordinator.SetupError.identityAlreadyExists = error else {
-                return XCTFail("Expected complete identity to be rejected before creation, got \\(error)")
+                return XCTFail("Expected complete identity to be rejected before creation, got \(error)")
             }
         }
         XCTAssertEqual(keyStore.createCount, 0)
@@ -69,7 +69,7 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
             trustStateStore: emptyTrustStateStore()
         )) { error in
             guard case OwnerMasterIdentitySetupCoordinator.SetupError.identityIncompleteOrRecoveryRequired = error else {
-                return XCTFail("Expected incomplete identity to require recovery, got \\(error)")
+                return XCTFail("Expected incomplete identity to require recovery, got \(error)")
             }
         }
         XCTAssertEqual(keyStore.createCount, 0)
@@ -86,7 +86,7 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
             trustStateStore: emptyTrustStateStore()
         )) { error in
             guard case StubMasterIdentityKeyStore.StubError.creationReached = error else {
-                return XCTFail("Expected the isolated key store creation seam to be reached, got \\(error)")
+                return XCTFail("Expected the isolated key store creation seam to be reached, got \(error)")
             }
         }
         XCTAssertEqual(keyStore.createCount, 1)
@@ -133,7 +133,7 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
         let coordinator = OwnerMasterIdentitySetupCoordinator()
         XCTAssertThrowsError(try coordinator.validateKeysetStatusBeforeCreation(.complete)) { error in
             guard case OwnerMasterIdentitySetupCoordinator.SetupError.identityAlreadyExists = error else {
-                return XCTFail("Expected a complete identity to block first-run creation, got \\(error)")
+                return XCTFail("Expected a complete identity to block first-run creation, got \(error)")
             }
         }
     }
@@ -142,7 +142,7 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
         let coordinator = OwnerMasterIdentitySetupCoordinator()
         XCTAssertThrowsError(try coordinator.validateKeysetStatusBeforeCreation(.incomplete)) { error in
             guard case OwnerMasterIdentitySetupCoordinator.SetupError.identityIncompleteOrRecoveryRequired = error else {
-                return XCTFail("Expected an incomplete identity to require recovery, got \\(error)")
+                return XCTFail("Expected an incomplete identity to require recovery, got \(error)")
             }
         }
     }
