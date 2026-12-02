@@ -88,9 +88,16 @@ public final class OwnerMasterIdentitySetupCoordinator {
         try validateIdentityContinuity(identityContinuity)
         let trustStatePresent = try trustStateStore.hasStoredStateMaterial()
         guard !trustStatePresent else { throw SetupError.trustStateAlreadyExists }
-        switch keyStore.lifecycleKeysetStatus() {
+        try validateKeysetStatusBeforeCreation(keyStore.lifecycleKeysetStatus())
+        return try makeResult(keyStore.createInitialMasterKeyset())
+    }
+
+    /// Pure lifecycle gate shared by the creation path and deterministic tests.
+    /// A complete identity is never treated as a first-run opportunity.
+    func validateKeysetStatusBeforeCreation(_ status: MasterKeysetStatus) throws {
+        switch status {
         case .absent:
-            return try makeResult(keyStore.createInitialMasterKeyset())
+            return
         case .complete:
             throw SetupError.identityAlreadyExists
         case .incomplete:
