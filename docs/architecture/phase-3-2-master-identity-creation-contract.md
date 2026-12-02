@@ -334,3 +334,18 @@ attestation, passcode-bound Keychain marker behavior, interrupted-creation
 recovery on retail hardware, durable identity continuity, or production
 provisioning. Phase 3.2 remains in progress; Phase 3.3 remains gated on Phase
 3.2 acceptance.
+
+
+## 16. 2026-12-02 Android deterministic lifecycle-gate CI verification
+
+Latest documented branch head: `3af0fe03b83b2facec326ed9a209c33f19fc3ac9`.
+
+- Android Master Adapter run `46926796751`, job `143623805923`: passed. The job ran the Gradle task `:master:testDebugUnitTest` successfully, including the coordinator unit-test source containing:
+  - `absentKeysetPassesFirstRunCreationGate`
+  - `completeKeysetIsRejectedByFirstRunCreationGate`
+  - `incompleteKeysetRequiresRecoveryAndIsRejectedByFirstRunGate`
+- Android app/adapter builds and connected instrumentation completed successfully. The hardware-keyset instrumentation test `completeHardwareKeysetSurvivesStoreReconstructionAndCreationIsIdempotent` was skipped because the hosted emulator has no secure lock screen. This is not hardware qualification.
+- iOS Master Core run `46926796680`, job `143623812112`: passed; XCTest reported 74 tests, 0 failures and 1 simulator-only skip. The skipped passcode-bound Keychain marker test returned OSStatus `-34018`. The three iOS pure absent/complete/incomplete lifecycle-gate tests passed.
+- All 18 PR check runs on this head completed successfully, including native Android/iOS, TUF, bootstrap security, release manifest, gallery security, PHP syntax/JCS and legacy integrity checks.
+
+The Android gate implementation is now CI-verified; the earlier CI-pending note in section 14 is superseded by this section. These hosted results do not establish physical Secure Enclave, StrongBox/TEE attestation, passcode-bound Keychain marker behavior, interrupted key-creation recovery on retail devices, durable continuity-provider integration or production provisioning. Phase 3.2 remains in progress and Phase 3.3 remains gated on Phase 3.2 acceptance.
