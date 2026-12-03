@@ -79,4 +79,4 @@ sessionExpiryCheck(
 $_SESSION = [];
 session_destroy();
 
-echo "Authenticated session expiry tests passed.\\n";
+echo "Authenticated session expiry tests passed.\n";

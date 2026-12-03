@@ -26,9 +26,7 @@ synchronizes the configured session cookie only when the server-rendered state
 is `authenticated`; when the page reports `locked`, it clears the native copy
 of the named cookie. This gives the bridge a concrete login-success/lock
 transition based on the server response rather than guessing from navigation
-URLs or accepting an untrusted JavaScript message. The companion's button is
-labelled "Clear native session" because it does not itself log out or lock the
-web vault.
+URLs or accepting an untrusted JavaScript message. The companion action is labelled **Lock & sign out**. It clears the in-memory native cookie and submits the same-origin CSRF-protected web lock action; the server then clears `$_SESSION`, expires the PHP session cookie, and destroys the PHP session. A native-cookie clear alone is not treated as successful server sign-out.
 
 ## Android bridge
 
@@ -49,11 +47,11 @@ The parser has JVM regression tests for selection, missing/duplicate cookie reje
 
 `OwnerBootstrapHTTPClient.synchronizeSessionCookie(from:origin:sessionCookieName:completion:)` selects only the exact named secure, HttpOnly cookie for the HTTPS host and API path. The native caller should invoke it after WebView authentication and before bootstrap transport.
 
-The native app must pass the exact `HTTPCookieStorage` configured on its bootstrap `URLSession` to `synchronizeSessionCookie(..., cookieStorage:)`; the default `.shared` is suitable only when the URLSession uses shared storage. This avoids copying the cookie into a store the HTTP client never reads. On lock/logout/session expiry/authentication failure, call `OwnerBootstrapHTTPClient.clearNativeSessionCookie(origin:sessionCookieName:cookieStorage:)` to remove only the configured native session cookie. Lock intentionally leaves the WebView cookie intact; explicit logout should also invoke the application's normal web logout. Do not log, persist, export, or place cookie values in the JavaScript bridge.
+The native app must pass the exact `HTTPCookieStorage` configured on its bootstrap `URLSession` to `synchronizeSessionCookie(..., cookieStorage:)`; the default `.shared` is suitable only when the URLSession uses shared storage. This avoids copying the cookie into a store the HTTP client never reads. On lock/sign-out/session expiry/authentication failure, call `OwnerBootstrapHTTPClient.clearNativeSessionCookie(origin:sessionCookieName:cookieStorage:)` to remove only the configured native session cookie. When the user requests a server-side lock/sign-out, the consuming app must also submit the web application's CSRF-protected lock action so the PHP session is destroyed and its WebView cookie is expired. Do not equate local cookie removal with server-side sign-out. Do not log, persist, export, or place cookie values in the JavaScript bridge.
 
 ## App-level integration requirement
 
-The repository currently contains native companion libraries and UI approval components, not a complete iOS/Android app shell with a login WebView lifecycle. Cookie clearing helpers and unit tests are implemented, but the bridge is not yet connected to an actual login screen or lock/logout lifecycle. The consuming app must:
+The repository contains an Android companion Activity with a same-origin WebView lifecycle, server-rendered authentication-state inspection, named-cookie synchronization, native-cookie clearing on lock/stop/destroy, the CSRF-protected **Lock & sign out** action, and an owner bootstrap action wired to `OwnerBootstrapFlowController`. The Android app default runtime provider remains deliberately unconfigured and returns no trust configuration with `UNKNOWN` identity continuity, so bootstrap activation remains fail-closed. iOS has library-level cookie and bootstrap components but no consuming iOS app target or WebView lifecycle entrypoint. Remaining closure work is not basic Android shell wiring; it is consuming-app production configuration and durable continuity evidence, physical-device verification of the WebView/native-cookie/server-session transition, iOS app integration when a real target exists, HelioHost private-runtime qualification, and independent review. The app-level contract remains:
 
 1. Load the SentryIQ login page in its same-origin WebView.
 2. Detect successful authentication from the trusted navigation flow (not arbitrary JavaScript messages).
@@ -62,7 +60,7 @@ The repository currently contains native companion libraries and UI approval com
 5. Perform bootstrap snapshot/challenge/approval operations through the native client.
 6. Clear the native cookie jar on lock, logout, session-expiry, WebView teardown, and authentication failure.
 
-This integration must be tested on a real device. The PHP cookie attributes, platform WebView cookie semantics, and native HTTP cookie handling must be verified together before Phase 3.1 can close.
+The Android Activity now implements the Android-specific lifecycle path, but it has not yet been qualified on a physical device. Verify PHP cookie attributes, WebView cookie semantics, native HTTP cookie handling, server-side session destruction, background/foreground transitions, and authentication expiry together before Phase 3.1 can close. The iOS steps above remain a consuming-app integration contract, not implemented app behaviour.
 
 
 ## 2026-11-29 Android authenticated-session check
@@ -97,7 +95,7 @@ also logs out or locks the web vault.
 Changes: `db267d5bbf718f90907b698092cb544065111e02` (server metadata) and
 `def51014a423351ebec997fbb98ffb9d9e165fd6` (Android binding). This closes
 server-authoritative login/locked-state detection for the Android WebView shell,
-but does not yet wire an explicit web logout request, invoke the full
+and now submits the existing CSRF-protected server lock/sign-out request as well as clearing the native cookie. It invokes the full
 `bootstrap()` approval journey from the Activity, or provide an iOS consuming
 app. CI compilation and regression results for these commits are pending.
 
@@ -111,7 +109,7 @@ the session cookie, then asks the WebView to submit the same-origin form. The
 server's existing lock handler clears the PHP session and expires its browser
 cookie; the subsequent locked page state is read through the server-rendered
 metadata above. A failure to submit is surfaced rather than being described as
-a successful web logout.
+a successful server-side sign-out.
 
 This is a user-triggered lock, not a background logout, and does not bypass the
 server's CSRF check. App stop/destruction still clears only the native cookie;
@@ -521,3 +519,26 @@ The PHP syntax workflow now executes this test. The test does not replace
 physical-device verification of WebView cookie expiry and native cookie-jar
 clearing. This correction supersedes earlier historical wording that treated
 explicit web sign-out wiring as absent.
+
+
+## 2026-12-03 lifecycle reconciliation
+
+The Android Activity is more integrated than several earlier historical notes
+in this document imply. Current code handles same-origin page completion,
+reads the server-rendered vault-authentication state and configured session
+cookie name, synchronizes only the named cookie for authenticated pages, and
+clears the native cookie when the page is locked or the Activity stops or is
+destroyed. Its **Lock & sign out** action clears the native cookie and submits
+the existing CSRF-protected server lock operation. The server operation clears
+session data, expires the PHP session cookie and destroys the PHP session.
+The Activity also invokes the native bootstrap flow controller from its
+separate owner action.
+
+The PHP regression test for lock/sign-out invalidation now passes in CI. This
+does not prove real WebView cookie expiry, Android lifecycle behaviour on a
+physical device, or secure hardware qualification. The Android runtime
+configuration provider remains intentionally unconfigured and fail-closed.
+iOS remains library-only with no consuming application target or WebView
+lifecycle entrypoint. Historical statements above that say Android has no
+logout request, no bootstrap invocation, or no connected WebView lifecycle
+are superseded by this section and the 2026-12-02 status correction.
