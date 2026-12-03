@@ -300,3 +300,12 @@ only a cookie-copy shell or say logout/bootstrap wiring is absent. The remaining
 Android gaps are production-owned trust configuration, durable continuity
 evidence, and physical-device qualification—not another duplicate bootstrap
 or logout implementation. iOS still has no consuming application target.
+
+
+## 2026-12-03 Phase 3.2 native CI completion
+
+Exact branch head `35cbd7f631e0c3592df7fe5c20603b9771661f2c`: all 18 PR checks completed successfully (18 success, zero failures or pending checks). Android Master Core run `47095390515` passed Android shared Rust ABI, adapter, companion app, unit-test and emulator instrumentation stages. The instrumentation runner completed 26 tests; `completeHardwareKeysetSurvivesStoreReconstructionAndCreationIsIdempotent` was skipped because the hosted emulator lacks the required secure-lock-screen/hardware prerequisite. iOS Master Core run `47095390526` passed shared Rust XCFramework, master core, UIKit simulator compile and XCTest: 78 tests, zero failures, one skip. The skipped `testInterruptedSecureEnclaveSetupMarkerRequiresRecovery` could not create its passcode-bound Keychain marker on simulator (OSStatus `-34018`).
+
+All other 16 checks passed, including Native TUF Core, PHP lint/JCS, bootstrap security across PHP 8.1–8.5, legacy integrity across PHP 8.1–8.5, release manifest and gallery security. This exact-head result supersedes earlier CI-pending status notes.
+
+**Acceptance remains open.** These hosted results do not qualify physical Secure Enclave or StrongBox/TEE behaviour, interrupted setup recovery on retail devices, or durable app-owned identity continuity. Android's default provider remains deliberately fail-closed; no consuming iOS application target exists. Owner-provisioned immutable identity/pins/TEE policy, physical-device qualification, recovery validation, consuming-app integration and independent owner/security acceptance are still required. Phase 3.3 remains blocked; do not provision production identity or trust material.

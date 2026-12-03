@@ -495,3 +495,16 @@ owner-provisioned immutable identity/pins/TEE policy, physical Secure Enclave
 and StrongBox/TEE qualification, retail-device interrupted-creation recovery,
 app integration and independent owner/security acceptance remain open. Do
 not begin Phase 3.3 until Phase 3.2 acceptance is complete.
+
+
+## 22. 2026-12-03 native lifecycle CI — latest branch head verified
+
+Exact branch commit: `35cbd7f631e0c3592df7fe5c20603b9771661f2c`.
+
+All 18 GitHub PR check runs on this exact commit completed successfully (18 success, 0 failure, 0 pending). Android Master Core run `47095390515`, job `144214872606`, passed: shared Rust Android ABI libraries, Android master adapter, companion application, and unit tests all built/passed; emulator instrumentation completed successfully. The instrumentation log reports 26 tests finished (25 initially announced); the hardware-dependent `completeHardwareKeysetSurvivesStoreReconstructionAndCreationIsIdempotent` test was skipped because the hosted emulator cannot satisfy its secure-lock-screen/hardware prerequisite. This is emulator CI, not physical StrongBox/TEE qualification.
+
+iOS Master Core run `47095390526`, job `144214872457`, passed: shared Rust XCFramework, iOS master core, UIKit simulator compilation, and XCTest. XCTest reports 78 tests, 0 failures, and 1 skip. The skipped test is `testInterruptedSecureEnclaveSetupMarkerRequiresRecovery`; the simulator Keychain could not create the passcode-bound test marker (OSStatus `-34018`). Consequently the marker-interruption assertions are present but were not executed in this simulator run.
+
+The remaining 16 checks also passed: Native TUF Core, bootstrap security for PHP 8.1–8.5, PHP syntax, release manifest, legacy integrity for PHP 8.1–8.5, PHP JCS candidate conformance, and gallery security. This supersedes the earlier CI-pending and earlier-head checkpoints above.
+
+**Disposition unchanged:** hosted CI confirms compilation and the tests that actually ran; it does not qualify Secure Enclave, StrongBox/TEE, real-device interruption/recovery, or consuming-app durable identity continuity. The Android default configuration remains fail-closed and no iOS consuming-app target exists. Owner-provisioned identity/pins/TEE policy, physical-device qualification, recovery procedure validation, app integration, and independent owner/security acceptance remain open. Phase 3.2 is not accepted; Phase 3.3 remains gated.
