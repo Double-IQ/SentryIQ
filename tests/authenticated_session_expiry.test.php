@@ -50,4 +50,33 @@ sessionExpiryCheck(
     'Authenticated sessions with a future start timestamp must fail closed.'
 );
 
+// The companion's CSRF-protected vault-lock operation is also a full
+// server-side sign-out: it clears session data and destroys the PHP session.
+if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+$lockSessionId = bin2hex(random_bytes(16));
+session_id($lockSessionId);
+sessionExpiryCheck(session_start(), 'A fresh test session should start.');
+$_SESSION = [
+    'app_username' => 'owner-test',
+    'master_key' => str_repeat('m', 32),
+    'csrf_token' => str_repeat('c', 64),
+];
+sentryiq_lock_vault();
+sessionExpiryCheck(
+    session_status() === PHP_SESSION_NONE,
+    'Lock/sign-out must destroy the active PHP session.'
+);
+sessionExpiryCheck(
+    $_SESSION === [],
+    'Lock/sign-out must clear all in-memory session data.'
+);
+session_id($lockSessionId);
+sessionExpiryCheck(session_start(), 'The destroyed session ID should be reopenable as a new session.');
+sessionExpiryCheck(
+    !isset($_SESSION['master_key'], $_SESSION['app_username'], $_SESSION['csrf_token']),
+    'A destroyed session must not restore authentication or CSRF state.'
+);
+$_SESSION = [];
+session_destroy();
+
 echo "Authenticated session expiry tests passed.\\n";

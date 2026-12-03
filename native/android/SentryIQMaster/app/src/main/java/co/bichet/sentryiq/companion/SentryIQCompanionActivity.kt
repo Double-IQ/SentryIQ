@@ -60,7 +60,7 @@ class SentryIQCompanionActivity : FragmentActivity() {
             setOnClickListener { setupMasterIdentity() }
         }
         val lock = Button(this).apply {
-            text = "Lock SentryIQ vault"
+            text = "Lock & sign out"
             setOnClickListener { lockWebVault() }
         }
         webView = WebView(this).apply {
@@ -361,15 +361,16 @@ class SentryIQCompanionActivity : FragmentActivity() {
         )
     }
     /**
-     * Submit the web application's own CSRF-protected vault-lock action.
-     * Clearing the native cookie alone is not equivalent to logging out the WebView.
+     * Submit the web application's CSRF-protected lock/sign-out action.
+     * The server clears the PHP session and expires its cookie; clear the
+     * separate native cookie jar as well.
      */
     private fun lockWebVault() {
         if (!isSameOrigin(webView.url ?: "")) {
             clearNativeSession("Cannot lock the SentryIQ vault from a non-SentryIQ page.")
             return
         }
-        clearNativeSession("Clearing native session and locking the SentryIQ vault…")
+        clearNativeSession("Clearing native session and signing out of SentryIQ…")
         webView.evaluateJavascript(
             """(function(){
                 var token=document.querySelector('meta[name="csrf-token"]');
@@ -389,7 +390,7 @@ class SentryIQCompanionActivity : FragmentActivity() {
             })()"""
         ) { submitted ->
             if (submitted != "true") {
-                status.text = "Native session cleared, but the web vault lock request could not be submitted."
+                status.text = "Native session cleared, but server-side sign-out could not be submitted."
             }
         }
     }

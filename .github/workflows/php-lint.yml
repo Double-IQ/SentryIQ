@@ -63,3 +63,6 @@ jobs:
 
       - name: Test authenticated owner bootstrap API integration
         run: php tests/owner_bootstrap_api.test.php
+
+      - name: Test authenticated session expiry and lock/sign-out invalidation
+        run: php tests/authenticated_session_expiry.test.php

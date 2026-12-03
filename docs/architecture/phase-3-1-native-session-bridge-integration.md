@@ -1,6 +1,6 @@
 # Phase 3.1 — Native authenticated-session bridge integration
 
-**Status (updated 2026-12-02):** Android companion WebView shell has server-authoritative authenticated/locked state detection, named-cookie synchronization, an explicit CSRF-protected vault-lock action, session-expiry handling, and a separate **Start owner bootstrap** action. That action invokes the Android flow controller, which composes authenticated snapshot retrieval, pinned registry/TUF verification, explicit release-root selection, owner fingerprint approval, challenge-bound proof submission, and protected trust-state persistence. It remains fail-closed because the default application runtime provider supplies no production trust configuration and identity continuity remains `UNKNOWN`; no production bootstrap can proceed until the consuming application supplies independently provisioned values and durable continuity evidence. iOS has library-level bootstrap orchestration and UIKit approval components, but no consuming-app WebView lifecycle entrypoint. Explicit web logout integration, iOS consuming-app integration, physical-device hardware qualification, HelioHost private-runtime qualification, and independent review remain open. Phase 3.1 is therefore not accepted.
+**Status (updated 2026-12-02):** Android companion WebView shell has server-authoritative authenticated/locked state detection, named-cookie synchronization, an explicit CSRF-protected vault-lock action, session-expiry handling, and a separate **Start owner bootstrap** action. That action invokes the Android flow controller, which composes authenticated snapshot retrieval, pinned registry/TUF verification, explicit release-root selection, owner fingerprint approval, challenge-bound proof submission, and protected trust-state persistence. It remains fail-closed because the default application runtime provider supplies no production trust configuration and identity continuity remains `UNKNOWN`; no production bootstrap can proceed until the consuming application supplies independently provisioned values and durable continuity evidence. iOS has library-level bootstrap orchestration and UIKit approval components, but no consuming-app WebView lifecycle entrypoint. Android now uses its CSRF-protected lock action as full sign-out: the server clears session data, expires the PHP session cookie and destroys the PHP session, while the Activity clears the separate native cookie jar. The combined transition still needs regression and physical-device verification. iOS consuming-app integration, physical-device hardware qualification, HelioHost private-runtime qualification, and independent review remain open. Phase 3.1 is therefore not accepted.
 **Scope:** Transfer the current authenticated SentryIQ web session to the native bootstrap HTTP client without exposing the PHP session cookie to JavaScript.
 
 ## Server-side session-cookie identifier
@@ -500,3 +500,24 @@ Native TUF Core passed on code head `b7afe2cf5e7b059a868d00243a2fdeef6e0d13ac`.
 Android Master Adapter and iOS Master Core were still building at last poll;
 platform compilation and tests are pending. Physical-device interruption and
 recovery tests remain outstanding.
+
+
+## 2026-12-03 correction: vault lock also signs out the PHP session
+
+Source review of `app/Security/SecurityBootstrap.php` confirms that the
+existing CSRF-protected `POST /index.php` lock handler calls
+`sentryiq_lock_vault()`. That function empties `$_SESSION`, expires the
+configured PHP session cookie, and calls `session_destroy()`. Therefore the
+Android companion's lock action is also a full server-side sign-out; a second
+logout endpoint is not required. The Activity now labels the action
+**Lock & sign out** and reports failure to submit the server-side operation
+without claiming sign-out succeeded.
+
+Added regression coverage to
+`tests/authenticated_session_expiry.test.php` proving that the lock helper
+destroys the active PHP session, clears its in-memory values, and does not
+restore authentication or CSRF state when the same session ID is reopened.
+The PHP syntax workflow now executes this test. The test does not replace
+physical-device verification of WebView cookie expiry and native cookie-jar
+clearing. This correction supersedes earlier historical wording that treated
+explicit web sign-out wiring as absent.
