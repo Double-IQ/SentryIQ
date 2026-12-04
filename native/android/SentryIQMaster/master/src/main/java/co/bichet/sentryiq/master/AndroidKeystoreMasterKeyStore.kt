@@ -164,6 +164,9 @@ class AndroidKeystoreMasterKeyStore private constructor(
 
     /** Completes only the exact Signature instance returned by an authenticated CryptoObject. */
     fun completeSigningOperation(operation: SigningOperation, authenticatedSignature: Signature): ByteArray {
+        // A setup interruption may be observed after the CryptoObject was prepared.
+        // Re-check the durable marker at the authority boundary, immediately before signing.
+        if (keyStore().containsAlias(setupMarkerAlias)) throw StoreException.IncompleteKeyset()
         if (authenticatedSignature !== operation.signature) {
             throw StoreException.InvalidKey()
         }

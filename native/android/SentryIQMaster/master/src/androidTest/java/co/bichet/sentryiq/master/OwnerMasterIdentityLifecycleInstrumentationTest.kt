@@ -307,6 +307,32 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
             assertEquals(MasterKeysetStatus.COMPLETE, firstStore.lifecycleKeysetStatus())
             assertEquals(created, firstStore.loadExisting())
 
+            // An operation prepared before an interrupted-setup marker appears must
+            // not cross the final signing boundary after lifecycle state changes.
+            val pendingOperation = firstStore.beginSigningOperation(byteArrayOf(7, 8, 9))
+            val markerAlias = "$prefix.identity-setup-in-progress.v1"
+            val markerGenerator = KeyGenerator.getInstance(
+                KeyProperties.KEY_ALGORITHM_HMAC_SHA256,
+                "AndroidKeyStore"
+            )
+            markerGenerator.init(
+                KeyGenParameterSpec.Builder(
+                    markerAlias,
+                    KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY
+                ).setKeySize(256).setDigests(KeyProperties.DIGEST_SHA256).build()
+            )
+            markerGenerator.generateKey()
+            try {
+                assertThrows(AndroidKeystoreMasterKeyStore.StoreException.IncompleteKeyset::class.java) {
+                    firstStore.completeSigningOperation(
+                        pendingOperation,
+                        pendingOperation.cryptoObjectSignature
+                    )
+                }
+            } finally {
+                keyStore.deleteEntry(markerAlias)
+            }
+
             // A fresh adapter instance models process/store reconstruction: it must
             // derive the same public descriptor from the surviving Keystore keys.
             val reconstructedStore = AndroidKeystoreMasterKeyStore(
