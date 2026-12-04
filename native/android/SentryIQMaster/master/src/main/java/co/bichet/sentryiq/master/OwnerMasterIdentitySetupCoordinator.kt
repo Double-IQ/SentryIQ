@@ -40,7 +40,7 @@ class OwnerMasterIdentitySetupCoordinator private constructor(
 
     private val issuedTokens = ConcurrentHashMap<String, Long>()
 
-    internal val outstandingConfirmationCount: Int get() = issuedTokens.size
+    internal val outstandingConfirmationCount: Int get() = synchronized(issuedTokens) { issuedTokens.size }
 
     fun inspectIdentity(): MasterKeysetStatus = keyStore.lifecycleKeysetStatus()
 
@@ -55,12 +55,14 @@ class OwnerMasterIdentitySetupCoordinator private constructor(
         val nonce = nonceBytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
         val expiry = nowEpochSeconds + TOKEN_LIFETIME_SECONDS
         // Bound abandoned owner-confirmation attempts in process memory.
-        issuedTokens.entries.removeIf { it.value <= nowEpochSeconds }
-        if (issuedTokens.size >= MAX_OUTSTANDING_TOKENS) {
-            val oldest = issuedTokens.entries.minByOrNull { it.value }?.key
-            if (oldest != null) issuedTokens.remove(oldest)
+        synchronized(issuedTokens) {
+            issuedTokens.entries.removeIf { it.value <= nowEpochSeconds }
+            if (issuedTokens.size >= MAX_OUTSTANDING_TOKENS) {
+                val oldest = issuedTokens.entries.minByOrNull { it.value }?.key
+                if (oldest != null) issuedTokens.remove(oldest)
+            }
+            issuedTokens[nonce] = expiry
         }
-        issuedTokens[nonce] = expiry
         return ConfirmationToken(nonce, SETUP_INTENT, expiry)
     }
 
