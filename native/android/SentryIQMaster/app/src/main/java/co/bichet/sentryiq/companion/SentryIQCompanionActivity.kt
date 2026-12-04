@@ -375,22 +375,30 @@ class SentryIQCompanionActivity : FragmentActivity() {
             """(function(){
                 var token=document.querySelector('meta[name="csrf-token"]');
                 var csrf=token?token.content:null;
-                if(!csrf)return false;
-                var form=document.createElement('form');
-                form.method='POST';
-                form.action='/index.php';
-                [['csrf_token',csrf],['lock_vault','1']].forEach(function(pair){
-                    var input=document.createElement('input');
-                    input.type='hidden';input.name=pair[0];input.value=pair[1];
-                    form.appendChild(input);
-                });
-                document.body.appendChild(form);
-                form.submit();
-                return true;
+                if(!csrf)return 'missing-csrf';
+                var body=new URLSearchParams();
+                body.set('csrf_token',csrf);
+                body.set('lock_vault','1');
+                return fetch('/index.php',{
+                    method:'POST',
+                    credentials:'same-origin',
+                    cache:'no-store',
+                    redirect:'follow',
+                    headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},
+                    body:body.toString()
+                }).then(function(response){
+                    if(!response.ok)return 'http-'+response.status;
+                    var finalUrl=new URL(response.url,window.location.href);
+                    if(finalUrl.origin!==window.location.origin)return 'unexpected-origin';
+                    window.location.replace(finalUrl.href);
+                    return 'server-accepted';
+                }).catch(function(){return 'request-failed';});
             })()"""
-        ) { submitted ->
-            if (submitted != "true") {
-                status.text = "Native session cleared, but server-side sign-out could not be submitted."
+        ) { result ->
+            when (result?.trim('"')) {
+                "server-accepted" -> status.text = "Server accepted the lock request. Vault sign-out is being confirmed."
+                "missing-csrf" -> status.text = "Native session cleared, but the server sign-out request had no CSRF token."
+                else -> status.text = "Native session cleared, but server-side sign-out was not confirmed."
             }
         }
     }
