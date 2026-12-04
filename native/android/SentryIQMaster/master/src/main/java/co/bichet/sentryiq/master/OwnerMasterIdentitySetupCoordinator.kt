@@ -40,6 +40,8 @@ class OwnerMasterIdentitySetupCoordinator private constructor(
 
     private val issuedTokens = ConcurrentHashMap<String, Long>()
 
+    internal val outstandingConfirmationCount: Int get() = issuedTokens.size
+
     fun inspectIdentity(): MasterKeysetStatus = keyStore.lifecycleKeysetStatus()
 
     fun loadIdentity(): AndroidKeystoreMasterKeyStore.PublicKeySet = keyStore.loadExisting()
@@ -52,6 +54,12 @@ class OwnerMasterIdentitySetupCoordinator private constructor(
         val nonceBytes = ByteArray(32).also(SecureRandom()::nextBytes)
         val nonce = nonceBytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
         val expiry = nowEpochSeconds + TOKEN_LIFETIME_SECONDS
+        // Bound abandoned owner-confirmation attempts in process memory.
+        issuedTokens.entries.removeIf { it.value <= nowEpochSeconds }
+        if (issuedTokens.size >= MAX_OUTSTANDING_TOKENS) {
+            val oldest = issuedTokens.entries.minByOrNull { it.value }?.key
+            if (oldest != null) issuedTokens.remove(oldest)
+        }
         issuedTokens[nonce] = expiry
         return ConfirmationToken(nonce, SETUP_INTENT, expiry)
     }
@@ -114,6 +122,7 @@ class OwnerMasterIdentitySetupCoordinator private constructor(
     }
     companion object {
         private const val TOKEN_LIFETIME_SECONDS = 60L
+        private const val MAX_OUTSTANDING_TOKENS = 32
         private const val SETUP_INTENT = "SENTRYIQ-MASTER-IDENTITY-SETUP-V1"
     }
 }
