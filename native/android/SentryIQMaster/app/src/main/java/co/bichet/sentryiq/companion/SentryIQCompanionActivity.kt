@@ -19,6 +19,8 @@ import java.security.MessageDigest
 import java.util.Base64
 import java.net.CookieManager
 import java.net.URL
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executors
 
 /**
@@ -36,6 +38,7 @@ class SentryIQCompanionActivity : FragmentActivity() {
     private lateinit var nativeCookies: CookieManager
     private var sessionCookieName: String? = null
     private var nativeSessionReady = false
+    private var awaitingServerLockConfirmation = false
     private val bootstrapExecutor = Executors.newSingleThreadExecutor()
     private lateinit var status: TextView
 
@@ -81,6 +84,7 @@ class SentryIQCompanionActivity : FragmentActivity() {
                 override fun onPageFinished(view: WebView, url: String) {
                     super.onPageFinished(view, url)
                     captureSessionCookieName(view, url)
+                    confirmServerLockResult(view, url)
                 }
             }
         }
@@ -374,31 +378,41 @@ class SentryIQCompanionActivity : FragmentActivity() {
         webView.evaluateJavascript(
             """(function(){
                 var token=document.querySelector('meta[name="csrf-token"]');
-                var csrf=token?token.content:null;
-                if(!csrf)return 'missing-csrf';
-                var body=new URLSearchParams();
-                body.set('csrf_token',csrf);
-                body.set('lock_vault','1');
-                return fetch('/index.php',{
-                    method:'POST',
-                    credentials:'same-origin',
-                    cache:'no-store',
-                    redirect:'follow',
-                    headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},
-                    body:body.toString()
-                }).then(function(response){
-                    if(!response.ok)return 'http-'+response.status;
-                    var finalUrl=new URL(response.url,window.location.href);
-                    if(finalUrl.origin!==window.location.origin)return 'unexpected-origin';
-                    window.location.replace(finalUrl.href);
-                    return 'server-accepted';
-                }).catch(function(){return 'request-failed';});
+                return token && token.content ? token.content : null;
             })()"""
-        ) { result ->
-            when (result?.trim('"')) {
-                "server-accepted" -> status.text = "Server accepted the lock request. Vault sign-out is being confirmed."
-                "missing-csrf" -> status.text = "Native session cleared, but the server sign-out request had no CSRF token."
-                else -> status.text = "Native session cleared, but server-side sign-out was not confirmed."
+        ) { encodedToken ->
+            val csrf = encodedToken?.trim('"')?.takeIf {
+                it.matches(Regex("^[A-Za-z0-9_-]{32,128}$"))
+            }
+            if (csrf == null) {
+                status.text = "Native session cleared, but server-side sign-out has no valid CSRF token."
+                return@evaluateJavascript
+            }
+            val body = "csrf_token=${URLEncoder.encode(csrf, "UTF-8")}" +
+                "&lock_vault=1"
+            awaitingServerLockConfirmation = true
+            status.text = "Submitting server-side vault lock…"
+            webView.postUrl(
+                "$SENTRYIQ_ORIGIN/index.php",
+                body.toByteArray(StandardCharsets.UTF_8)
+            )
+        }
+    }
+
+    private fun confirmServerLockResult(view: WebView, pageUrl: String) {
+        if (!awaitingServerLockConfirmation || !isSameOrigin(pageUrl)) return
+        view.evaluateJavascript(
+            """(function(){
+                var e=document.querySelector('meta[name="sentryiq-vault-auth-state"]');
+                return e?e.content:null;
+            })()"""
+        ) { state ->
+            if (!awaitingServerLockConfirmation) return@evaluateJavascript
+            awaitingServerLockConfirmation = false
+            if (state?.trim('"') == "locked") {
+                status.text = "SentryIQ confirmed the vault is locked. Native session cleared."
+            } else {
+                status.text = "Server returned a page, but vault lock could not be confirmed. Native session remains cleared."
             }
         }
     }
