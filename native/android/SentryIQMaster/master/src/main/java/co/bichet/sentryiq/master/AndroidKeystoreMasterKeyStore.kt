@@ -67,13 +67,17 @@ class AndroidKeystoreMasterKeyStore private constructor(
     private val signingAlias = "$aliasPrefix.signing.v1"
     private val agreementAlias = "$aliasPrefix.agreement.v1"
     private val setupMarkerAlias = "$aliasPrefix.identity-setup-in-progress.v1"
-    private val lock = Any()
+    private companion object {
+        // All adapter instances in this process must serialize marker transitions
+        // with signing and key-agreement operations for the same lifecycle domain.
+        val processLock = Any()
+    }
 
     /**
      * Read-only lifecycle probe. It distinguishes a genuinely empty Keystore from
      * a partial or unusable identity and never creates, repairs, or replaces keys.
      */
-    fun lifecycleKeysetStatus(): MasterKeysetStatus = synchronized(lock) {
+    fun lifecycleKeysetStatus(): MasterKeysetStatus = synchronized(processLock) {
         try {
             val store = keyStore()
             if (store.containsAlias(setupMarkerAlias)) return@synchronized MasterKeysetStatus.INCOMPLETE
