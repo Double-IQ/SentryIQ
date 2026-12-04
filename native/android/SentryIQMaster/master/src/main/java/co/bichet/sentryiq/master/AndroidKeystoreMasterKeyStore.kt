@@ -155,32 +155,31 @@ class AndroidKeystoreMasterKeyStore private constructor(
      * successful AuthenticationResult. A generic biometric check performed
      * separately from this CryptoObject is not sufficient for this key policy.
      */
-    fun beginSigningOperation(message: ByteArray): SigningOperation {
+    fun beginSigningOperation(message: ByteArray): SigningOperation = synchronized(lock) {
         val operation = Signature.getInstance("SHA256withECDSA")
         operation.initSign(privateKey(signingAlias))
         operation.update(message)
-        return SigningOperation(operation)
+        SigningOperation(operation)
     }
 
     /** Completes only the exact Signature instance returned by an authenticated CryptoObject. */
-    fun completeSigningOperation(operation: SigningOperation, authenticatedSignature: Signature): ByteArray {
-        // A setup interruption may be observed after the CryptoObject was prepared.
-        // Re-check the durable marker at the authority boundary, immediately before signing.
+    fun completeSigningOperation(operation: SigningOperation, authenticatedSignature: Signature): ByteArray = synchronized(lock) {
+        // Serialize the final signing boundary with setup-marker creation.
         if (keyStore().containsAlias(setupMarkerAlias)) throw StoreException.IncompleteKeyset()
         if (authenticatedSignature !== operation.signature) {
             throw StoreException.InvalidKey()
         }
-        return derEcdsaToLowSJose(authenticatedSignature.sign())
+        derEcdsaToLowSJose(authenticatedSignature.sign())
     }
 
     /** P-256 ECDH followed by HKDF-SHA256; raw ECDH output is not returned. */
-    fun deriveKey(peerSubjectPublicKeyInfo: ByteArray, salt: ByteArray, info: ByteArray): ByteArray {
+    fun deriveKey(peerSubjectPublicKeyInfo: ByteArray, salt: ByteArray, info: ByteArray): ByteArray = synchronized(lock) {
         val peer = java.security.KeyFactory.getInstance("EC")
             .generatePublic(java.security.spec.X509EncodedKeySpec(peerSubjectPublicKeyInfo))
         val agreement = KeyAgreement.getInstance("ECDH")
         agreement.init(privateKey(agreementAlias))
         agreement.doPhase(peer, true)
-        return hkdfSha256(agreement.generateSecret(), salt, info, 32)
+        hkdfSha256(agreement.generateSecret(), salt, info, 32)
     }
 
     private fun createSetupMarker(store: KeyStore) {

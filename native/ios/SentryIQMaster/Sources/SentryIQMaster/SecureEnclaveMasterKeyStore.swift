@@ -175,6 +175,8 @@ public final class SecureEnclaveMasterKeyStore {
     /// Signs data with the non-exportable Secure Enclave signing key.
     /// Returned bytes are canonical ES256 JOSE r||s with low-S normalization.
     public func sign(_ message: Data, context: LAContext) throws -> Data {
+        Self.processLock.lock()
+        defer { Self.processLock.unlock() }
         guard SecureEnclave.isAvailable else {
             throw MasterKeyStoreError.secureEnclaveUnavailable
         }
@@ -198,6 +200,8 @@ public final class SecureEnclaveMasterKeyStore {
         sharedInfo: Data,
         context: LAContext
     ) throws -> Data {
+        Self.processLock.lock()
+        defer { Self.processLock.unlock() }
         guard SecureEnclave.isAvailable else {
             throw MasterKeyStoreError.secureEnclaveUnavailable
         }
