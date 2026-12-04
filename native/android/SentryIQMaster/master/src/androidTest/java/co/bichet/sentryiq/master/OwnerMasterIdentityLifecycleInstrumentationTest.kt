@@ -50,6 +50,20 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
             assertThrows(AndroidKeystoreMasterKeyStore.StoreException.IncompleteKeyset::class.java) {
                 store.createInitialMasterKeyset()
             }
+            // A rejected retry must preserve the marker across store reconstruction.
+            val reconstructedStore = AndroidKeystoreMasterKeyStore(
+                aliasPrefix = prefix,
+                teeAttestationPolicy = { _, _, _ -> false }
+            )
+            assertEquals(MasterKeysetStatus.INCOMPLETE, reconstructedStore.lifecycleKeysetStatus())
+            assertTrue(keyStore.containsAlias(markerAlias))
+            assertFalse(keyStore.containsAlias("$prefix.signing.v1"))
+            assertFalse(keyStore.containsAlias("$prefix.agreement.v1"))
+            assertThrows(AndroidKeystoreMasterKeyStore.StoreException.IncompleteKeyset::class.java) {
+                reconstructedStore.createInitialMasterKeyset()
+            }
+            assertEquals(MasterKeysetStatus.INCOMPLETE, reconstructedStore.lifecycleKeysetStatus())
+            assertTrue(keyStore.containsAlias(markerAlias))
             assertThrows(AndroidKeystoreMasterKeyStore.StoreException.IncompleteKeyset::class.java) {
                 store.beginSigningOperation(byteArrayOf(1))
             }

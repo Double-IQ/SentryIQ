@@ -508,3 +508,8 @@ iOS Master Core run `47095390526`, job `144214872457`, passed: shared Rust XCFra
 The remaining 16 checks also passed: Native TUF Core, bootstrap security for PHP 8.1–8.5, PHP syntax, release manifest, legacy integrity for PHP 8.1–8.5, PHP JCS candidate conformance, and gallery security. This supersedes the earlier CI-pending and earlier-head checkpoints above.
 
 **Disposition unchanged:** hosted CI confirms compilation and the tests that actually ran; it does not qualify Secure Enclave, StrongBox/TEE, real-device interruption/recovery, or consuming-app durable identity continuity. The Android default configuration remains fail-closed and no iOS consuming-app target exists. Owner-provisioned identity/pins/TEE policy, physical-device qualification, recovery procedure validation, app integration, and independent owner/security acceptance remain open. Phase 3.2 is not accepted; Phase 3.3 remains gated.
+
+
+## 23. 2026-12-04 Android interrupted-marker persistence regression
+
+The Android instrumentation test now checks the interrupted setup marker after a rejected creation retry, reconstructs a new AndroidKeystoreMasterKeyStore instance using the same alias prefix, and verifies that lifecycle status remains incomplete and the marker remains present. It also asserts that neither signing nor key-agreement aliases were created, then retries through the reconstructed instance and verifies the marker remains. This mirrors the iOS test's post-retry recovery-state assertion and closes a repository-verifiable test-coverage gap. CI verification is pending for the commit containing this test. The test uses an isolated test alias and does not generate master keys or alter production state.

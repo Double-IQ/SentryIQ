@@ -309,3 +309,10 @@ Exact branch head `35cbd7f631e0c3592df7fe5c20603b9771661f2c`: all 18 PR checks c
 All other 16 checks passed, including Native TUF Core, PHP lint/JCS, bootstrap security across PHP 8.1–8.5, legacy integrity across PHP 8.1–8.5, release manifest and gallery security. This exact-head result supersedes earlier CI-pending status notes.
 
 **Acceptance remains open.** These hosted results do not qualify physical Secure Enclave or StrongBox/TEE behaviour, interrupted setup recovery on retail devices, or durable app-owned identity continuity. Android's default provider remains deliberately fail-closed; no consuming iOS application target exists. Owner-provisioned immutable identity/pins/TEE policy, physical-device qualification, recovery validation, consuming-app integration and independent owner/security acceptance are still required. Phase 3.3 remains blocked; do not provision production identity or trust material.
+
+
+## 2026-12-04 Android interrupted-setup marker persistence audit
+
+The Phase 3.2 source audit compared Android and iOS marker behaviour. The iOS interrupted-marker test already verifies that a rejected retry leaves lifecycle state incomplete. Android's instrumentation test covered load, retry, signing and ECDH rejection, but did not explicitly assert marker preservation after retry or across a newly constructed store instance. The Android instrumentation assertion now reconstructs the store after the rejected retry, confirms the marker still exists, confirms neither master-key alias was created, retries through the reconstructed store, and confirms the marker remains and lifecycle stays incomplete. This is a targeted acceptance-coverage addition; it does not create hardware keys or alter production configuration.
+
+**Verification status:** implementation is committed with this documentation update; Android Master Core CI must execute the updated connected instrumentation test before it is counted as verified. Other previously green CI evidence remains tied to its recorded exact commit. Physical-device StrongBox/TEE and retail interruption qualification remain separate gates. Phase 3.3 remains blocked.
