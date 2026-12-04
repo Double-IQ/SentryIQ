@@ -188,6 +188,16 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
         XCTAssertNoThrow(try coordinator.validateKeysetStatusBeforeCreation(.absent))
     }
 
+    func testAbandonedConfirmationTokensArePrunedAndBounded() {
+        let coordinator = OwnerMasterIdentitySetupCoordinator()
+        for second in 1_000..<1_040 {
+            _ = coordinator.issueConfirmationToken(nowEpochSeconds: UInt64(second))
+        }
+        XCTAssertEqual(coordinator.outstandingConfirmationCount, 32)
+        _ = coordinator.issueConfirmationToken(nowEpochSeconds: 1_100)
+        XCTAssertEqual(coordinator.outstandingConfirmationCount, 1)
+    }
+
     func testConfirmationTokenExpiresAndCannotBeReplayed() {
         let coordinator = OwnerMasterIdentitySetupCoordinator()
         let token = coordinator.issueConfirmationToken(nowEpochSeconds: 1_000)

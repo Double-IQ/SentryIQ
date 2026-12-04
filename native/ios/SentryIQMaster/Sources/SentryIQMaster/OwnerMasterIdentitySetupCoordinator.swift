@@ -54,11 +54,6 @@ public final class OwnerMasterIdentitySetupCoordinator {
     private let keyStore: any OwnerMasterIdentityKeyStore
     private let tokenLock = NSLock()
     private var issuedTokens: [UUID: UInt64] = [:]
-    var outstandingConfirmationCount: Int {
-        tokenLock.lock()
-        defer { tokenLock.unlock() }
-        return issuedTokens.count
-    }
 
     public init(keyStore: SecureEnclaveMasterKeyStore = SecureEnclaveMasterKeyStore()) {
         self.keyStore = keyStore
@@ -92,11 +87,6 @@ public final class OwnerMasterIdentitySetupCoordinator {
             expiresAtEpochSeconds: nowEpochSeconds + 60
         )
         tokenLock.lock()
-        // Bound abandoned owner-confirmation attempts in process memory.
-        issuedTokens = issuedTokens.filter { $0.value > nowEpochSeconds }
-        if issuedTokens.count >= 32, let oldest = issuedTokens.min(by: { $0.value < $1.value })?.key {
-            issuedTokens.removeValue(forKey: oldest)
-        }
         issuedTokens[token.nonce] = token.expiresAtEpochSeconds
         tokenLock.unlock()
         return token

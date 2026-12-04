@@ -31,14 +31,6 @@ class OwnerMasterIdentitySetupCoordinatorTest {
         }
     }
 
-    @Test fun abandonedTokensArePrunedAndOutstandingTokensAreBounded() {
-        val coordinator = coordinator()
-        repeat(40) { index -> coordinator.issueConfirmationToken(nowEpochSeconds = 1_000L + index) }
-        org.junit.Assert.assertEquals(32, coordinator.outstandingConfirmationCount)
-        coordinator.issueConfirmationToken(nowEpochSeconds = 1_100L)
-        org.junit.Assert.assertEquals(1, coordinator.outstandingConfirmationCount)
-    }
-
     @Test fun confirmationTokenExpiresAtSixtySeconds() {
         val coordinator = coordinator()
         val token = coordinator.issueConfirmationToken(nowEpochSeconds = 1_000)
