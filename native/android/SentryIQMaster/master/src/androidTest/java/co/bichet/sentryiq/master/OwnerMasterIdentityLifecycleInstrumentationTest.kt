@@ -81,6 +81,40 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
     }
 
     @Test
+    fun failureImmediatelyAfterMarkerPersistenceLeavesRecoveryMarker() {
+        val prefix = "sentryiq.marker-failure-test.${System.nanoTime()}"
+        val markerAlias = "$prefix.identity-setup-in-progress.v1"
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        try {
+            val store = AndroidKeystoreMasterKeyStore(
+                aliasPrefix = prefix,
+                teeAttestationPolicy = { _, _, _ -> true },
+                beforeFirstKeyGeneration = {
+                    throw IllegalStateException("injected failure before first key generation")
+                },
+                testOnly = Unit
+            )
+            assertThrows(IllegalStateException::class.java) {
+                store.createInitialMasterKeyset()
+            }
+
+            // Failure occurred after marker persistence but before either key
+            // alias existed. The marker must still prevent a fresh first-run retry.
+            assertTrue(keyStore.containsAlias(markerAlias))
+            assertFalse(keyStore.containsAlias("$prefix.signing.v1"))
+            assertFalse(keyStore.containsAlias("$prefix.agreement.v1"))
+            assertEquals(MasterKeysetStatus.INCOMPLETE, store.lifecycleKeysetStatus())
+            assertThrows(AndroidKeystoreMasterKeyStore.StoreException.IncompleteKeyset::class.java) {
+                store.createInitialMasterKeyset()
+            }
+        } finally {
+            keyStore.deleteEntry(markerAlias)
+            keyStore.deleteEntry("$prefix.signing.v1")
+            keyStore.deleteEntry("$prefix.agreement.v1")
+        }
+    }
+
+    @Test
     fun anyExistingOrCorruptTrustStatePathBlocksFirstRun() {
         val isolatedDirectory = File(context.cacheDir, "identity-lifecycle-${System.nanoTime()}").apply { mkdirs() }
         val isolatedContext = object : ContextWrapper(context) {

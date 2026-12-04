@@ -26,10 +26,23 @@ import javax.crypto.spec.SecretKeySpec
  * That policy must validate the complete Android key-attestation chain, challenge,
  * verified boot state, patch levels, app identity and approved device policy.
  */
-class AndroidKeystoreMasterKeyStore(
-    private val aliasPrefix: String = "co.bichet.sentryiq.master",
-    private val teeAttestationPolicy: (List<java.security.cert.Certificate>, List<java.security.cert.Certificate>, ByteArray) -> Boolean
+class AndroidKeystoreMasterKeyStore private constructor(
+    private val aliasPrefix: String,
+    private val teeAttestationPolicy: (List<java.security.cert.Certificate>, List<java.security.cert.Certificate>, ByteArray) -> Boolean,
+    private val beforeFirstKeyGeneration: (() -> Unit)?
 ) {
+    constructor(
+        aliasPrefix: String = "co.bichet.sentryiq.master",
+        teeAttestationPolicy: (List<java.security.cert.Certificate>, List<java.security.cert.Certificate>, ByteArray) -> Boolean
+    ) : this(aliasPrefix, teeAttestationPolicy, null)
+
+    /** Test-only fault injection at the persisted-marker / first-key boundary. */
+    internal constructor(
+        aliasPrefix: String,
+        teeAttestationPolicy: (List<java.security.cert.Certificate>, List<java.security.cert.Certificate>, ByteArray) -> Boolean,
+        beforeFirstKeyGeneration: () -> Unit,
+        testOnly: Unit
+    ) : this(aliasPrefix, teeAttestationPolicy, beforeFirstKeyGeneration)
     data class PublicKeyDescriptor(val kid: String, val alg: String, val publicKeyPem: String)
     data class PublicKeySet(
         val signing: PublicKeyDescriptor,
@@ -104,6 +117,7 @@ class AndroidKeystoreMasterKeyStore(
         val challenge = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
         try {
             createSetupMarker(store)
+            beforeFirstKeyGeneration?.invoke()
             generate(signingAlias, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY, challenge)
             generate(agreementAlias, KeyProperties.PURPOSE_AGREE_KEY, challenge)
             // Reload both entries from Android Keystore; never trust only the generated KeyPair objects.
@@ -126,10 +140,9 @@ class AndroidKeystoreMasterKeyStore(
             store.deleteEntry(setupMarkerAlias)
             keyset
         } catch (error: Throwable) {
-            // Preserve any generated key and the marker. A partial or unqualified setup is recovery-required.
-            if (!store.containsAlias(signingAlias) && !store.containsAlias(agreementAlias)) {
-                runCatching { store.deleteEntry(setupMarkerAlias) }
-            }
+            // Once the marker is durable, every failure requires explicit recovery.
+            // Do not infer that a retry is safe from currently absent key aliases:
+            // provider failures can occur between marker persistence and key creation.
             throw error
         }
     }
