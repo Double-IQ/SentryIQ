@@ -114,8 +114,8 @@ $r = substr($derSignature, $derOffset, $rLength);
 $derOffset += $rLength;
 $sLength = ord($derSignature[$derOffset + 1]);
 $sValue = substr($derSignature, $derOffset + 2, $sLength);
-$r = str_pad(ltrim($r, "\\0"), 32, "\\0", STR_PAD_LEFT);
-$sValue = str_pad(ltrim($sValue, "\\0"), 32, "\\0", STR_PAD_LEFT);
+$r = str_pad(ltrim($r, "\0"), 32, "\0", STR_PAD_LEFT);
+$sValue = str_pad(ltrim($sValue, "\0"), 32, "\0", STR_PAD_LEFT);
 $joseSignature = $r . $sValue;
 $encodeUrl = static fn(string $value): string => rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
 $proofVerifier = new \SentryIQ\Security\OwnerIdentityActivationProofVerifier(
@@ -128,7 +128,7 @@ $verifiedActivation = $proofVerifier('owner-proof-001', $proofReservation['reser
 ], 3502);
 continuityAssert($verifiedActivation['assurance'] === 'secure-enclave', 'Platform assurance must come from the configured verifier.');
 continuityAssert(strlen($verifiedActivation['keyset_sha256']) === 64, 'Verifier must calculate the cross-platform keyset digest.');
-$badProof = $encodeUrl(str_repeat("\\0", 64));
+$badProof = $encodeUrl(str_repeat("\0", 64));
 continuityReject(fn() => $proofVerifier('owner-proof-001', $proofReservation['reservation'], [
     'signing_public_key_pem' => $signingPem,
     'agreement_public_key_pem' => $agreementPem,
