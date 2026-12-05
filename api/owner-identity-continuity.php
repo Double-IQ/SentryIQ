@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use SentryIQ\\Security\\OwnerIdentityActivationProofVerifier;
 use SentryIQ\\Security\\OwnerIdentityContinuityApi;
 use SentryIQ\\Security\\OwnerIdentityContinuityStore;
 
 require_once dirname(__DIR__) . '/app/Security/SecurityBootstrap.php';
 require_once dirname(__DIR__) . '/app/Security/OwnerIdentityContinuityStore.php';
 require_once dirname(__DIR__) . '/app/Security/OwnerIdentityContinuityApi.php';
+require_once dirname(__DIR__) . '/app/Security/OwnerIdentityActivationProofVerifier.php';
 
 sentryiq_security_bootstrap();
 sentryiq_require_fresh_auth();
@@ -39,7 +41,7 @@ try {
     if (!is_array($runtime)
         || !is_callable($runtime['resolve_owner_id'] ?? null)
         || !is_callable($runtime['sign_identity_continuity_response'] ?? null)
-        || !is_callable($runtime['verify_identity_activation'] ?? null)) {
+        || !is_callable($runtime['verify_platform_identity_evidence'] ?? null)) {
         owner_identity_continuity_respond(503, ['error' => 'identity_continuity_runtime_invalid']);
     }
     $sessionUser = $_SESSION['app_username'] ?? null;
@@ -53,7 +55,7 @@ try {
         new OwnerIdentityContinuityStore($registryDirectory),
         $ownerId,
         $runtime['sign_identity_continuity_response'],
-        $runtime['verify_identity_activation']
+        new OwnerIdentityActivationProofVerifier($runtime['verify_platform_identity_evidence'])
     );
     if ($_SERVER['REQUEST_METHOD'] === 'GET') owner_identity_continuity_respond(200, $api->status(time()));
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
