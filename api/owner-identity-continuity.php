@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use SentryIQ\\Security\\OwnerIdentityActivationProofVerifier;
-use SentryIQ\\Security\\OwnerIdentityContinuityApi;
-use SentryIQ\\Security\\OwnerIdentityContinuityStore;
+use SentryIQ\Security\OwnerIdentityActivationProofVerifier;
+use SentryIQ\Security\OwnerIdentityContinuityApi;
+use SentryIQ\Security\OwnerIdentityContinuityStore;
 
 require_once dirname(__DIR__) . '/app/Security/SecurityBootstrap.php';
 require_once dirname(__DIR__) . '/app/Security/OwnerIdentityContinuityStore.php';
