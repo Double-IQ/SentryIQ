@@ -118,7 +118,7 @@ $r = str_pad(ltrim($r, "\\0"), 32, "\\0", STR_PAD_LEFT);
 $sValue = str_pad(ltrim($sValue, "\\0"), 32, "\\0", STR_PAD_LEFT);
 $joseSignature = $r . $sValue;
 $encodeUrl = static fn(string $value): string => rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
-$proofVerifier = new \\SentryIQ\\Security\\OwnerIdentityActivationProofVerifier(
+$proofVerifier = new \SentryIQ\Security\OwnerIdentityActivationProofVerifier(
     static fn(string $owner, array $reservation, array $proof, array $keys): string => 'secure-enclave'
 );
 $verifiedActivation = $proofVerifier('owner-proof-001', $proofReservation['reservation'], [
