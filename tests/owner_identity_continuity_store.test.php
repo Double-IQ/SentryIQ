@@ -6,6 +6,16 @@ require_once __DIR__ . '/../app/Security/OwnerIdentityContinuityStore.php';
 
 use SentryIQ\Security\OwnerIdentityContinuityStore;
 
+if (($argv[1] ?? '') === 'reserve-worker') {
+    try {
+        $worker = new OwnerIdentityContinuityStore((string)$argv[2]);
+        $worker->reserve((string)$argv[3], (int)$argv[4]);
+        exit(0);
+    } catch (Throwable) {
+        exit(1);
+    }
+}
+
 function continuityAssert(bool $ok, string $message): void
 {
     if (!$ok) throw new RuntimeException($message);
@@ -48,6 +58,27 @@ try {
     $recovery = $store->requireRecovery('owner-test-002', $pending['reservation']['id'], 2002);
     continuityAssert($recovery['state'] === 'RECOVERY_REQUIRED' && $recovery['sequence'] === 3, 'Interrupted setup must require recovery.');
     continuityReject(fn() => $store->reserve('owner-test-002', 2003), 'Recovery-required owner must not be reset to first use.');
+
+    $store->provisionOwner('owner-race-001', 3000);
+    $workers = [];
+    for ($i = 0; $i < 2; $i++) {
+        $command = [PHP_BINARY, __FILE__, 'reserve-worker', $dir, 'owner-race-001', '3001'];
+        $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        if (!is_resource($process)) throw new RuntimeException('Unable to launch concurrent continuity reservation.');
+        fclose($pipes[0]);
+        $workers[] = ['process' => $process, 'pipes' => $pipes];
+    }
+    $statuses = [];
+    foreach ($workers as $worker) {
+        stream_get_contents($worker['pipes'][1]);
+        stream_get_contents($worker['pipes'][2]);
+        fclose($worker['pipes'][1]);
+        fclose($worker['pipes'][2]);
+        $statuses[] = proc_close($worker['process']);
+    }
+    sort($statuses);
+    continuityAssert($statuses === [0, 1], 'Concurrent first-run requests must have exactly one successful reservation.');
+    continuityAssert($store->status('owner-race-001')['state'] === 'SETUP_RESERVED', 'The winning reservation must remain durable.');
 
     $path = $dir . '/.owner-identity-continuity.json';
     continuityAssert(is_file($path) && (((fileperms($path) ?: 0) & 0777) === 0600), 'Registry must be persisted owner-only.');
