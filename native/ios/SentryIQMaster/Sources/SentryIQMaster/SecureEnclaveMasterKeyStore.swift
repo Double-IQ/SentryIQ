@@ -175,9 +175,16 @@ public final class SecureEnclaveMasterKeyStore {
     /// Produces a proof of possession for a server-issued first-run reservation.
     /// Apple does not expose direct attestation of an arbitrary Secure Enclave key;
     /// this signature proves possession only and must not be treated as hardware attestation.
-    public func proveReservationChallenge(_ challenge: Data, context: LAContext) throws -> Data {
-        guard challenge.count == 32 else { throw MasterKeyStoreError.invalidPublicKey }
-        let transcript = Data("SENTRYIQ-OWNER-IDENTITY-RESERVATION-PROOF-V1\n".utf8) + challenge
+    public func proveReservationChallenge(
+        _ challenge: Data,
+        keyset: MasterPublicKeySet,
+        context: LAContext
+    ) throws -> Data {
+        guard challenge.count == 32, let digest = keyset.deviceKeysetDigest else {
+            throw MasterKeyStoreError.invalidPublicKey
+        }
+        let transcript = Data("SENTRYIQ-OWNER-IDENTITY-RESERVATION-PROOF-V1\n".utf8)
+            + challenge + Data(digest.utf8)
         return try sign(transcript, context: context)
     }
 
