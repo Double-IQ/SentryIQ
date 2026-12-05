@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SentryIQ\\Security;
+namespace SentryIQ\Security;
 
 use RuntimeException;
 
@@ -107,7 +107,7 @@ final class OwnerIdentityActivationProofVerifier
 
     private static function pemDer(string $pem): string
     {
-        $body = preg_replace('/-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----|\\s+/', '', $pem);
+        $body = preg_replace('/-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----|\s+/', '', $pem);
         $der = is_string($body) ? base64_decode($body, true) : false;
         if (!is_string($der) || strlen($der) !== 91) throw new RuntimeException('Malformed public-key SPKI encoding.');
         return $der;
@@ -127,14 +127,14 @@ final class OwnerIdentityActivationProofVerifier
     private static function joseToDer(string $signature): string
     {
         $integer = static function (string $value): string {
-            $value = ltrim($value, "\\0");
-            if ($value === '') $value = "\\0";
-            if ((ord($value[0]) & 0x80) !== 0) $value = "\\0" . $value;
-            return "\\x02" . chr(strlen($value)) . $value;
+            $value = ltrim($value, "\0");
+            if ($value === '') $value = "\0";
+            if ((ord($value[0]) & 0x80) !== 0) $value = "\0" . $value;
+            return "\x02" . chr(strlen($value)) . $value;
         };
         $r = $integer(substr($signature, 0, 32));
         $s = $integer(substr($signature, 32, 32));
         $body = $r . $s;
-        return "\\x30" . chr(strlen($body)) . $body;
+        return "\x30" . chr(strlen($body)) . $body;
     }
 }
