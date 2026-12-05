@@ -79,6 +79,9 @@ final class OwnerIdentityContinuityStore
             if (($record['state'] ?? null) !== 'UNINITIALIZED') {
                 throw new RuntimeException('Owner is not eligible for a first-identity reservation.');
             }
+            if ($now < (int)($record['updated_at'] ?? 0)) {
+                throw new RuntimeException('Reservation timestamp cannot precede the owner lifecycle state.');
+            }
             $reservation = [
                 'id' => bin2hex(random_bytes(16)),
                 'challenge' => self::base64Url(random_bytes(32)),
@@ -124,6 +127,9 @@ final class OwnerIdentityContinuityStore
             if (!is_array($reservation) || !hash_equals((string)($reservation['id'] ?? ''), $reservationId)) {
                 throw new RuntimeException('Identity reservation binding mismatch.');
             }
+            if ($now < (int)($reservation['reserved_at'] ?? 0)) {
+                throw new RuntimeException('Activation timestamp cannot precede the identity reservation.');
+            }
             $activationRecord = [
                 'signing_spki_sha256' => $activation['signing_spki_sha256'],
                 'agreement_spki_sha256' => $activation['agreement_spki_sha256'],
@@ -165,6 +171,9 @@ final class OwnerIdentityContinuityStore
             if (!is_array($record) || ($record['state'] ?? null) !== 'SETUP_RESERVED'
                 || !hash_equals((string)($record['reservation']['id'] ?? ''), $reservationId)) {
                 throw new RuntimeException('Recovery transition does not match the pending reservation.');
+            }
+            if ($now < (int)($record['reservation']['reserved_at'] ?? 0)) {
+                throw new RuntimeException('Recovery timestamp cannot precede the identity reservation.');
             }
             $record['state'] = 'RECOVERY_REQUIRED';
             $record['sequence']++;
@@ -250,14 +259,23 @@ final class OwnerIdentityContinuityStore
             if ($expectedSequence === 0 || $record['sequence'] !== $expectedSequence) {
                 throw new RuntimeException('Continuity registry state sequence is invalid.');
             }
+            if ($record['state'] === 'UNINITIALIZED'
+                && (array_key_exists('reservation', $record) || array_key_exists('activation', $record))) {
+                throw new RuntimeException('Uninitialized owner record must not contain prior setup material.');
+            }
             if ($record['state'] !== 'UNINITIALIZED') {
                 $reservation = $record['reservation'] ?? null;
                 if (!is_array($reservation)
                     || !is_string($reservation['id'] ?? null) || !preg_match('/^[a-f0-9]{32}$/D', $reservation['id'])
                     || !is_string($reservation['challenge'] ?? null) || !preg_match('/^[A-Za-z0-9_-]{43}$/D', $reservation['challenge'])
-                    || !is_int($reservation['reserved_at'] ?? null) || $reservation['reserved_at'] < $record['provisioned_at']) {
+                    || !is_int($reservation['reserved_at'] ?? null)
+                    || $reservation['reserved_at'] < $record['provisioned_at']
+                    || $reservation['reserved_at'] > $record['updated_at']) {
                     throw new RuntimeException('Continuity registry reservation record is malformed.');
                 }
+            }
+            if ($record['state'] !== 'ACTIVE' && array_key_exists('activation', $record)) {
+                throw new RuntimeException('Non-active owner record must not contain activation material.');
             }
             if ($record['state'] === 'ACTIVE') {
                 $activation = $record['activation'] ?? null;
@@ -268,7 +286,9 @@ final class OwnerIdentityContinuityStore
                     || !is_string($activation['assurance'] ?? null)
                     || !in_array($activation['assurance'], ['strongbox', 'tee', 'secure-enclave', 'software', 'owner-approved'], true)
                     || !is_string($activation['receipt_id'] ?? null) || !preg_match('/^[a-f0-9]{32}$/D', $activation['receipt_id'])
-                    || !is_int($activation['activated_at'] ?? null) || $activation['activated_at'] < $record['provisioned_at']) {
+                    || !is_int($activation['activated_at'] ?? null)
+                    || $activation['activated_at'] < ($record['reservation']['reserved_at'] ?? $record['provisioned_at'])
+                    || $activation['activated_at'] > $record['updated_at']) {
                     throw new RuntimeException('Continuity registry activation record is malformed.');
                 }
             }
