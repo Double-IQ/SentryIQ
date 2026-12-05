@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SentryIQ\\Security;
+namespace SentryIQ\Security;
 
 use RuntimeException;
 
@@ -49,7 +49,7 @@ final class OwnerIdentityContinuityApi
     public function activate(string $reservationId, array $proof, int $now): array
     {
         $record = $this->store->status($this->ownerId);
-        if (($record['state'] ?? null) !== 'SETUP_RESERVED'
+        if (!in_array(($record['state'] ?? null), ['SETUP_RESERVED', 'ACTIVE'], true)
             || !hash_equals((string)($record['reservation']['id'] ?? ''), $reservationId)) {
             throw new RuntimeException('No matching pending owner identity reservation.');
         }
