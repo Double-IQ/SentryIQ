@@ -89,7 +89,7 @@ final class OwnerIdentityActivationProofVerifier
         return [
             'signing_spki_sha256' => hash('sha256', $signingDer),
             'agreement_spki_sha256' => hash('sha256', $agreementDer),
-            'keyset_sha256' => hash('sha256', $keysetTranscript),
+            'keyset_sha256' => $keysetDigest,
             'assurance' => $assurance,
             'receipt_id' => bin2hex(random_bytes(16)),
         ];
