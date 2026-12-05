@@ -104,7 +104,7 @@ continuityAssert(is_array($signingDetails) && is_array($agreementDetails), 'P-25
 $signingPem = $signingDetails['key'];
 $agreementPem = $agreementDetails['key'];
 $challenge = base64_decode(strtr($proofReservation['reservation']['challenge'] . str_repeat('=', (4 - strlen($proofReservation['reservation']['challenge']) % 4) % 4), '-_', '+/'), true);
-$proofTranscript = "SENTRYIQ-OWNER-IDENTITY-RESERVATION-PROOF-V1\\n" . $challenge;
+$proofTranscript = "SENTRYIQ-OWNER-IDENTITY-RESERVATION-PROOF-V1\n" . $challenge;
 continuityAssert(openssl_sign($proofTranscript, $derSignature, $signingKey, OPENSSL_ALGO_SHA256), 'P-256 test reservation proof must sign.');
 $derOffset = 2;
 if (ord($derSignature[1]) & 0x80) $derOffset = 2 + (ord($derSignature[1]) & 0x7f);
