@@ -104,7 +104,15 @@ continuityAssert(is_array($signingDetails) && is_array($agreementDetails), 'P-25
 $signingPem = $signingDetails['key'];
 $agreementPem = $agreementDetails['key'];
 $challenge = base64_decode(strtr($proofReservation['reservation']['challenge'] . str_repeat('=', (4 - strlen($proofReservation['reservation']['challenge']) % 4) % 4), '-_', '+/'), true);
-$proofTranscript = "SENTRYIQ-OWNER-IDENTITY-RESERVATION-PROOF-V1\n" . $challenge;
+$signingRaw = $signingDetails['ec']['x'] . $signingDetails['ec']['y'];
+$agreementRaw = $agreementDetails['ec']['x'] . $agreementDetails['ec']['y'];
+$signingKid = 'master-signing-' . hash('sha256', $signingRaw);
+$agreementKid = 'master-key-agreement-' . hash('sha256', $agreementRaw);
+$keysetTranscript = "SENTRYIQ-MASTER-KEYSET-V1\n";
+foreach ([$signingKid, 'ES256', $signingRaw, $agreementKid, 'ECDH-ES', $agreementRaw, 'secure-enclave'] as $field) {
+    $keysetTranscript .= pack('N', strlen($field)) . $field;
+}
+$proofTranscript = "SENTRYIQ-OWNER-IDENTITY-RESERVATION-PROOF-V1\n" . $challenge . hash('sha256', $keysetTranscript);
 continuityAssert(openssl_sign($proofTranscript, $derSignature, $signingKey, OPENSSL_ALGO_SHA256), 'P-256 test reservation proof must sign.');
 $derOffset = 2;
 if (ord($derSignature[1]) & 0x80) $derOffset = 2 + (ord($derSignature[1]) & 0x7f);
@@ -125,6 +133,7 @@ $verifiedActivation = $proofVerifier('owner-proof-001', $proofReservation['reser
     'signing_public_key_pem' => $signingPem,
     'agreement_public_key_pem' => $agreementPem,
     'reservation_signature' => $encodeUrl($joseSignature),
+    'hardware_assurance' => 'secure-enclave',
 ], 3502);
 continuityAssert($verifiedActivation['assurance'] === 'secure-enclave', 'Platform assurance must come from the configured verifier.');
 continuityAssert(strlen($verifiedActivation['keyset_sha256']) === 64, 'Verifier must calculate the cross-platform keyset digest.');
@@ -133,6 +142,7 @@ continuityReject(fn() => $proofVerifier('owner-proof-001', $proofReservation['re
     'signing_public_key_pem' => $signingPem,
     'agreement_public_key_pem' => $agreementPem,
     'reservation_signature' => $badProof,
+    'hardware_assurance' => 'secure-enclave',
 ], 3503), 'Invalid reservation signature must be rejected.');
 
 $store->provisionOwner('owner-api-001', 4000);
