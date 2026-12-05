@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../app/Security/OwnerIdentityContinuityStore.php';
+require_once __DIR__ . '/../app/Security/OwnerIdentityContinuityApi.php';
 
 use SentryIQ\Security\OwnerIdentityContinuityStore;
 
@@ -66,6 +67,39 @@ try {
     $recovery = $store->requireRecovery('owner-test-002', $pending['reservation']['id'], 2002);
     continuityAssert($recovery['state'] === 'RECOVERY_REQUIRED' && $recovery['sequence'] === 3, 'Interrupted setup must require recovery.');
     continuityReject(fn() => $store->reserve('owner-test-002', 2003), 'Recovery-required owner must not be reset to first use.');
+
+    $store->provisionOwner('owner-api-001', 4000);
+    $continuityApi = new \\SentryIQ\\Security\\OwnerIdentityContinuityApi(
+        $store,
+        'owner-api-001',
+        static fn(string $ownerId, string $transcript): array => [
+            'kid' => 'continuity-test-signer',
+            'signature' => str_repeat('A', 86),
+        ],
+        static function (string $ownerId, array $reservation, array $proof, int $now): array {
+            if (($proof['proof'] ?? null) !== 'valid') throw new RuntimeException('Invalid fixture proof.');
+            return [
+                'signing_spki_sha256' => str_repeat('1', 64),
+                'agreement_spki_sha256' => str_repeat('2', 64),
+                'keyset_sha256' => str_repeat('3', 64),
+                'assurance' => 'owner-approved',
+                'receipt_id' => str_repeat('4', 32),
+            ];
+        }
+    );
+    $signedStatus = $continuityApi->status(4001);
+    continuityAssert($signedStatus['signer_kid'] === 'continuity-test-signer', 'Continuity status must carry the provisioned signer key ID.');
+    $statusPayload = json_decode((string)base64_decode(strtr($signedStatus['payload_base64url'] . '=', '-_', '+/'), true), true, 16, JSON_THROW_ON_ERROR);
+    continuityAssert($statusPayload['state'] === 'UNINITIALIZED' && $statusPayload['owner_id'] === 'owner-api-001', 'Signed status payload must bind owner and lifecycle state.');
+    $signedReservation = $continuityApi->reserve(4002);
+    $reservationPayload = json_decode((string)base64_decode(strtr($signedReservation['payload_base64url'] . '=', '-_', '+/'), true), true, 16, JSON_THROW_ON_ERROR);
+    $apiReservationId = $reservationPayload['reservation']['id'];
+    $signedActive = $continuityApi->activate($apiReservationId, ['proof' => 'valid'], 4003);
+    $activePayload = json_decode((string)base64_decode(strtr($signedActive['payload_base64url'] . '=', '-_', '+/'), true), true, 16, JSON_THROW_ON_ERROR);
+    continuityAssert($activePayload['state'] === 'ACTIVE', 'API must activate only after the configured proof verifier returns a keyset descriptor.');
+    $signedReplay = $continuityApi->activate($apiReservationId, ['proof' => 'valid'], 4004);
+    $replayPayload = json_decode((string)base64_decode(strtr($signedReplay['payload_base64url'] . '=', '-_', '+/'), true), true, 16, JSON_THROW_ON_ERROR);
+    continuityAssert($replayPayload['state'] === 'ACTIVE' && $replayPayload['sequence'] === 3, 'Exact signed activation retry must remain idempotent.');
 
     $store->provisionOwner('owner-race-001', 3000);
     $workers = [];
