@@ -18,6 +18,19 @@ import java.security.spec.ECGenParameterSpec
 import javax.crypto.KeyGenerator
 
 class OwnerMasterIdentityLifecycleInstrumentationTest {
+    @Test
+    fun reservationAttestationChallengeMustBeExactly32Bytes() {
+        val prefix = "sentryiq.challenge-test.${System.nanoTime()}"
+        val store = AndroidKeystoreMasterKeyStore(
+            aliasPrefix = prefix,
+            teeAttestationPolicy = { _, _, _ -> true }
+        )
+        assertThrows(AndroidKeystoreMasterKeyStore.StoreException.InvalidKey::class.java) {
+            store.createInitialMasterKeyset(ByteArray(31))
+        }
+        assertEquals(MasterKeysetStatus.ABSENT, store.lifecycleKeysetStatus())
+    }
+
     private val context: Context
         get() = InstrumentationRegistry.getInstrumentation().targetContext
 
