@@ -15,6 +15,10 @@ internal interface OwnerMasterIdentityKeyStore {
     fun lifecycleKeysetStatus(): MasterKeysetStatus
     fun loadExisting(): AndroidKeystoreMasterKeyStore.PublicKeySet
     fun createInitialMasterKeyset(): AndroidKeystoreMasterKeyStore.PublicKeySet
+    fun createInitialMasterKeyset(attestationChallenge: ByteArray?): AndroidKeystoreMasterKeyStore.PublicKeySet {
+        if (attestationChallenge != null) throw SetupException("This key-store adapter cannot bind a server reservation challenge.")
+        return createInitialMasterKeyset()
+    }
 }
 
 private class AndroidMasterIdentityKeyStoreAdapter(
@@ -23,6 +27,8 @@ private class AndroidMasterIdentityKeyStoreAdapter(
     override fun lifecycleKeysetStatus() = store.lifecycleKeysetStatus()
     override fun loadExisting() = store.loadExisting()
     override fun createInitialMasterKeyset() = store.createInitialMasterKeyset()
+    override fun createInitialMasterKeyset(attestationChallenge: ByteArray?) =
+        store.createInitialMasterKeyset(attestationChallenge)
 }
 
 class OwnerMasterIdentitySetupCoordinator private constructor(
@@ -75,12 +81,16 @@ class OwnerMasterIdentitySetupCoordinator private constructor(
         token: ConfirmationToken,
         identityContinuity: IdentityContinuityStatus,
         trustStateStore: ProtectedTrustStateStore,
+        attestationChallenge: ByteArray? = null
     ): AndroidKeystoreMasterKeyStore.PublicKeySet =
-        createAfterOwnerConfirmation(token, identityContinuity) { trustStateStore.hasStoredStateMaterial() }
+        createAfterOwnerConfirmation(token, identityContinuity, attestationChallenge) {
+            trustStateStore.hasStoredStateMaterial()
+        }
 
     internal fun createAfterOwnerConfirmation(
         token: ConfirmationToken,
         identityContinuity: IdentityContinuityStatus,
+        attestationChallenge: ByteArray? = null,
         hasStoredTrustMaterial: () -> Boolean,
     ): AndroidKeystoreMasterKeyStore.PublicKeySet {
         consumeConfirmationToken(token, System.currentTimeMillis() / 1000L)
@@ -89,7 +99,10 @@ class OwnerMasterIdentitySetupCoordinator private constructor(
             throw SetupException("Protected trust material already exists; master identity replacement is forbidden.")
         }
         validateKeysetStatusBeforeCreation(keyStore.lifecycleKeysetStatus())
-        return keyStore.createInitialMasterKeyset()
+        if (attestationChallenge != null && attestationChallenge.size != 32) {
+            throw SetupException("Owner continuity reservation challenge must be exactly 32 bytes.")
+        }
+        return keyStore.createInitialMasterKeyset(attestationChallenge)
     }
 
     /** Shared pure gate keeps complete and incomplete identities out of first-run creation. */
