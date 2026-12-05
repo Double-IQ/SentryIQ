@@ -52,7 +52,7 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
             )
         }
 
-        func proveReservationChallenge(_ challenge: Data) throws -> Data {
+        func proveReservationChallenge(_ challenge: Data, keyset: MasterPublicKeySet) throws -> Data {
             reservationChallenge = challenge
             return Data(repeating: 0xA5, count: 64)
         }
