@@ -316,3 +316,28 @@ All other 16 checks passed, including Native TUF Core, PHP lint/JCS, bootstrap s
 The Phase 3.2 source audit compared Android and iOS marker behaviour. The iOS interrupted-marker test already verifies that a rejected retry leaves lifecycle state incomplete. Android's instrumentation test covered load, retry, signing and ECDH rejection, but did not explicitly assert marker preservation after retry or across a newly constructed store instance. The Android instrumentation assertion now reconstructs the store after the rejected retry, confirms the marker still exists, confirms neither master-key alias was created, retries through the reconstructed store, and confirms the marker remains and lifecycle stays incomplete. This is a targeted acceptance-coverage addition; it does not create hardware keys or alter production configuration.
 
 **Verification status:** implementation is committed with this documentation update; Android Master Core CI must execute the updated connected instrumentation test before it is counted as verified. Other previously green CI evidence remains tied to its recorded exact commit. Physical-device StrongBox/TEE and retail interruption qualification remain separate gates. Phase 3.3 remains blocked.
+
+
+## 2026-12-05 Phase 3.2 native lifecycle serialization — verified
+
+Exact branch head `87193a64b17c9fb87368e614c65f097af9d125e7`: all 18 PR checks
+completed successfully. Android Master Core run `47483636625` and iOS Master
+Core run `47483636572` both passed. Android's hardware-dependent
+`completeHardwareKeysetSurvivesStoreReconstructionAndCreationIsIdempotent`
+instrumentation test was skipped because hosted emulator hardware / secure
+lock-screen prerequisites were unavailable. The iOS interrupted-marker test
+continues to have the documented simulator Keychain limitation (OSStatus
+`-34018`).
+
+The Android adapter now uses one process-wide lock across store instances for
+lifecycle transitions and signing / ECDH operations, with a final setup-marker
+check at signing completion. iOS holds its process-wide lock across marker
+checks and cryptographic operations. This closes the repository-level
+cross-instance in-process race; it is not a substitute for cross-process or
+physical-device qualification.
+
+**Disposition:** Phase 3.2 is still not accepted. Durable app-owned continuity,
+owner-provisioned identity / pin / TEE policy, physical Secure Enclave and
+StrongBox / TEE qualification, retail-device interruption recovery, consuming
+app integration, and independent owner/security acceptance remain open.
+PR #206 remains open; Phase 3.3 must not start before Phase 3.2 acceptance.

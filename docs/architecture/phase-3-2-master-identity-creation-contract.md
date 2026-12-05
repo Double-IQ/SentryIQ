@@ -513,3 +513,32 @@ The remaining 16 checks also passed: Native TUF Core, bootstrap security for PHP
 ## 23. 2026-12-04 Android interrupted-marker persistence regression
 
 The Android instrumentation test now checks the interrupted setup marker after a rejected creation retry, reconstructs a new AndroidKeystoreMasterKeyStore instance using the same alias prefix, and verifies that lifecycle status remains incomplete and the marker remains present. It also asserts that neither signing nor key-agreement aliases were created, then retries through the reconstructed instance and verifies the marker remains. This mirrors the iOS test's post-retry recovery-state assertion and closes a repository-verifiable test-coverage gap. CI verification is pending for the commit containing this test. The test uses an isolated test alias and does not generate master keys or alter production state.
+
+
+## 24. 2026-12-05 process-wide lifecycle serialization and exact-head CI
+
+Android lifecycle operations now share a class-level process lock across all
+AndroidKeystoreMasterKeyStore instances. Keyset inspection, loading, creation,
+signing preparation/completion, and ECDH are serialized against the durable
+setup-marker transition. The signing completion boundary also rechecks the
+marker immediately before signing, so an operation prepared before an
+interrupted setup cannot complete after the marker appears. iOS uses its
+process-wide NSLock across the corresponding Secure Enclave lifecycle and
+cryptographic operations.
+
+Exact branch commit: `87193a64b17c9fb87368e614c65f097af9d125e7`. All 18 GitHub PR
+checks completed successfully (18 success, zero failures, zero pending).
+Android Master Core run `47483636625` and iOS Master Core run `47483636572`
+both passed. Android's connected instrumentation workflow completed, but the
+hardware-dependent `completeHardwareKeysetSurvivesStoreReconstructionAndCreationIsIdempotent`
+test was skipped because the hosted emulator lacks the secure-lock-screen /
+hardware prerequisite. The iOS interrupted Secure Enclave marker test remains
+subject to the previously documented simulator Keychain limitation (OSStatus
+`-34018`). These results verify hosted compilation and tests that actually
+ran; they do not establish physical Secure Enclave or StrongBox/TEE assurance.
+
+This supersedes the pending-verification status in Section 23. Phase 3.2
+remains in progress and Phase 3.3 remains gated. Durable app-owned identity
+continuity, owner-provisioned identity and attestation policy, physical-device
+qualification, retail-device interruption/recovery validation, consuming-app
+integration, and independent owner/security acceptance remain outstanding.
