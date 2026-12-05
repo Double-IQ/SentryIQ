@@ -68,19 +68,28 @@ return [
         // Return ['kid' => $keyId, 'signature' => $base64urlRawJoseSignature].
     },
 
-    // Verify reservation-bound proof of possession and platform evidence.
-    // Return only the exact key fingerprints, keyset digest, assurance class,
-    // and durable activation receipt after every check succeeds.
-    'verify_identity_activation' => static function (
+    // Validate platform evidence only after the concrete API verifier has checked
+    // both P-256 public keys and the reservation-bound ES256 proof of possession.
+    // Android policy must validate both attestation chains, exact challenge,
+    // app identity, verified boot, patch levels and approved hardware tier.
+    // iOS policy may validate App Attest evidence, but MUST NOT describe it as
+    // direct attestation of the Secure Enclave master signing key.
+    'verify_platform_identity_evidence' => static function (
         string $ownerId,
         array $reservation,
         array $proof,
-        int $now
-    ): array {
-        throw new RuntimeException('Provision the owner identity proof and platform-attestation verifier.');
-        // Return ['signing_spki_sha256' => ..., 'agreement_spki_sha256' => ...,
-        //         'keyset_sha256' => ..., 'assurance' => ..., 'receipt_id' => ...].
+        array $validatedPublicKeys
+    ): string {
+        throw new RuntimeException('Provision the independently reviewed platform evidence policy.');
+        // Return only a policy-approved label:
+        // android-strongbox, android-tee-qualified, secure-enclave, software, or owner-approved.
     },
+
+    // The private identity-continuity registry directory must be provisioned
+    // outside the document root with mode 0700. Provision owner genesis records
+    // administratively; a missing owner record is UNKNOWN and is never created
+    // by an authenticated client request. Registry state is monotonic but the
+    // deployment must also provide backup/rollback protection before production.
 
     // Return a null miss, or bytes + the target descriptor sourced from independently
     // verified signed TUF target/delegation metadata. BootstrapTargetStore::read() checks
