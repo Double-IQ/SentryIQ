@@ -114,7 +114,7 @@ final class OwnerIdentityContinuityStore
             }
         }
         if (!is_string($activation['assurance'] ?? null)
-            || !in_array($activation['assurance'], ['strongbox', 'tee', 'secure-enclave', 'software', 'owner-approved'], true)
+            || !in_array($activation['assurance'], ['android-strongbox', 'android-tee-qualified', 'strongbox', 'tee', 'secure-enclave', 'software', 'owner-approved'], true)
             || !is_string($activation['receipt_id'] ?? null)
             || !preg_match('/^[a-f0-9]{32}$/D', $activation['receipt_id'])) {
             throw new RuntimeException('Activation assurance or receipt identifier is invalid.');
