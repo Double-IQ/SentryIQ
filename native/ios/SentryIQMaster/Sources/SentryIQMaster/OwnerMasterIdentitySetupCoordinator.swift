@@ -7,7 +7,7 @@ protocol OwnerMasterIdentityKeyStore {
     func lifecycleKeysetStatus() -> MasterKeysetStatus
     func loadExisting() throws -> MasterPublicKeySet
     func createInitialMasterKeyset() throws -> MasterPublicKeySet
-    func proveReservationChallenge(_ challenge: Data) throws -> Data
+    func proveReservationChallenge(_ challenge: Data, keyset: MasterPublicKeySet) throws -> Data
 }
 
 extension SecureEnclaveMasterKeyStore: OwnerMasterIdentityKeyStore {
@@ -23,8 +23,8 @@ extension SecureEnclaveMasterKeyStore: OwnerMasterIdentityKeyStore {
         try createInitialMasterKeyset(context: nil)
     }
 
-    func proveReservationChallenge(_ challenge: Data) throws -> Data {
-        try proveReservationChallenge(challenge, context: LAContext())
+    func proveReservationChallenge(_ challenge: Data, keyset: MasterPublicKeySet) throws -> Data {
+        try proveReservationChallenge(challenge, keyset: keyset, context: LAContext())
     }
 }
 
@@ -137,7 +137,9 @@ public final class OwnerMasterIdentitySetupCoordinator {
             throw SetupError.invalidPublicKeyMaterial
         }
         let keyset = try keyStore.createInitialMasterKeyset()
-        let proof = try reservationChallenge.map { try keyStore.proveReservationChallenge($0) }
+        let proof = try reservationChallenge.map {
+            try keyStore.proveReservationChallenge($0, keyset: keyset)
+        }
         return try makeResult(keyset, reservationProof: proof)
     }
 
