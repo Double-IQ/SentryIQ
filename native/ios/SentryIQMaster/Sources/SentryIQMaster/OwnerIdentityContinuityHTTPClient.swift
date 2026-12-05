@@ -1,4 +1,5 @@
 import CryptoKit
+import CoreFoundation
 import Foundation
 
 /// Independently provisioned ES256 response signer pin. Never load this from the API.
@@ -81,7 +82,7 @@ public final class OwnerIdentityContinuityHTTPClient {
             guard pin.keyID.range(of: "^[A-Za-z0-9._-]{1,128}$", options: .regularExpression) != nil,
                   parsed[pin.keyID] == nil,
                   Self.isP256SPKI(pin.subjectPublicKeyInfoDER),
-                  let key = try? P256.Signing.PublicKey(rawRepresentation: pin.subjectPublicKeyInfoDER.suffix(64)) else {
+                  let key = try? P256.Signing.PublicKey(rawRepresentation: Data(pin.subjectPublicKeyInfoDER.suffix(64))) else {
                 throw ClientError.invalidConfiguration
             }
             parsed[pin.keyID] = key
@@ -247,9 +248,9 @@ public final class OwnerIdentityContinuityHTTPClient {
 
     private static func uint64(_ value: Any?) -> UInt64? {
         guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
-        let double = number.doubleValue
-        guard double >= 0, double.rounded(.towardZero) == double, double <= Double(UInt64.max) else { return nil }
-        return number.uint64Value
+        let text = number.stringValue
+        guard text.range(of: "^[0-9]{1,20}$", options: .regularExpression) != nil else { return nil }
+        return UInt64(text)
     }
 
     private static func decodeBase64URL(_ value: String) -> Data? {
