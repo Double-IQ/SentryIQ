@@ -50,6 +50,14 @@ try {
     ];
     $active = $store->activate('owner-test-001', $reserved['reservation']['id'], $activation, 1005);
     continuityAssert($active['state'] === 'ACTIVE' && $active['sequence'] === 3, 'Activation must bind the keyset and increment sequence.');
+    $replayedActivation = $store->activate('owner-test-001', $reserved['reservation']['id'], $activation, 1006);
+    continuityAssert($replayedActivation['sequence'] === 3, 'Exact activation replay must be idempotent without incrementing sequence.');
+    $conflictingActivation = $activation;
+    $conflictingActivation['keyset_sha256'] = str_repeat('e', 64);
+    continuityReject(
+        fn() => $store->activate('owner-test-001', $reserved['reservation']['id'], $conflictingActivation, 1007),
+        'A changed keyset must not be accepted as an activation replay.'
+    );
     continuityAssert($store->status('owner-test-001')['activation']['keyset_sha256'] === str_repeat('c', 64), 'Active identity must persist across store reconstruction.');
     continuityReject(fn() => $store->reserve('owner-test-001', 1006), 'Active owner must never return to first-use state.');
 
