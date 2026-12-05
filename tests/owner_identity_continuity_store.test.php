@@ -21,6 +21,16 @@ function continuityAssert(bool $ok, string $message): void
 {
     if (!$ok) throw new RuntimeException($message);
 }
+function continuityDecodePayload(string $encoded): array
+{
+    $padded = $encoded . str_repeat('=', (4 - strlen($encoded) % 4) % 4);
+    $raw = base64_decode(strtr($padded, '-_', '+/'), true);
+    if (!is_string($raw)) throw new RuntimeException('Invalid signed continuity payload encoding.');
+    $decoded = json_decode($raw, true, 16, JSON_THROW_ON_ERROR);
+    if (!is_array($decoded)) throw new RuntimeException('Signed continuity payload is not an object.');
+    return $decoded;
+}
+
 function continuityReject(callable $call, string $message): void
 {
     try { $call(); } catch (Throwable) { return; }
@@ -89,16 +99,16 @@ try {
     );
     $signedStatus = $continuityApi->status(4001);
     continuityAssert($signedStatus['signer_kid'] === 'continuity-test-signer', 'Continuity status must carry the provisioned signer key ID.');
-    $statusPayload = json_decode((string)base64_decode(strtr($signedStatus['payload_base64url'] . '=', '-_', '+/'), true), true, 16, JSON_THROW_ON_ERROR);
+    $statusPayload = continuityDecodePayload($signedStatus['payload_base64url']);
     continuityAssert($statusPayload['state'] === 'UNINITIALIZED' && $statusPayload['owner_id'] === 'owner-api-001', 'Signed status payload must bind owner and lifecycle state.');
     $signedReservation = $continuityApi->reserve(4002);
-    $reservationPayload = json_decode((string)base64_decode(strtr($signedReservation['payload_base64url'] . '=', '-_', '+/'), true), true, 16, JSON_THROW_ON_ERROR);
+    $reservationPayload = continuityDecodePayload($signedReservation['payload_base64url']);
     $apiReservationId = $reservationPayload['reservation']['id'];
     $signedActive = $continuityApi->activate($apiReservationId, ['proof' => 'valid'], 4003);
-    $activePayload = json_decode((string)base64_decode(strtr($signedActive['payload_base64url'] . '=', '-_', '+/'), true), true, 16, JSON_THROW_ON_ERROR);
+    $activePayload = continuityDecodePayload($signedActive['payload_base64url']);
     continuityAssert($activePayload['state'] === 'ACTIVE', 'API must activate only after the configured proof verifier returns a keyset descriptor.');
     $signedReplay = $continuityApi->activate($apiReservationId, ['proof' => 'valid'], 4004);
-    $replayPayload = json_decode((string)base64_decode(strtr($signedReplay['payload_base64url'] . '=', '-_', '+/'), true), true, 16, JSON_THROW_ON_ERROR);
+    $replayPayload = continuityDecodePayload($signedReplay['payload_base64url']);
     continuityAssert($replayPayload['state'] === 'ACTIVE' && $replayPayload['sequence'] === 3, 'Exact signed activation retry must remain idempotent.');
 
     $store->provisionOwner('owner-race-001', 3000);
