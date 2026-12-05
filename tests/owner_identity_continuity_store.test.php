@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../app/Security/OwnerIdentityContinuityStore.php';
 require_once __DIR__ . '/../app/Security/OwnerIdentityContinuityApi.php';
+require_once __DIR__ . '/../app/Security/OwnerIdentityActivationProofVerifier.php';
 
 use SentryIQ\Security\OwnerIdentityContinuityStore;
 
@@ -92,7 +93,49 @@ try {
     continuityAssert($recovery['state'] === 'RECOVERY_REQUIRED' && $recovery['sequence'] === 3, 'Interrupted setup must require recovery.');
     continuityReject(fn() => $store->reserve('owner-test-002', 2003), 'Recovery-required owner must not be reset to first use.');
 
-    $store->provisionOwner('owner-api-001', 4000);
+    // Verify the concrete P-256 reservation proof verifier against a real keypair.
+$store->provisionOwner('owner-proof-001', 3500);
+$proofReservation = $store->reserve('owner-proof-001', 3501);
+$signingKey = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+$agreementKey = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+$signingDetails = openssl_pkey_get_details($signingKey);
+$agreementDetails = openssl_pkey_get_details($agreementKey);
+continuityAssert(is_array($signingDetails) && is_array($agreementDetails), 'P-256 test keys must expose public details.');
+$signingPem = $signingDetails['key'];
+$agreementPem = $agreementDetails['key'];
+$challenge = base64_decode(strtr($proofReservation['reservation']['challenge'] . str_repeat('=', (4 - strlen($proofReservation['reservation']['challenge']) % 4) % 4), '-_', '+/'), true);
+$proofTranscript = "SENTRYIQ-OWNER-IDENTITY-RESERVATION-PROOF-V1\\n" . $challenge;
+continuityAssert(openssl_sign($proofTranscript, $derSignature, $signingKey, OPENSSL_ALGO_SHA256), 'P-256 test reservation proof must sign.');
+$derOffset = 2;
+if (ord($derSignature[1]) & 0x80) $derOffset = 2 + (ord($derSignature[1]) & 0x7f);
+$derOffset += 2;
+$rLength = ord($derSignature[$derOffset - 1]);
+$r = substr($derSignature, $derOffset, $rLength);
+$derOffset += $rLength + 1;
+$sLength = ord($derSignature[$derOffset - 1]);
+$sValue = substr($derSignature, $derOffset, $sLength);
+$r = str_pad(ltrim($r, "\\0"), 32, "\\0", STR_PAD_LEFT);
+$sValue = str_pad(ltrim($sValue, "\\0"), 32, "\\0", STR_PAD_LEFT);
+$joseSignature = $r . $sValue;
+$encodeUrl = static fn(string $value): string => rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
+$proofVerifier = new \\SentryIQ\\Security\\OwnerIdentityActivationProofVerifier(
+    static fn(string $owner, array $reservation, array $proof, array $keys): string => 'secure-enclave'
+);
+$verifiedActivation = $proofVerifier('owner-proof-001', $proofReservation['reservation'], [
+    'signing_public_key_pem' => $signingPem,
+    'agreement_public_key_pem' => $agreementPem,
+    'reservation_signature' => $encodeUrl($joseSignature),
+], 3502);
+continuityAssert($verifiedActivation['assurance'] === 'secure-enclave', 'Platform assurance must come from the configured verifier.');
+continuityAssert(strlen($verifiedActivation['keyset_sha256']) === 64, 'Verifier must calculate the cross-platform keyset digest.');
+$badProof = $encodeUrl(str_repeat("\\0", 64));
+continuityReject(fn() => $proofVerifier('owner-proof-001', $proofReservation['reservation'], [
+    'signing_public_key_pem' => $signingPem,
+    'agreement_public_key_pem' => $agreementPem,
+    'reservation_signature' => $badProof,
+], 3503), 'Invalid reservation signature must be rejected.');
+
+$store->provisionOwner('owner-api-001', 4000);
     $continuityApi = new \SentryIQ\Security\OwnerIdentityContinuityApi(
         $store,
         'owner-api-001',
