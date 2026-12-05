@@ -97,7 +97,7 @@ class AndroidKeystoreMasterKeyStore private constructor(
     }
 
     /** Reads existing keys only. It never creates or replaces a missing identity. */
-    fun loadExisting(): PublicKeySet = synchronized(lock) {
+    fun loadExisting(): PublicKeySet = synchronized(processLock) {
         val store = keyStore()
         if (store.containsAlias(setupMarkerAlias)) throw StoreException.IncompleteKeyset()
         val signing = store.getEntry(signingAlias, null) as? KeyStore.PrivateKeyEntry
@@ -108,7 +108,7 @@ class AndroidKeystoreMasterKeyStore private constructor(
     }
 
     /** Explicit first-run operation; caller must have completed the owner-start ceremony. */
-    fun createInitialMasterKeyset(): PublicKeySet = synchronized(lock) {
+    fun createInitialMasterKeyset(): PublicKeySet = synchronized(processLock) {
         val store = keyStore()
         if (store.containsAlias(setupMarkerAlias)) throw StoreException.IncompleteKeyset()
         val hasSigning = store.containsAlias(signingAlias)
@@ -159,7 +159,7 @@ class AndroidKeystoreMasterKeyStore private constructor(
      * successful AuthenticationResult. A generic biometric check performed
      * separately from this CryptoObject is not sufficient for this key policy.
      */
-    fun beginSigningOperation(message: ByteArray): SigningOperation = synchronized(lock) {
+    fun beginSigningOperation(message: ByteArray): SigningOperation = synchronized(processLock) {
         val operation = Signature.getInstance("SHA256withECDSA")
         operation.initSign(privateKey(signingAlias))
         operation.update(message)
@@ -167,7 +167,7 @@ class AndroidKeystoreMasterKeyStore private constructor(
     }
 
     /** Completes only the exact Signature instance returned by an authenticated CryptoObject. */
-    fun completeSigningOperation(operation: SigningOperation, authenticatedSignature: Signature): ByteArray = synchronized(lock) {
+    fun completeSigningOperation(operation: SigningOperation, authenticatedSignature: Signature): ByteArray = synchronized(processLock) {
         // Serialize the final signing boundary with setup-marker creation.
         if (keyStore().containsAlias(setupMarkerAlias)) throw StoreException.IncompleteKeyset()
         if (authenticatedSignature !== operation.signature) {
@@ -177,7 +177,7 @@ class AndroidKeystoreMasterKeyStore private constructor(
     }
 
     /** P-256 ECDH followed by HKDF-SHA256; raw ECDH output is not returned. */
-    fun deriveKey(peerSubjectPublicKeyInfo: ByteArray, salt: ByteArray, info: ByteArray): ByteArray = synchronized(lock) {
+    fun deriveKey(peerSubjectPublicKeyInfo: ByteArray, salt: ByteArray, info: ByteArray): ByteArray = synchronized(processLock) {
         val peer = java.security.KeyFactory.getInstance("EC")
             .generatePublic(java.security.spec.X509EncodedKeySpec(peerSubjectPublicKeyInfo))
         val agreement = KeyAgreement.getInstance("ECDH")
