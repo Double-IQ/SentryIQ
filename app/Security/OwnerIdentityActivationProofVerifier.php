@@ -66,7 +66,7 @@ final class OwnerIdentityActivationProofVerifier
             'agreement_public_key' => $agreementDetails,
         ]);
         if (!is_string($assurance)
-            || !in_array($assurance, ['strongbox', 'tee', 'secure-enclave', 'software', 'owner-approved'], true)) {
+            || !in_array($assurance, ['android-strongbox', 'android-tee-qualified', 'strongbox', 'tee', 'secure-enclave', 'software', 'owner-approved'], true)) {
             throw new RuntimeException('Platform evidence did not satisfy a configured assurance policy.');
         }
 
