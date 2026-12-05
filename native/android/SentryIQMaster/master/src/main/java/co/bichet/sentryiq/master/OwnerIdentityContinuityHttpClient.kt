@@ -72,7 +72,11 @@ class OwnerIdentityContinuityHttpClient(
                 || finalUrl.port != endpoint.port || finalUrl.path != endpoint.path || finalUrl.query != null) {
                 throw ClientException("Identity continuity endpoint redirected outside the authenticated origin.")
             }
-            cookies.put(URI(endpoint.toString()), connection.headerFields.filterKeys { it != null }.mapKeys { it.key!! })
+            val responseHeaders = mutableMapOf<String, List<String>>()
+            connection.headerFields.forEach { (name, values) ->
+                if (name != null && values != null) responseHeaders[name] = values
+            }
+            cookies.put(URI(endpoint.toString()), responseHeaders)
             if (status != 200) throw ClientException("Identity continuity endpoint returned HTTP $status.", httpStatus = status)
             if (!(connection.contentType ?: "").lowercase().startsWith("application/json")) {
                 throw ClientException("Identity continuity endpoint did not return JSON.")
