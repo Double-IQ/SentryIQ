@@ -137,6 +137,21 @@ $verifiedActivation = $proofVerifier('owner-proof-001', $proofReservation['reser
 ], 3502);
 continuityAssert($verifiedActivation['assurance'] === 'secure-enclave', 'Platform assurance must come from the configured verifier.');
 continuityAssert(strlen($verifiedActivation['keyset_sha256']) === 64, 'Verifier must calculate the cross-platform keyset digest.');
+$androidVerifier = new \SentryIQ\Security\OwnerIdentityActivationProofVerifier(
+    static function (string $owner, array $reservation, array $proof, array $keys): string {
+        if (($proof['proof_kind'] ?? null) !== 'android-key-attestation') {
+            throw new RuntimeException('Android attestation policy must receive the explicit proof type.');
+        }
+        return 'android-strongbox';
+    }
+);
+$androidActivation = $androidVerifier('owner-proof-001', $proofReservation['reservation'], [
+    'proof_kind' => 'android-key-attestation',
+    'signing_public_key_pem' => $signingPem,
+    'agreement_public_key_pem' => $agreementPem,
+    'attestation_chains' => ['signing' => ['fixture'], 'agreement' => ['fixture']],
+], 3502);
+continuityAssert($androidActivation['assurance'] === 'android-strongbox', 'Android attestation assurance must be returned by the platform policy callback.');
 $badProof = $encodeUrl(str_repeat("\0", 64));
 continuityReject(fn() => $proofVerifier('owner-proof-001', $proofReservation['reservation'], [
     'signing_public_key_pem' => $signingPem,
