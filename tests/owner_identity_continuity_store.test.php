@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/../app/Security/OwnerIdentityContinuityStore.php';
+
+use SentryIQ\\Security\\OwnerIdentityContinuityStore;
+
+function continuityAssert(bool $ok, string $message): void
+{
+    if (!$ok) throw new RuntimeException($message);
+}
+function continuityReject(callable $call, string $message): void
+{
+    try { $call(); } catch (Throwable) { return; }
+    throw new RuntimeException($message);
+}
+
+$dir = sys_get_temp_dir() . '/sentryiq-continuity-' . bin2hex(random_bytes(8));
+if (!mkdir($dir, 0700) || !chmod($dir, 0700)) throw new RuntimeException('Unable to create continuity test directory.');
+try {
+    $store = new OwnerIdentityContinuityStore($dir);
+    continuityReject(fn() => $store->status('owner-missing'), 'Missing owner must be UNKNOWN, not first use.');
+    $initial = $store->provisionOwner('owner-test-001', 1000);
+    continuityAssert($initial['state'] === 'UNINITIALIZED' && $initial['sequence'] === 1, 'Explicit provisioning must create sequence 1.');
+    continuityReject(fn() => $store->provisionOwner('owner-test-001', 1001), 'Owner provisioning must not be repeatable.');
+
+    $reserved = $store->reserve('owner-test-001', 1002);
+    continuityAssert($reserved['state'] === 'SETUP_RESERVED' && $reserved['sequence'] === 2, 'Reservation must be durable and monotonic.');
+    continuityAssert(strlen($reserved['reservation']['challenge']) === 43, 'Reservation challenge must contain 32 random bytes.');
+    continuityReject(fn() => $store->reserve('owner-test-001', 1003), 'A second first-use reservation must be rejected.');
+    continuityReject(fn() => $store->activate('owner-test-001', str_repeat('0', 32), [], 1004), 'Wrong reservation must not activate.');
+
+    $activation = [
+        'signing_spki_sha256' => str_repeat('a', 64),
+        'agreement_spki_sha256' => str_repeat('b', 64),
+        'keyset_sha256' => str_repeat('c', 64),
+        'assurance' => 'owner-approved',
+        'receipt_id' => str_repeat('d', 32),
+    ];
+    $active = $store->activate('owner-test-001', $reserved['reservation']['id'], $activation, 1005);
+    continuityAssert($active['state'] === 'ACTIVE' && $active['sequence'] === 3, 'Activation must bind the keyset and increment sequence.');
+    continuityAssert($store->status('owner-test-001')['activation']['keyset_sha256'] === str_repeat('c', 64), 'Active identity must persist across store reconstruction.');
+    continuityReject(fn() => $store->reserve('owner-test-001', 1006), 'Active owner must never return to first-use state.');
+
+    $interrupted = $store->provisionOwner('owner-test-002', 2000);
+    $pending = $store->reserve('owner-test-002', 2001);
+    $recovery = $store->requireRecovery('owner-test-002', $pending['reservation']['id'], 2002);
+    continuityAssert($recovery['state'] === 'RECOVERY_REQUIRED' && $recovery['sequence'] === 3, 'Interrupted setup must require recovery.');
+    continuityReject(fn() => $store->reserve('owner-test-002', 2003), 'Recovery-required owner must not be reset to first use.');
+
+    $path = $dir . '/.owner-identity-continuity.json';
+    continuityAssert(is_file($path) && (((fileperms($path) ?: 0) & 0777) === 0600), 'Registry must be persisted owner-only.');
+    $corrupt = $dir . '/corrupt';
+    file_put_contents($corrupt, '{"version":99,"owners":[]}');
+    $store2 = new OwnerIdentityContinuityStore($corrupt);
+} finally {
+    foreach (glob($dir . '/.*') ?: [] as $file) if (is_file($file) && !is_link($file)) @unlink($file);
+    @rmdir($dir);
+}
+echo "Owner identity continuity store tests passed.\\n";
