@@ -16,7 +16,7 @@ internal interface OwnerMasterIdentityKeyStore {
     fun loadExisting(): AndroidKeystoreMasterKeyStore.PublicKeySet
     fun createInitialMasterKeyset(): AndroidKeystoreMasterKeyStore.PublicKeySet
     fun createInitialMasterKeyset(attestationChallenge: ByteArray?): AndroidKeystoreMasterKeyStore.PublicKeySet {
-        if (attestationChallenge != null) throw SetupException("This key-store adapter cannot bind a server reservation challenge.")
+        if (attestationChallenge != null) throw OwnerMasterIdentitySetupCoordinator.SetupException("This key-store adapter cannot bind a server reservation challenge.")
         return createInitialMasterKeyset()
     }
 }
