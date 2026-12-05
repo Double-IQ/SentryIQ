@@ -1,11 +1,13 @@
 import CryptoKit
 import Foundation
+import LocalAuthentication
 
 /// Narrow seam for deterministic coordinator lifecycle tests; production uses Secure Enclave.
 protocol OwnerMasterIdentityKeyStore {
     func lifecycleKeysetStatus() -> MasterKeysetStatus
     func loadExisting() throws -> MasterPublicKeySet
     func createInitialMasterKeyset() throws -> MasterPublicKeySet
+    func proveReservationChallenge(_ challenge: Data) throws -> Data
 }
 
 extension SecureEnclaveMasterKeyStore: OwnerMasterIdentityKeyStore {
@@ -20,6 +22,10 @@ extension SecureEnclaveMasterKeyStore: OwnerMasterIdentityKeyStore {
     func createInitialMasterKeyset() throws -> MasterPublicKeySet {
         try createInitialMasterKeyset(context: nil)
     }
+
+    func proveReservationChallenge(_ challenge: Data) throws -> Data {
+        try proveReservationChallenge(challenge, context: LAContext())
+    }
 }
 
 /// Result of an explicit first-run master identity setup or read-only inspection.
@@ -28,6 +34,8 @@ public struct OwnerMasterIdentitySetupResult {
     public let signingSPKIFingerprint: String
     public let agreementSPKIFingerprint: String
     public let deviceKeysetDigest: String
+    /// ES256 proof over the server reservation challenge; not hardware attestation.
+    public let reservationProof: Data?
 }
 
 /// Consuming-app API for the separate owner-start ceremony (Phase 3.2).
@@ -117,14 +125,20 @@ public final class OwnerMasterIdentitySetupCoordinator {
     public func createAfterOwnerConfirmation(
         token: ConfirmationToken,
         identityContinuity: IdentityContinuityStatus,
-        trustStateStore: ProtectedTrustStateStore
+        trustStateStore: ProtectedTrustStateStore,
+        reservationChallenge: Data? = nil
     ) throws -> OwnerMasterIdentitySetupResult {
         try consumeConfirmationToken(token, nowEpochSeconds: UInt64(Date().timeIntervalSince1970))
         try validateIdentityContinuity(identityContinuity)
         let trustStatePresent = try trustStateStore.hasStoredStateMaterial()
         guard !trustStatePresent else { throw SetupError.trustStateAlreadyExists }
         try validateKeysetStatusBeforeCreation(keyStore.lifecycleKeysetStatus())
-        return try makeResult(try keyStore.createInitialMasterKeyset())
+        if let reservationChallenge, reservationChallenge.count != 32 {
+            throw SetupError.invalidPublicKeyMaterial
+        }
+        let keyset = try keyStore.createInitialMasterKeyset()
+        let proof = try reservationChallenge.map { try keyStore.proveReservationChallenge($0) }
+        return try makeResult(keyset, reservationProof: proof)
     }
 
     /// Pure lifecycle gate shared by the creation path and deterministic tests.
@@ -148,7 +162,10 @@ public final class OwnerMasterIdentitySetupCoordinator {
         }
     }
 
-    private func makeResult(_ keyset: MasterPublicKeySet) throws -> OwnerMasterIdentitySetupResult {
+    private func makeResult(
+        _ keyset: MasterPublicKeySet,
+        reservationProof: Data? = nil
+    ) throws -> OwnerMasterIdentitySetupResult {
         guard let signingDER = try? P256PublicKeyEncoding.subjectPublicKeyInfoDER(
             fromPEM: keyset.signing.publicKeyPEM
         ),
@@ -166,7 +183,8 @@ public final class OwnerMasterIdentitySetupCoordinator {
             keyset: keyset,
             signingSPKIFingerprint: signingFingerprint,
             agreementSPKIFingerprint: agreementFingerprint,
-            deviceKeysetDigest: digest
+            deviceKeysetDigest: digest,
+            reservationProof: reservationProof
         )
     }
 }
