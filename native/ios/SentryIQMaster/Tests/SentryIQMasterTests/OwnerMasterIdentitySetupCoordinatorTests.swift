@@ -15,6 +15,7 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
         var status: MasterKeysetStatus
         private(set) var createCount = 0
         private(set) var loadCount = 0
+        private(set) var reservationChallenge: Data?
 
         init(status: MasterKeysetStatus) {
             self.status = status
@@ -31,6 +32,11 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
             createCount += 1
             throw StubError.creationReached
         }
+
+        func proveReservationChallenge(_ challenge: Data) throws -> Data {
+            reservationChallenge = challenge
+            return Data(repeating: 0xA5, count: 64)
+        }
     }
 
     private func emptyTrustStateStore() -> ProtectedTrustStateStore {
@@ -39,6 +45,38 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
             expectedOwnerID: "owner-1",
             trustedSignerKeys: []
         )
+    }
+
+    func testCoordinatorRejectsMalformedReservationChallengeBeforeKeyGeneration() {
+        let keyStore = StubMasterIdentityKeyStore(status: .absent)
+        let coordinator = OwnerMasterIdentitySetupCoordinator(testKeyStore: keyStore)
+        let token = coordinator.issueConfirmationTokenAfterOwnerAction()
+        XCTAssertThrowsError(try coordinator.createAfterOwnerConfirmation(
+            token: token,
+            identityContinuity: .neverInitialized,
+            trustStateStore: emptyTrustStateStore(),
+            reservationChallenge: Data(repeating: 0x01, count: 31)
+        ))
+        XCTAssertEqual(keyStore.createCount, 0)
+        XCTAssertNil(keyStore.reservationChallenge)
+    }
+
+    func testReservationProofUsesExactServerChallengeAfterKeyCreation() throws {
+        let keyStore = StubMasterIdentityKeyStore(status: .absent)
+        let coordinator = OwnerMasterIdentitySetupCoordinator(testKeyStore: keyStore)
+        let challenge = Data((0..<32).map { UInt8($0) })
+        let token = coordinator.issueConfirmationTokenAfterOwnerAction()
+        XCTAssertThrowsError(try coordinator.createAfterOwnerConfirmation(
+            token: token,
+            identityContinuity: .neverInitialized,
+            trustStateStore: emptyTrustStateStore(),
+            reservationChallenge: challenge
+        )) { error in
+            guard case StubMasterIdentityKeyStore.StubError.creationReached = error else {
+                return XCTFail("Expected the isolated key creation seam to be reached, got \(error)")
+            }
+        }
+        XCTAssertEqual(keyStore.reservationChallenge, challenge)
     }
 
     func testCoordinatorRejectsCompleteIdentityBeforeCallingCreation() {
