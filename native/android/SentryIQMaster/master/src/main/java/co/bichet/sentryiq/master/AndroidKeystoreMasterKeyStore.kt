@@ -108,7 +108,13 @@ class AndroidKeystoreMasterKeyStore private constructor(
     }
 
     /** Explicit first-run operation; caller must have completed the owner-start ceremony. */
-    fun createInitialMasterKeyset(): PublicKeySet = synchronized(processLock) {
+    fun createInitialMasterKeyset(): PublicKeySet = createInitialMasterKeyset(null)
+
+    /**
+     * Creates both keys with a caller-supplied 32-byte server reservation challenge.
+     * The challenge is included in both Android Key Attestation certificates.
+     */
+    fun createInitialMasterKeyset(attestationChallenge: ByteArray?): PublicKeySet = synchronized(processLock) {
         val store = keyStore()
         if (store.containsAlias(setupMarkerAlias)) throw StoreException.IncompleteKeyset()
         val hasSigning = store.containsAlias(signingAlias)
@@ -118,7 +124,9 @@ class AndroidKeystoreMasterKeyStore private constructor(
             throw StoreException.IncompleteKeyset()
         }
 
-        val challenge = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+        val challenge = attestationChallenge?.copyOf()
+            ?: ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+        if (challenge.size != 32) throw StoreException.InvalidKey()
         try {
             createSetupMarker(store)
             beforeFirstKeyGeneration?.invoke()
