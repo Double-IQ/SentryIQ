@@ -1,0 +1,101 @@
+# Phase 3.2 — Durable owner identity continuity protocol
+
+**Status:** Required architecture contract; not yet implemented or provisioned.  
+**Scope:** Establish whether a master identity has ever been initialized for an immutable SentryIQ owner, including after app-data deletion, reinstall, restore, device replacement, or interrupted setup.  
+**Gate:** This protocol must be implemented and independently reviewed before Phase 3.2 can be accepted.
+
+## 1. Problem and security requirement
+
+The native stores can reliably distinguish an intact keyset, an interrupted/partial keyset, and an empty platform keystore on the current installation. They cannot infer from an empty keystore that the owner has never initialized a master identity. Android Keystore entries may disappear with app uninstall or UID changes; local preferences and app files can be cleared; a local “initialized” boolean is not an independent continuity authority. Protected trust-state absence is a useful fail-closed signal, but is not proof of first use.
+
+Therefore, `NEVER_INITIALIZED` must not be derived from local key absence, app install state, a resettable preference, or a missing trust bundle. Unknown or unavailable continuity evidence must continue to block key creation.
+
+## 2. Authority and owner binding
+
+The authoritative record is keyed by the independently provisioned immutable owner ID, not by username, device-supplied owner text, app installation ID, or a mutable display name. The authenticated server session resolves the owner ID using the existing private runtime callback. The continuity service must reject caller-supplied owner IDs and must not accept owner identity from a bootstrap response.
+
+The record must live in durable server-side private storage or a transactional database with equivalent durability and concurrency guarantees. It must be outside the document root, access-controlled, integrity-checked, and backed up under the owner's operational retention policy. Corrupt, missing-after-initialization, unsupported-version, permission, or storage errors must fail closed; they must never be interpreted as virgin state.
+
+## 3. Monotonic state machine
+
+The minimum state machine is:
+
+```text
+UNINITIALIZED
+    |
+    | authenticated owner action + atomic reservation
+    v
+SETUP_RESERVED
+    |                  \
+    | verified commit  \ interrupted, expired, device lost,
+    v                    \ or unverifiable completion
+ACTIVE                   v
+                    RECOVERY_REQUIRED
+```
+
+- `UNINITIALIZED` is the only state that may authorize a first setup reservation. It is represented by a positively verified, durable, owner-bound registry response—not by absence of a local record.
+- Reservation is an atomic compare-and-set. At most one reservation may exist for an owner. Concurrent first-run clients cannot both receive permission to create identities.
+- `SETUP_RESERVED` is durable before the native key-generation operation starts. It contains a random one-time reservation identifier, server challenge, creation time, protocol version, and owner binding. The reservation does not silently expire back to `UNINITIALIZED`.
+- `ACTIVE` is written only after the server verifies the final owner/device proof, keyset digest, both role-specific public keys, and required platform assurance evidence. The record binds the exact key IDs, SPKI fingerprints, keyset digest, assurance classification, and activation receipt.
+- Any interrupted or ambiguous reservation becomes `RECOVERY_REQUIRED`; it is never automatically cleared or reset to virgin state. A retry may resume only the exact reserved ceremony if the original private keys and reservation proof remain available.
+- Returning an owner to `UNINITIALIZED`, replacing an active identity, or clearing a stuck reservation belongs exclusively to a separately authenticated and audited recovery ceremony (Phase 3.7).
+
+## 4. Required ceremony
+
+1. The consuming app obtains fresh owner authentication and an explicit owner-start action.
+2. The app requests a reservation from the authenticated continuity service. The service resolves the owner from the session, atomically reserves the owner record, and returns a bounded, one-use challenge.
+3. Native key generation is bound to that reservation challenge wherever the platform supports it. The Android attestation challenge must be derived from the reservation; platform evidence must be verified server-side against an independently provisioned policy. iOS evidence must be evaluated against an explicitly documented Apple-supported device/app assurance mechanism; an App Attest assertion must not be described as direct attestation of a particular Secure Enclave P-256 private key unless the implementation actually establishes that binding.
+4. The native client submits the two public SPKI descriptors, role-specific key IDs, keyset digest, assurance evidence, reservation identifier, and a proof-of-possession signature over a domain-separated transcript containing the owner ID, reservation challenge, and complete keyset descriptor.
+5. The service verifies the reservation is still the exact outstanding reservation, checks both keys and their roles/algorithms, validates platform evidence under the provisioned policy, verifies proof of possession, then atomically transitions the record to `ACTIVE` and issues a durable receipt.
+6. The app may display “master identity ready” only after it has both reloaded the hardware keys locally and received the matching activation receipt. A local keyset without a matching active server record is not an accepted owner identity.
+
+The reservation and activation requests must be idempotent only for the exact same reservation and keyset digest. Replays, changed keys, a different reservation, expired challenge, owner mismatch, or concurrent competing keyset must fail closed and be auditable.
+
+## 5. Trust in continuity responses
+
+A continuity status response is security-sensitive. HTTPS and the authenticated session are necessary transport controls but must not silently replace the project's independent trust model. The native client must validate the response using an independently provisioned server/registry signing key or an equivalent explicitly approved channel binding. The response transcript must bind:
+
+- protocol and schema version;
+- immutable owner ID;
+- monotonic state and server sequence;
+- reservation ID and challenge, when present;
+- keyset digest and both public-key fingerprints, when active;
+- issue time and bounded validity;
+- signer key ID and signature.
+
+A stale, unsigned, incorrectly owner-bound, replayed, or unverifiable response is `UNKNOWN`, never `NEVER_INITIALIZED`. Key rotation of the response signer must follow the independently pinned registry rotation policy.
+
+## 6. Platform-specific assurance boundary
+
+Android hardware key attestation and StrongBox/TEE classification must be verified against the challenge and app-owned policy. A caller-provided boolean or a certificate chain without full challenge, key, security-level, and trust validation is not sufficient.
+
+iOS Secure Enclave key generation must retain passcode-bound, device-only Keychain protection. The chosen continuity evidence mechanism must state exactly what it proves. Do not infer Secure Enclave private-key attestation from App Attest, DeviceCheck, a Keychain accessibility class, or successful CryptoKit key creation alone. If the platform cannot provide equivalent key attestation, record that limitation and require the owner's approved alternative assurance policy rather than claiming parity with Android.
+
+## 7. Storage and operational requirements
+
+- Use a database transaction with a unique owner key or the repository's private atomic-file/lock pattern; lock scope must cover read, state transition, and durable commit.
+- Never delete or overwrite malformed state to “repair” it. Preserve evidence and require recovery.
+- Enforce strict schema, size, permission, symlink, path, and capacity checks.
+- Persist audit events for reservation, activation, rejection, and recovery, without logging private keys, raw attestation secrets, or authentication tokens.
+- Do not let bootstrap approval receipts or a current trust bundle implicitly initialize or reset continuity state; those are separate authorities and ceremonies.
+- Backups/restores must preserve monotonic state. Restoring an older snapshot must not roll an owner from `ACTIVE` or `SETUP_RESERVED` to `UNINITIALIZED`; use database monotonic sequence/replication controls or an external append-only anchor.
+
+## 8. Required tests and acceptance
+
+- New owner: verified status is `UNINITIALIZED`; exactly one reservation succeeds.
+- Two concurrent first-run requests: exactly one reservation succeeds.
+- Reservation persists across process restart, app reinstall, and server restart.
+- A reservation never expires or disappears back to virgin state.
+- Interrupted key creation, missing one key, invalid attestation, failed proof, or failed activation remains reserved/recovery-required.
+- A successful activation binds both public keys and the exact keyset digest; subsequent status is `ACTIVE`.
+- Reinstall or cleared app data with an active record never yields `UNINITIALIZED`.
+- Stale, replayed, wrong-owner, wrong-sequence, unsigned, or tampered continuity responses are rejected.
+- Corrupt state, permission failure, unavailable storage, backup rollback, and signer rotation fail closed.
+- Recovery is a distinct owner-authorized flow; ordinary bootstrap and setup retry cannot clear state.
+- Android and iOS tests prove their actual platform evidence semantics; hosted simulators are not physical-device qualification.
+
+## 9. Current repository gap and implementation boundary
+
+The current native API accepts an app-supplied `IdentityContinuityStatus`; Android's registered companion provider returns `UNKNOWN`, and there is no consuming iOS application target. The PHP owner-bootstrap API authenticates the owner and issues bootstrap approval challenges/receipts, but it does not maintain this monotonic identity lifecycle. The existing bootstrap challenge store is short-lived and purpose-bound to release-root approval; it must not be repurposed as the durable identity registry.
+
+No production owner ID, registry signing material, continuity signing key, or platform attestation policy is inferred or generated by this contract. The app must remain fail-closed until the owner-provisioned trust configuration and continuity authority are independently reviewed.

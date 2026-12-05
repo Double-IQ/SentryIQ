@@ -341,3 +341,8 @@ owner-provisioned identity / pin / TEE policy, physical Secure Enclave and
 StrongBox / TEE qualification, retail-device interruption recovery, consuming
 app integration, and independent owner/security acceptance remain open.
 PR #206 remains open; Phase 3.3 must not start before Phase 3.2 acceptance.
+
+
+## Phase 3.2 continuity protocol design gate
+
+Added `docs/architecture/phase-3-2-identity-continuity-protocol.md` to define the required monotonic owner-bound continuity authority and two-phase reservation/activation ceremony. The current app-local keyset and PHP bootstrap approval receipt are explicitly insufficient to establish first-run continuity across reinstall or interruption. This is an architecture contract, not an implemented endpoint; the companion remains fail-closed until the server authority, native integration, platform evidence policies, and tests are implemented and reviewed.
