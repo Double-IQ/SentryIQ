@@ -82,7 +82,7 @@ class OwnerIdentityContinuityEnvelopeVerifier(
         } else {
             reservationId = reservation?.optString("id")
             val encodedChallenge = reservation?.optString("challenge")
-            if (sequence != if (state == State.SETUP_RESERVED) 2L else 3L
+            if (sequence != (if (state == State.SETUP_RESERVED) 2L else 3L)
                 || reservationId?.matches(Regex("^[a-f0-9]{32}$")) != true
                 || encodedChallenge.isNullOrBlank()) {
                 throw VerificationException("Invalid continuity reservation record.")
