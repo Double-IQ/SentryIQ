@@ -54,16 +54,28 @@ final class OwnerIdentityActivationProofVerifier
             throw new RuntimeException('Role-specific public keys are invalid or duplicated.');
         }
 
-        $signature = self::decodeBase64Url($proof['reservation_signature'] ?? '');
-        if (strlen($signature) !== 64) throw new RuntimeException('Reservation proof signature must be ES256 JOSE r||s.');
-        $transcript = self::DOMAIN . $challenge;
-        if (openssl_verify($transcript, self::joseToDer($signature), $signing, OPENSSL_ALGO_SHA256) !== 1) {
-            throw new RuntimeException('Reservation proof of signing-key possession was rejected.');
+        $proofKind = $proof['proof_kind'] ?? 'ios-reservation-signature';
+        if (!in_array($proofKind, ['ios-reservation-signature', 'android-key-attestation'], true)) {
+            throw new RuntimeException('Unsupported reservation proof type.');
+        }
+        if ($proofKind === 'ios-reservation-signature') {
+            $expectedAssurance = $proof['hardware_assurance'] ?? null;
+            if ($expectedAssurance !== 'secure-enclave') {
+                throw new RuntimeException('iOS proof must declare its actual Secure Enclave keyset assurance.');
+            }
+            $keysetDigestForProof = self::keysetDigest($signingRaw, $agreementRaw, $expectedAssurance);
+            $signature = self::decodeBase64Url($proof['reservation_signature'] ?? '');
+            if (strlen($signature) !== 64) throw new RuntimeException('Reservation proof signature must be ES256 JOSE r||s.');
+            $transcript = self::DOMAIN . $challenge . $keysetDigestForProof;
+            if (openssl_verify($transcript, self::joseToDer($signature), $signing, OPENSSL_ALGO_SHA256) !== 1) {
+                throw new RuntimeException('Reservation proof of signing-key possession was rejected.');
+            }
         }
 
         $assurance = ($this->verifyPlatformEvidence)($ownerId, $reservation, $proof, [
             'signing_public_key' => $signingDetails,
             'agreement_public_key' => $agreementDetails,
+            'proof_kind' => $proofKind,
         ]);
         if (!is_string($assurance)
             || !in_array($assurance, ['android-strongbox', 'android-tee-qualified', 'strongbox', 'tee', 'secure-enclave', 'software', 'owner-approved'], true)) {
@@ -72,16 +84,7 @@ final class OwnerIdentityActivationProofVerifier
 
         $signingDer = self::pemDer($signingPem);
         $agreementDer = self::pemDer($agreementPem);
-        $signingKid = 'master-signing-' . hash('sha256', $signingRaw);
-        $agreementKid = 'master-key-agreement-' . hash('sha256', $agreementRaw);
-        $keysetTranscript = "SENTRYIQ-MASTER-KEYSET-V1\n";
-        foreach ([
-            $signingKid, 'ES256', $signingRaw,
-            $agreementKid, 'ECDH-ES', $agreementRaw,
-            $assurance,
-        ] as $field) {
-            $keysetTranscript .= pack('N', strlen($field)) . $field;
-        }
+        $keysetDigest = self::keysetDigest($signingRaw, $agreementRaw, $assurance);
 
         return [
             'signing_spki_sha256' => hash('sha256', $signingDer),
@@ -90,6 +93,17 @@ final class OwnerIdentityActivationProofVerifier
             'assurance' => $assurance,
             'receipt_id' => bin2hex(random_bytes(16)),
         ];
+    }
+
+    private static function keysetDigest(string $signingRaw, string $agreementRaw, string $assurance): string
+    {
+        $signingKid = 'master-signing-' . hash('sha256', $signingRaw);
+        $agreementKid = 'master-key-agreement-' . hash('sha256', $agreementRaw);
+        $transcript = "SENTRYIQ-MASTER-KEYSET-V1\n";
+        foreach ([$signingKid, 'ES256', $signingRaw, $agreementKid, 'ECDH-ES', $agreementRaw, $assurance] as $field) {
+            $transcript .= pack('N', strlen($field)) . $field;
+        }
+        return hash('sha256', $transcript);
     }
 
     private static function p256PublicKey(string $pem): \OpenSSLAsymmetricKey
