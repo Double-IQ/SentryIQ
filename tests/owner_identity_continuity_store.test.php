@@ -50,6 +50,16 @@ try {
     continuityAssert($reserved['state'] === 'SETUP_RESERVED' && $reserved['sequence'] === 2, 'Reservation must be durable and monotonic.');
     continuityAssert(strlen($reserved['reservation']['challenge']) === 43, 'Reservation challenge must contain 32 random bytes.');
     continuityReject(fn() => $store->reserve('owner-test-001', 1003), 'A second first-use reservation must be rejected.');
+    continuityReject(
+        fn() => $store->activate('owner-test-001', $reserved['reservation']['id'], [
+            'signing_spki_sha256' => str_repeat('a', 64),
+            'agreement_spki_sha256' => str_repeat('b', 64),
+            'keyset_sha256' => str_repeat('c', 64),
+            'assurance' => 'owner-approved',
+            'receipt_id' => str_repeat('d', 32),
+        ], 1001),
+        'Activation timestamp must not precede the durable reservation.'
+    );
     continuityReject(fn() => $store->activate('owner-test-001', str_repeat('0', 32), [], 1004), 'Wrong reservation must not activate.');
 
     $activation = [
@@ -74,6 +84,10 @@ try {
 
     $interrupted = $store->provisionOwner('owner-test-002', 2000);
     $pending = $store->reserve('owner-test-002', 2001);
+    continuityReject(
+        fn() => $store->requireRecovery('owner-test-002', $pending['reservation']['id'], 2000),
+        'Recovery timestamp must not precede the durable reservation.'
+    );
     $recovery = $store->requireRecovery('owner-test-002', $pending['reservation']['id'], 2002);
     continuityAssert($recovery['state'] === 'RECOVERY_REQUIRED' && $recovery['sequence'] === 3, 'Interrupted setup must require recovery.');
     continuityReject(fn() => $store->reserve('owner-test-002', 2003), 'Recovery-required owner must not be reset to first use.');
