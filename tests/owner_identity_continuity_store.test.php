@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../app/Security/OwnerIdentityContinuityStore.php';
 
-use SentryIQ\\Security\\OwnerIdentityContinuityStore;
+use SentryIQ\Security\OwnerIdentityContinuityStore;
 
 function continuityAssert(bool $ok, string $message): void
 {
@@ -62,4 +62,4 @@ try {
     foreach (glob($dir . '/.*') ?: [] as $file) if (is_file($file) && !is_link($file)) @unlink($file);
     @rmdir($dir);
 }
-echo "Owner identity continuity store tests passed.\\n";
+echo "Owner identity continuity store tests passed.\n";

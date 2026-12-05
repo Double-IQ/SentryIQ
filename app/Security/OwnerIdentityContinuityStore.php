@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SentryIQ\\Security;
+namespace SentryIQ\Security;
 
 use RuntimeException;
 
@@ -211,7 +211,7 @@ final class OwnerIdentityContinuityStore
         $raw = @file_get_contents($path);
         try {
             $state = is_string($raw) ? json_decode($raw, true, 32, JSON_THROW_ON_ERROR) : null;
-        } catch (\\JsonException $error) {
+        } catch (\JsonException $error) {
             throw new RuntimeException('Continuity registry is corrupt; refusing to reset it.', 0, $error);
         }
         if (!is_array($state) || ($state['version'] ?? null) !== self::VERSION
@@ -238,7 +238,7 @@ final class OwnerIdentityContinuityStore
                 || (function_exists('fsync') && !fsync($handle))) {
                 throw new RuntimeException('Unable to durably write continuity registry.');
             }
-        } catch (\\Throwable $error) {
+        } catch (\Throwable $error) {
             fclose($handle);
             @unlink($temp);
             throw $error;
@@ -264,7 +264,7 @@ final class OwnerIdentityContinuityStore
         $root = rtrim($root, DIRECTORY_SEPARATOR);
         $target = rtrim($directory, DIRECTORY_SEPARATOR);
         if ($root === '') $root = DIRECTORY_SEPARATOR;
-        if (DIRECTORY_SEPARATOR === '\\\\') {
+        if (DIRECTORY_SEPARATOR === '\\') {
             $root = strtolower($root);
             $target = strtolower($target);
         }
