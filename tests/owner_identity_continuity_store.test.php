@@ -69,7 +69,7 @@ try {
     continuityReject(fn() => $store->reserve('owner-test-002', 2003), 'Recovery-required owner must not be reset to first use.');
 
     $store->provisionOwner('owner-api-001', 4000);
-    $continuityApi = new \\SentryIQ\\Security\\OwnerIdentityContinuityApi(
+    $continuityApi = new \SentryIQ\Security\OwnerIdentityContinuityApi(
         $store,
         'owner-api-001',
         static fn(string $ownerId, string $transcript): array => [
