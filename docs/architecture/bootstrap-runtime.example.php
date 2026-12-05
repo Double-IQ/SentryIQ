@@ -60,6 +60,28 @@ return [
         throw new RuntimeException('Provision the independent TUF metadata verifier.');
     },
 
+
+    // Sign exact continuity response transcripts with the independently pinned
+    // owner-continuity response key. Return a 64-byte JOSE ES256 signature.
+    'sign_identity_continuity_response' => static function (string $ownerId, string $transcript): array {
+        throw new RuntimeException('Provision the independently pinned continuity response signer.');
+        // Return ['kid' => $keyId, 'signature' => $base64urlRawJoseSignature].
+    },
+
+    // Verify reservation-bound proof of possession and platform evidence.
+    // Return only the exact key fingerprints, keyset digest, assurance class,
+    // and durable activation receipt after every check succeeds.
+    'verify_identity_activation' => static function (
+        string $ownerId,
+        array $reservation,
+        array $proof,
+        int $now
+    ): array {
+        throw new RuntimeException('Provision the owner identity proof and platform-attestation verifier.');
+        // Return ['signing_spki_sha256' => ..., 'agreement_spki_sha256' => ...,
+        //         'keyset_sha256' => ..., 'assurance' => ..., 'receipt_id' => ...].
+    },
+
     // Return a null miss, or bytes + the target descriptor sourced from independently
     // verified signed TUF target/delegation metadata. BootstrapTargetStore::read() checks
     // the signed SHA-256/length; the API boundary rechecks them before sending bytes.
