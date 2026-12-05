@@ -52,8 +52,12 @@ try {
     $path = $dir . '/.owner-identity-continuity.json';
     continuityAssert(is_file($path) && (((fileperms($path) ?: 0) & 0777) === 0600), 'Registry must be persisted owner-only.');
     $corrupt = $dir . '/corrupt';
-    file_put_contents($corrupt, '{"version":99,"owners":[]}');
+    if (!mkdir($corrupt, 0700) || !chmod($corrupt, 0700)) throw new RuntimeException('Unable to create corrupt-state fixture.');
+    file_put_contents($corrupt . '/.owner-identity-continuity.json', '{"version":99,"owners":[]}');
     $store2 = new OwnerIdentityContinuityStore($corrupt);
+    continuityReject(fn() => $store2->status('owner-test-001'), 'Corrupt registry must fail closed, not reset continuity state.');
+    foreach (glob($corrupt . '/.*') ?: [] as $file) if (is_file($file) && !is_link($file)) @unlink($file);
+    @rmdir($corrupt);
 } finally {
     foreach (glob($dir . '/.*') ?: [] as $file) if (is_file($file) && !is_link($file)) @unlink($file);
     @rmdir($dir);
