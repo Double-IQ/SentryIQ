@@ -14,6 +14,7 @@ import java.security.Signature
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import javax.crypto.KeyAgreement
+import javax.crypto.KeyGenerator
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
@@ -25,16 +26,36 @@ import javax.crypto.spec.SecretKeySpec
  * That policy must validate the complete Android key-attestation chain, challenge,
  * verified boot state, patch levels, app identity and approved device policy.
  */
-class AndroidKeystoreMasterKeyStore(
-    private val aliasPrefix: String = "co.bichet.sentryiq.master",
-    private val teeAttestationPolicy: (List<java.security.cert.Certificate>, List<java.security.cert.Certificate>, ByteArray) -> Boolean
+class AndroidKeystoreMasterKeyStore private constructor(
+    private val aliasPrefix: String,
+    private val teeAttestationPolicy: (List<java.security.cert.Certificate>, List<java.security.cert.Certificate>, ByteArray) -> Boolean,
+    private val beforeFirstKeyGeneration: (() -> Unit)?
 ) {
+    constructor(
+        aliasPrefix: String = "co.bichet.sentryiq.master",
+        teeAttestationPolicy: (List<java.security.cert.Certificate>, List<java.security.cert.Certificate>, ByteArray) -> Boolean
+    ) : this(aliasPrefix, teeAttestationPolicy, null)
+
+    /** Test-only fault injection at the persisted-marker / first-key boundary. */
+    internal constructor(
+        aliasPrefix: String,
+        teeAttestationPolicy: (List<java.security.cert.Certificate>, List<java.security.cert.Certificate>, ByteArray) -> Boolean,
+        beforeFirstKeyGeneration: () -> Unit,
+        testOnly: Unit
+    ) : this(aliasPrefix, teeAttestationPolicy, beforeFirstKeyGeneration)
     data class PublicKeyDescriptor(val kid: String, val alg: String, val publicKeyPem: String)
     data class PublicKeySet(
         val signing: PublicKeyDescriptor,
         val keyAgreement: PublicKeyDescriptor,
-        val hardwareAssurance: String
+        val hardwareAssurance: String,
+        val deviceKeysetDigest: String
     )
+
+    /** Opaque handle for one Keystore-backed, per-use authenticated signature. */
+    class SigningOperation internal constructor(internal val signature: Signature) {
+        /** Supply this exact object to BiometricPrompt.CryptoObject. */
+        val cryptoObjectSignature: Signature get() = signature
+    }
 
     sealed class StoreException(message: String) : Exception(message) {
         class IncompleteKeyset : StoreException("Master keyset is incomplete; recovery is required.")
@@ -45,11 +66,40 @@ class AndroidKeystoreMasterKeyStore(
 
     private val signingAlias = "$aliasPrefix.signing.v1"
     private val agreementAlias = "$aliasPrefix.agreement.v1"
-    private val lock = Any()
+    private val setupMarkerAlias = "$aliasPrefix.identity-setup-in-progress.v1"
+    private companion object {
+        // All adapter instances in this process must serialize marker transitions
+        // with signing and key-agreement operations for the same lifecycle domain.
+        val processLock = Any()
+    }
+
+    /**
+     * Read-only lifecycle probe. It distinguishes a genuinely empty Keystore from
+     * a partial or unusable identity and never creates, repairs, or replaces keys.
+     */
+    fun lifecycleKeysetStatus(): MasterKeysetStatus = synchronized(processLock) {
+        try {
+            val store = keyStore()
+            if (store.containsAlias(setupMarkerAlias)) return@synchronized MasterKeysetStatus.INCOMPLETE
+            val hasSigning = store.containsAlias(signingAlias)
+            val hasAgreement = store.containsAlias(agreementAlias)
+            when {
+                !hasSigning && !hasAgreement -> MasterKeysetStatus.ABSENT
+                !hasSigning || !hasAgreement -> MasterKeysetStatus.INCOMPLETE
+                runCatching { loadExisting() }.isSuccess -> MasterKeysetStatus.COMPLETE
+                else -> MasterKeysetStatus.INCOMPLETE
+            }
+        } catch (_: Exception) {
+            // Provider/Keystore failures are not evidence of a fresh install.
+            // Fail closed so lifecycle evaluation enters recovery, never first run.
+            MasterKeysetStatus.INCOMPLETE
+        }
+    }
 
     /** Reads existing keys only. It never creates or replaces a missing identity. */
-    fun loadExisting(): PublicKeySet = synchronized(lock) {
+    fun loadExisting(): PublicKeySet = synchronized(processLock) {
         val store = keyStore()
+        if (store.containsAlias(setupMarkerAlias)) throw StoreException.IncompleteKeyset()
         val signing = store.getEntry(signingAlias, null) as? KeyStore.PrivateKeyEntry
         val agreement = store.getEntry(agreementAlias, null) as? KeyStore.PrivateKeyEntry
         if (signing == null || agreement == null) throw StoreException.IncompleteKeyset()
@@ -58,8 +108,15 @@ class AndroidKeystoreMasterKeyStore(
     }
 
     /** Explicit first-run operation; caller must have completed the owner-start ceremony. */
-    fun createInitialMasterKeyset(): PublicKeySet = synchronized(lock) {
+    fun createInitialMasterKeyset(): PublicKeySet = createInitialMasterKeyset(null)
+
+    /**
+     * Creates both keys with a caller-supplied 32-byte server reservation challenge.
+     * The challenge is included in both Android Key Attestation certificates.
+     */
+    fun createInitialMasterKeyset(attestationChallenge: ByteArray?): PublicKeySet = synchronized(processLock) {
         val store = keyStore()
+        if (store.containsAlias(setupMarkerAlias)) throw StoreException.IncompleteKeyset()
         val hasSigning = store.containsAlias(signingAlias)
         val hasAgreement = store.containsAlias(agreementAlias)
         if (hasSigning || hasAgreement) {
@@ -67,46 +124,88 @@ class AndroidKeystoreMasterKeyStore(
             throw StoreException.IncompleteKeyset()
         }
 
-        val challenge = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+        val challenge = attestationChallenge?.copyOf()
+            ?: ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+        if (challenge.size != 32) throw StoreException.InvalidKey()
         try {
-            val signing = generate(signingAlias, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY, challenge)
-            val agreement = generate(agreementAlias, KeyProperties.PURPOSE_AGREE_KEY, challenge)
-            val signingEntry = store.getEntry(signingAlias, null) as KeyStore.PrivateKeyEntry
-            val agreementEntry = store.getEntry(agreementAlias, null) as KeyStore.PrivateKeyEntry
+            createSetupMarker(store)
+            beforeFirstKeyGeneration?.invoke()
+            generate(signingAlias, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY, challenge)
+            generate(agreementAlias, KeyProperties.PURPOSE_AGREE_KEY, challenge)
+            // Reload both entries from Android Keystore; never trust only the generated KeyPair objects.
+            val signingEntry = store.getEntry(signingAlias, null) as? KeyStore.PrivateKeyEntry
+                ?: throw StoreException.IncompleteKeyset()
+            val agreementEntry = store.getEntry(agreementAlias, null) as? KeyStore.PrivateKeyEntry
+                ?: throw StoreException.IncompleteKeyset()
             val level = assurance(signingEntry, agreementEntry)
             if (level == "android-tee-qualified") {
                 val signingChain = store.getCertificateChain(signingAlias)?.toList().orEmpty()
                 val agreementChain = store.getCertificateChain(agreementAlias)?.toList().orEmpty()
                 if (!teeAttestationPolicy(signingChain, agreementChain, challenge)) throw StoreException.UnqualifiedTee()
             }
-            describe(signing.public.encoded, agreement.public.encoded, level)
+            val keyset = describe(
+                signingEntry.certificate.publicKey.encoded,
+                agreementEntry.certificate.publicKey.encoded,
+                level
+            )
+            // Remove the in-progress marker only after both keys are reloaded and qualified.
+            store.deleteEntry(setupMarkerAlias)
+            keyset
         } catch (error: Throwable) {
-            // Do not leave a half-created identity that a later run might mistake as valid.
-            runCatching { store.deleteEntry(signingAlias) }
-            runCatching { store.deleteEntry(agreementAlias) }
+            // Once the marker is durable, every failure requires explicit recovery.
+            // Do not infer that a retry is safe from currently absent key aliases:
+            // provider failures can occur between marker persistence and key creation.
             throw error
         }
     }
 
-    /** ES256 JOSE r||s, normalized to low-S. User authentication is required by Keystore. */
-    fun sign(message: ByteArray): ByteArray {
-        val key = privateKey(signingAlias)
-        val signer = Signature.getInstance("SHA256withECDSA")
-        signer.initSign(key)
-        signer.update(message)
-        return derEcdsaToLowSJose(signer.sign())
+    /**
+     * Prepares a per-use authenticated signing operation.
+     *
+     * Pass the returned Signature to BiometricPrompt.CryptoObject, then call
+     * completeSigningOperation() with the authenticated Signature from the
+     * successful AuthenticationResult. A generic biometric check performed
+     * separately from this CryptoObject is not sufficient for this key policy.
+     */
+    fun beginSigningOperation(message: ByteArray): SigningOperation = synchronized(processLock) {
+        val operation = Signature.getInstance("SHA256withECDSA")
+        operation.initSign(privateKey(signingAlias))
+        operation.update(message)
+        SigningOperation(operation)
+    }
+
+    /** Completes only the exact Signature instance returned by an authenticated CryptoObject. */
+    fun completeSigningOperation(operation: SigningOperation, authenticatedSignature: Signature): ByteArray = synchronized(processLock) {
+        // Serialize the final signing boundary with setup-marker creation.
+        if (keyStore().containsAlias(setupMarkerAlias)) throw StoreException.IncompleteKeyset()
+        if (authenticatedSignature !== operation.signature) {
+            throw StoreException.InvalidKey()
+        }
+        derEcdsaToLowSJose(authenticatedSignature.sign())
     }
 
     /** P-256 ECDH followed by HKDF-SHA256; raw ECDH output is not returned. */
-    fun deriveKey(peerSubjectPublicKeyInfo: ByteArray, salt: ByteArray, info: ByteArray): ByteArray {
+    fun deriveKey(peerSubjectPublicKeyInfo: ByteArray, salt: ByteArray, info: ByteArray): ByteArray = synchronized(processLock) {
         val peer = java.security.KeyFactory.getInstance("EC")
             .generatePublic(java.security.spec.X509EncodedKeySpec(peerSubjectPublicKeyInfo))
         val agreement = KeyAgreement.getInstance("ECDH")
         agreement.init(privateKey(agreementAlias))
         agreement.doPhase(peer, true)
-        return hkdfSha256(agreement.generateSecret(), salt, info, 32)
+        hkdfSha256(agreement.generateSecret(), salt, info, 32)
     }
 
+    private fun createSetupMarker(store: KeyStore) {
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_HMAC_SHA256, "AndroidKeyStore")
+        val spec = KeyGenParameterSpec.Builder(
+            setupMarkerAlias,
+            KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY
+        )
+            .setKeySize(256)
+            .setDigests(KeyProperties.DIGEST_SHA256)
+            .build()
+        generator.init(spec)
+        generator.generateKey()
+    }
     private fun generate(alias: String, purposes: Int, challenge: ByteArray): KeyPair {
         val generator = KeyPairGenerator.getInstance("EC", "AndroidKeyStore")
         fun spec(strongBox: Boolean) = KeyGenParameterSpec.Builder(alias, purposes)
@@ -130,7 +229,6 @@ class AndroidKeystoreMasterKeyStore(
         val pair = generator.generateKeyPair()
         val info = keyInfo(pair.private)
         if (info.securityLevel != KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT) {
-            keyStore().deleteEntry(alias)
             throw StoreException.UnsupportedHardware()
         }
         return pair
@@ -153,6 +251,7 @@ class AndroidKeystoreMasterKeyStore(
     }
 
     private fun privateKey(alias: String): java.security.PrivateKey {
+        if (keyStore().containsAlias(setupMarkerAlias)) throw StoreException.IncompleteKeyset()
         val entry = keyStore().getEntry(alias, null) as? KeyStore.PrivateKeyEntry
             ?: throw StoreException.IncompleteKeyset()
         return entry.privateKey
@@ -162,14 +261,19 @@ class AndroidKeystoreMasterKeyStore(
 
     private fun describe(signingDer: ByteArray, agreementDer: ByteArray, assurance: String): PublicKeySet {
         if (signingDer.contentEquals(agreementDer)) throw StoreException.InvalidKey()
-        return PublicKeySet(
-            descriptor("master-signing", "ES256", signingDer),
-            descriptor("master-key-agreement", "ECDH-ES", agreementDer),
+        val signingRaw = rawPublicKey(signingDer)
+        val agreementRaw = rawPublicKey(agreementDer)
+        val signing = descriptor("master-signing", "ES256", signingDer, signingRaw)
+        val agreement = descriptor("master-key-agreement", "ECDH-ES", agreementDer, agreementRaw)
+        val digest = MasterKeysetDigest.compute(
+            signing.kid, "ES256", signingRaw,
+            agreement.kid, "ECDH-ES", agreementRaw,
             assurance
         )
+        return PublicKeySet(signing, agreement, assurance, digest)
     }
 
-    private fun descriptor(role: String, alg: String, der: ByteArray): PublicKeyDescriptor {
+    private fun rawPublicKey(der: ByteArray): ByteArray {
         val ec = java.security.KeyFactory.getInstance("EC")
             .generatePublic(java.security.spec.X509EncodedKeySpec(der)) as ECPublicKey
         fun coordinate(value: BigInteger): ByteArray {
@@ -177,8 +281,10 @@ class AndroidKeystoreMasterKeyStore(
             require(raw.size <= 32)
             return ByteArray(32 - raw.size) + raw
         }
-        // Match iOS key IDs: SHA-256 over the 64-byte X||Y P-256 raw public key.
-        val rawPublic = coordinate(ec.w.affineX) + coordinate(ec.w.affineY)
+        return coordinate(ec.w.affineX) + coordinate(ec.w.affineY)
+    }
+
+    private fun descriptor(role: String, alg: String, der: ByteArray, rawPublic: ByteArray): PublicKeyDescriptor {
         val id = MessageDigest.getInstance("SHA-256").digest(rawPublic).joinToString("") { "%02x".format(it) }
         val pemBody = android.util.Base64.encodeToString(der, android.util.Base64.NO_WRAP)
         val pem = "-----BEGIN PUBLIC KEY-----\n" + pemBody.chunked(64).joinToString("\n") + "\n-----END PUBLIC KEY-----\n"

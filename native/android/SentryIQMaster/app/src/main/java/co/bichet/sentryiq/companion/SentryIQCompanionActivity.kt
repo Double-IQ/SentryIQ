@@ -1,0 +1,449 @@
+package co.bichet.sentryiq.companion
+
+import android.os.Bundle
+import android.app.AlertDialog
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.webkit.WebResourceRequest
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.fragment.app.FragmentActivity
+import co.bichet.sentryiq.master.OwnerBootstrapHttpClient
+import co.bichet.sentryiq.master.OwnerBootstrapFlowController
+import co.bichet.sentryiq.master.OwnerBootstrapRuntimeConfigurationProvider
+import co.bichet.sentryiq.master.MasterKeysetStatus
+import co.bichet.sentryiq.master.OwnerMasterIdentitySetupCoordinator
+import java.security.MessageDigest
+import java.util.Base64
+import java.net.CookieManager
+import java.net.URL
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.Executors
+
+/**
+ * Minimal native companion shell. Authentication remains on the same-origin
+ * SentryIQ web surface; only its named HttpOnly session cookie is bridged to
+ * the in-memory native bootstrap transport.
+ */
+class SentryIQCompanionActivity : FragmentActivity() {
+    companion object {
+        private const val SENTRYIQ_ORIGIN = "https://sentryiq.bichet.co.za"
+        private const val SESSION_COOKIE_META = "sentryiq-session-cookie-name"
+    }
+
+    private lateinit var webView: WebView
+    private lateinit var nativeCookies: CookieManager
+    private var sessionCookieName: String? = null
+    private var nativeSessionReady = false
+    private var awaitingServerLockConfirmation = false
+    private val bootstrapExecutor = Executors.newSingleThreadExecutor()
+    private lateinit var status: TextView
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        nativeCookies = CookieManager()
+
+        status = TextView(this).apply {
+            text = "Sign in to SentryIQ to begin secure bootstrap."
+            setPadding(20, 12, 20, 12)
+        }
+        val checkSession = Button(this).apply {
+            text = "Check secure bootstrap session"
+            setOnClickListener { checkAuthenticatedBootstrapSession() }
+        }
+        val startBootstrap = Button(this).apply {
+            text = "Start owner bootstrap"
+            setOnClickListener { startOwnerBootstrap() }
+        }
+        val setupMaster = Button(this).apply {
+            text = "Set up master device"
+            setOnClickListener { setupMasterIdentity() }
+        }
+        val lock = Button(this).apply {
+            text = "Lock & sign out"
+            setOnClickListener { lockWebVault() }
+        }
+        webView = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            settings.safeBrowsingEnabled = true
+            webChromeClient = WebChromeClient()
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    // Keep the authenticated surface pinned to the configured HTTPS origin.
+                    return !isSameOrigin(request.url.toString())
+                }
+
+                override fun onPageFinished(view: WebView, url: String) {
+                    super.onPageFinished(view, url)
+                    captureSessionCookieName(view, url)
+                    confirmServerLockResult(view, url)
+                }
+            }
+        }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(status)
+            addView(checkSession)
+            addView(startBootstrap)
+            addView(setupMaster)
+            addView(lock)
+            addView(webView, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+            ))
+        }
+        setContentView(root)
+        webView.loadUrl(SENTRYIQ_ORIGIN)
+    }
+
+    private fun captureSessionCookieName(view: WebView, pageUrl: String) {
+        if (!isSameOrigin(pageUrl)) {
+            clearNativeSession("Session bridge cleared after leaving the SentryIQ origin.")
+            return
+        }
+        // This state is rendered by PHP from the server-side vault session. It is
+        // not inferred from a URL or accepted from a JavaScript-to-native message.
+        view.evaluateJavascript(
+            """(function(){var e=document.querySelector('meta[name="sentryiq-vault-auth-state"]');return e?e.content:null;})()"""
+        ) { authState ->
+            val authenticated = authState?.trim('"') == "authenticated"
+            view.evaluateJavascript(
+                """(function(){var e=document.querySelector('meta[name="$SESSION_COOKIE_META"]');return e?e.content:null;})()"""
+            ) { encodedName ->
+                val name = encodedName?.trim('"')?.takeIf {
+                    it.matches(Regex("^[A-Za-z0-9_-]{1,64}$"))
+                }
+                if (name != null) sessionCookieName = name
+                if (!authenticated) {
+                    clearNativeSession("SentryIQ vault is locked. Native session cleared.")
+                    return@evaluateJavascript
+                }
+                if (name == null) {
+                    clearNativeSession("Authenticated page did not expose a valid session-cookie name.")
+                    return@evaluateJavascript
+                }
+                val synchronized = OwnerBootstrapHttpClient.synchronizeAuthenticatedSessionCookie(
+                    view, URL(SENTRYIQ_ORIGIN), name, nativeCookies
+                )
+                nativeSessionReady = synchronized
+                status.text = if (synchronized) {
+                    "Authenticated SentryIQ session bridged to native transport."
+                } else {
+                    "SentryIQ is authenticated, but its native session bridge is unavailable."
+                }
+            }
+        }
+    }
+
+    /**
+     * Confirm the copied cookie is accepted by the authenticated bootstrap API.
+     * The returned snapshot is deliberately discarded here: it remains untrusted
+     * until separately pinned registry and TUF verification plus owner approval.
+     */
+    private fun checkAuthenticatedBootstrapSession() {
+        val name = sessionCookieName
+        if (name == null || !isSameOrigin(webView.url ?: "")) {
+            clearNativeSession("Sign in to SentryIQ before checking the bootstrap session.")
+            return
+        }
+        val synchronized = OwnerBootstrapHttpClient.synchronizeAuthenticatedSessionCookie(
+            webView, URL(SENTRYIQ_ORIGIN), name, nativeCookies
+        )
+        if (!synchronized) {
+            nativeSessionReady = false
+            status.text = "No authenticated SentryIQ session cookie is available."
+            return
+        }
+        status.text = "Checking authenticated bootstrap session…"
+        bootstrapExecutor.execute {
+            try {
+                // A successful response proves only session authentication and API reachability.
+                // Never persist, trust, or act on snapshot material in this connectivity check.
+                OwnerBootstrapHttpClient(URL(SENTRYIQ_ORIGIN), nativeCookies).fetchSnapshot()
+                runOnUiThread {
+                    nativeSessionReady = true
+                    status.text = "Session authenticated. Trust verification and owner approval are still required."
+                }
+            } catch (error: OwnerBootstrapHttpClient.ClientException) {
+                val response = error.responseBody.orEmpty()
+                val sessionMissing = error.httpStatus == 401 ||
+                    (error.httpStatus == 403 && response.contains("Authentication required.") &&
+                        !response.contains("Fresh authentication required."))
+                val freshAuthenticationRequired = error.httpStatus == 403 &&
+                    response.contains("Fresh authentication required.")
+                runOnUiThread {
+                    when {
+                        sessionMissing -> clearNativeSession("SentryIQ session is no longer authenticated. Sign in again.")
+                        freshAuthenticationRequired -> {
+                            nativeSessionReady = false
+                            status.text = "Vault authentication is stale. Lock and unlock the vault, then check again."
+                        }
+                        else -> {
+                            nativeSessionReady = false
+                            status.text = "Bootstrap session check failed. No trust state was changed."
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    nativeSessionReady = false
+                    status.text = "Bootstrap session check unavailable. No trust state was changed."
+                }
+            }
+        }
+    }
+
+    /**
+     * Explicit owner-start operation. It is never invoked automatically on
+     * first launch, restore, missing keys or partial keyset detection.
+     */
+    private fun setupMasterIdentity() {
+        val provider = application as? OwnerBootstrapRuntimeConfigurationProvider
+        if (provider == null) {
+            status.text = "Master identity setup is disabled: no app-owned hardware attestation policy is configured."
+            return
+        }
+        val configuration = try {
+            provider.load() ?: throw IllegalStateException("Independent owner ID, registry pins and TEE policy are not provisioned.")
+        } catch (error: Throwable) {
+            status.text = error.message ?: "Master identity configuration is unavailable."
+            return
+        }
+        val keyStore = configuration.createMasterKeyStore()
+        val setupCoordinator = OwnerMasterIdentitySetupCoordinator(keyStore)
+        val trustStore = try {
+            configuration.createTrustStateStore(applicationContext)
+        } catch (_: Throwable) {
+            status.text = "Protected trust-state inspection failed. Master identity creation is disabled."
+            return
+        }
+        val continuity = try {
+            provider.identityContinuityStatus()
+        } catch (_: Throwable) {
+            status.text = "Identity continuity evidence is unavailable. Master identity creation is disabled."
+            return
+        }
+        when (setupCoordinator.inspectIdentity()) {
+            MasterKeysetStatus.COMPLETE -> {
+                try {
+                    showMasterIdentity(setupCoordinator.loadIdentity())
+                } catch (error: Throwable) {
+                    status.text = "Existing master identity cannot be loaded. Recovery is required."
+                }
+            }
+            MasterKeysetStatus.INCOMPLETE -> {
+                status.text = "Master identity is partial or invalid. Recovery is required; keys will not be regenerated."
+            }
+            MasterKeysetStatus.ABSENT -> {
+                if (continuity != co.bichet.sentryiq.master.IdentityContinuityStatus.NEVER_INITIALIZED ||
+                    trustStore.hasStoredStateMaterial()) {
+                    status.text = "Identity continuity is not proven to be first-run, or protected trust material already exists. Recovery is required; keys will not be regenerated."
+                    return
+                }
+                AlertDialog.Builder(this)
+                    .setTitle("Create this device's master identity?")
+                    .setMessage("This creates separate hardware-backed signing and key-agreement keys in Android Keystore. The private keys cannot be exported. Save the displayed public fingerprints in your independent owner record. This action is never repeated automatically.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Create master identity") { _, _ ->
+                        status.text = "Creating hardware-backed master identity…"
+                        bootstrapExecutor.execute {
+                            try {
+                                val confirmation = setupCoordinator.issueConfirmationTokenAfterOwnerAction()
+                                val keyset = setupCoordinator.createAfterOwnerConfirmation(
+                                    confirmation,
+                                    continuity,
+                                    trustStore
+                                )
+                                runOnUiThread { showMasterIdentity(keyset) }
+                            } catch (error: Throwable) {
+                                runOnUiThread {
+                                    status.text = error.message?.take(240)
+                                        ?: "Hardware-backed master identity creation failed; no identity was accepted."
+                                }
+                            }
+                        }
+                    }
+                    .show()
+            }
+        }
+    }
+
+    private fun showMasterIdentity(keyset: co.bichet.sentryiq.master.AndroidKeystoreMasterKeyStore.PublicKeySet) {
+        fun fingerprint(pem: String): String {
+            val body = pem.replace("-----BEGIN PUBLIC KEY-----", "")
+                .replace("-----END PUBLIC KEY-----", "")
+                .filterNot(Char::isWhitespace)
+            val der = Base64.getMimeDecoder().decode(body)
+            return MessageDigest.getInstance("SHA-256").digest(der)
+                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        }
+        val message = listOf(
+            "Hardware assurance: ${keyset.hardwareAssurance}",
+            "Signing key ID: ${keyset.signing.kid}",
+            "Signing SPKI SHA-256: ${fingerprint(keyset.signing.publicKeyPem)}",
+            "Key-agreement ID: ${keyset.keyAgreement.kid}",
+            "Key-agreement SPKI SHA-256: ${fingerprint(keyset.keyAgreement.publicKeyPem)}",
+            "Device keyset digest: ${keyset.deviceKeysetDigest}",
+            "",
+            "Record both full public fingerprints independently. No trust root has been accepted by this operation."
+        ).joinToString("\n")
+        AlertDialog.Builder(this)
+            .setTitle("Master identity ready")
+            .setMessage(message)
+            .setPositiveButton("I have recorded the fingerprints", null)
+            .show()
+        status.text = "Hardware-backed master identity exists. Trust-root bootstrap remains a separate owner approval."
+    }
+    /**
+     * Start the native approval flow only when the consuming Application
+     * supplies independently provisioned trust configuration. A missing
+     * provider or null configuration is an intentional fail-closed outcome.
+     */
+    private fun startOwnerBootstrap() {
+        if (!nativeSessionReady) {
+            status.text = "Check the authenticated session first, then start owner bootstrap."
+            return
+        }
+        val provider = application as? OwnerBootstrapRuntimeConfigurationProvider
+        if (provider == null) {
+            status.text = "Owner bootstrap is not provisioned: the consuming app has no trusted runtime configuration provider."
+            return
+        }
+        val name = sessionCookieName
+        if (name == null || !isSameOrigin(webView.url ?: "")) {
+            status.text = "An authenticated same-origin SentryIQ session is required."
+            return
+        }
+        if (!OwnerBootstrapHttpClient.synchronizeAuthenticatedSessionCookie(
+                webView, URL(SENTRYIQ_ORIGIN), name, nativeCookies
+            )) {
+            clearNativeSession("Could not synchronize the authenticated SentryIQ session.")
+            return
+        }
+
+        OwnerBootstrapFlowController(
+            URL(SENTRYIQ_ORIGIN),
+            nativeCookies,
+            provider,
+            bootstrapExecutor
+        ).start(
+            this,
+            onStatus = { message -> runOnUiThread { status.text = message } },
+            onComplete = { result ->
+                runOnUiThread {
+                    result.onFailure { error ->
+                        val clientError = error as? OwnerBootstrapHttpClient.ClientException
+                        val response = clientError?.responseBody.orEmpty()
+                        val sessionMissing = clientError?.httpStatus == 401 ||
+                            (clientError?.httpStatus == 403 && response.contains("Authentication required.") &&
+                                !response.contains("Fresh authentication required."))
+                        val freshAuthenticationRequired = clientError?.httpStatus == 403 &&
+                            response.contains("Fresh authentication required.")
+                        when {
+                            sessionMissing -> clearNativeSession("SentryIQ session expired. Sign in again.")
+                            freshAuthenticationRequired -> {
+                                nativeSessionReady = false
+                                status.text = "Vault authentication is stale. Lock and unlock the vault, then start bootstrap again."
+                            }
+                            else -> status.text = error.message?.take(240)
+                                ?: "Owner bootstrap stopped. No trust state was advanced."
+                        }
+                    }
+                    result.onSuccess {
+                        status.text = "SentryIQ bootstrap trust state is accepted on this device."
+                    }
+                }
+            }
+        )
+    }
+    /**
+     * Submit the web application's CSRF-protected lock/sign-out action.
+     * The server clears the PHP session and expires its cookie; clear the
+     * separate native cookie jar as well.
+     */
+    private fun lockWebVault() {
+        if (!isSameOrigin(webView.url ?: "")) {
+            clearNativeSession("Cannot lock the SentryIQ vault from a non-SentryIQ page.")
+            return
+        }
+        clearNativeSession("Clearing native session and signing out of SentryIQ…")
+        webView.evaluateJavascript(
+            """(function(){
+                var token=document.querySelector('meta[name="csrf-token"]');
+                return token && token.content ? token.content : null;
+            })()"""
+        ) { encodedToken ->
+            val csrf = encodedToken?.trim('"')?.takeIf {
+                it.matches(Regex("^[A-Za-z0-9_-]{32,128}$"))
+            }
+            if (csrf == null) {
+                status.text = "Native session cleared, but server-side sign-out has no valid CSRF token."
+                return@evaluateJavascript
+            }
+            val body = "csrf_token=${URLEncoder.encode(csrf, "UTF-8")}" +
+                "&lock_vault=1"
+            awaitingServerLockConfirmation = true
+            status.text = "Submitting server-side vault lock…"
+            webView.postUrl(
+                "$SENTRYIQ_ORIGIN/index.php",
+                body.toByteArray(StandardCharsets.UTF_8)
+            )
+        }
+    }
+
+    private fun confirmServerLockResult(view: WebView, pageUrl: String) {
+        if (!awaitingServerLockConfirmation || !isSameOrigin(pageUrl)) return
+        view.evaluateJavascript(
+            """(function(){
+                var e=document.querySelector('meta[name="sentryiq-vault-auth-state"]');
+                return e?e.content:null;
+            })()"""
+        ) { state ->
+            if (!awaitingServerLockConfirmation) return@evaluateJavascript
+            awaitingServerLockConfirmation = false
+            if (state?.trim('"') == "locked") {
+                status.text = "SentryIQ confirmed the vault is locked. Native session cleared."
+            } else {
+                status.text = "Server returned a page, but vault lock could not be confirmed. Native session remains cleared."
+            }
+        }
+    }
+
+    private fun isSameOrigin(value: String): Boolean = try {
+        val candidate = URL(value)
+        candidate.protocol.equals("https", true) &&
+            candidate.host.equals(URL(SENTRYIQ_ORIGIN).host, true) &&
+            (if (candidate.port < 0) 443 else candidate.port) == 443 &&
+            candidate.userInfo == null
+    } catch (_: Exception) { false }
+
+    private fun clearNativeSession(message: String) {
+        val name = sessionCookieName
+        if (name != null) {
+            OwnerBootstrapHttpClient.clearNativeSessionCookie(URL(SENTRYIQ_ORIGIN), name, nativeCookies)
+        }
+        nativeSessionReady = false
+        status.text = message
+    }
+
+    override fun onStop() {
+        clearNativeSession("Native session cleared while the companion is inactive.")
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        clearNativeSession("Native session cleared.")
+        bootstrapExecutor.shutdownNow()
+        webView.stopLoading()
+        webView.destroy()
+        super.onDestroy()
+    }
+}

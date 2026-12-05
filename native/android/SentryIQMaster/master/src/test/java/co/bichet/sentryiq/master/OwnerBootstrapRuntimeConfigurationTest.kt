@@ -1,0 +1,93 @@
+package co.bichet.sentryiq.master
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import java.security.KeyPairGenerator
+import java.security.spec.ECGenParameterSpec
+
+class OwnerBootstrapRuntimeConfigurationTest {
+    private fun signer(
+        keyId: String = "registry-root-1",
+        role: String = "registry-anchor",
+        algorithm: String = "ES256",
+        curve: String = "secp256r1"
+    ): RegistryAnchorSignerKey {
+        val generator = KeyPairGenerator.getInstance("EC")
+        generator.initialize(ECGenParameterSpec(curve))
+        return RegistryAnchorSignerKey(
+            keyId,
+            role,
+            algorithm,
+            generator.generateKeyPair().public.encoded
+        )
+    }
+
+    private val teePolicy: (List<java.security.cert.Certificate>, List<java.security.cert.Certificate>, ByteArray) -> Boolean =
+        { _, _, _ -> true }
+
+    @Test fun acceptsExplicitOwnerAndValidP256RegistryPin() {
+        val configuration = OwnerBootstrapRuntimeConfiguration.fromProvisioned(
+            "owner-production-identifier",
+            listOf(signer()),
+            teePolicy
+        )
+        assertEquals("owner-production-identifier", configuration.expectedOwnerId)
+    }
+
+    @Test fun rejectsMissingOwnerIdentifier() {
+        assertThrows(IllegalArgumentException::class.java) {
+            OwnerBootstrapRuntimeConfiguration.fromProvisioned("", listOf(signer()), teePolicy)
+        }
+    }
+
+    @Test fun rejectsMissingRegistrySignerPins() {
+        assertThrows(IllegalArgumentException::class.java) {
+            OwnerBootstrapRuntimeConfiguration.fromProvisioned("owner-1", emptyList(), teePolicy)
+        }
+    }
+
+    @Test fun rejectsDuplicateRegistrySignerIds() {
+        assertThrows(IllegalArgumentException::class.java) {
+            OwnerBootstrapRuntimeConfiguration.fromProvisioned(
+                "owner-1",
+                listOf(signer(), signer()),
+                teePolicy
+            )
+        }
+    }
+
+    @Test fun rejectsWrongSignerRoleOrAlgorithm() {
+        assertThrows(IllegalArgumentException::class.java) {
+            OwnerBootstrapRuntimeConfiguration.fromProvisioned(
+                "owner-1",
+                listOf(signer(role = "release-authorisation")),
+                teePolicy
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            OwnerBootstrapRuntimeConfiguration.fromProvisioned(
+                "owner-1",
+                listOf(signer(algorithm = "ES384")),
+                teePolicy
+            )
+        }
+    }
+
+    @Test fun rejectsMalformedAndNonP256PublicKeys() {
+        assertThrows(IllegalArgumentException::class.java) {
+            OwnerBootstrapRuntimeConfiguration.fromProvisioned(
+                "owner-1",
+                listOf(RegistryAnchorSignerKey("registry-root-1", "registry-anchor", "ES256", byteArrayOf(1, 2, 3))),
+                teePolicy
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            OwnerBootstrapRuntimeConfiguration.fromProvisioned(
+                "owner-1",
+                listOf(signer(curve = "secp384r1")),
+                teePolicy
+            )
+        }
+    }
+}
