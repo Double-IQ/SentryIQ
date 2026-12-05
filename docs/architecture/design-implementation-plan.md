@@ -346,3 +346,17 @@ PR #206 remains open; Phase 3.3 must not start before Phase 3.2 acceptance.
 ## Phase 3.2 continuity protocol design gate
 
 Added `docs/architecture/phase-3-2-identity-continuity-protocol.md` to define the required monotonic owner-bound continuity authority and two-phase reservation/activation ceremony. The current app-local keyset and PHP bootstrap approval receipt are explicitly insufficient to establish first-run continuity across reinstall or interruption. This is an architecture contract, not an implemented endpoint; the companion remains fail-closed until the server authority, native integration, platform evidence policies, and tests are implemented and reviewed.
+
+
+## 2026-12-05 — Phase 3.2 continuity server implementation
+
+Implemented the first server-side continuity slice on PR #206:
+
+- `app/Security/OwnerIdentityContinuityStore.php`: private atomic owner lifecycle registry, explicit administrative provisioning, one-time setup reservation, monotonic activation, recovery-required transition, exact activation replay semantics, and fail-closed schema / permission validation.
+- `app/Security/OwnerIdentityContinuityApi.php` plus `api/owner-identity-continuity.php`: fresh-auth and CSRF-protected status/reserve/activate API. Responses are signed over their exact payload bytes through a required independently provisioned signer callback; activation requires a separate proof/attestation verifier callback.
+- `bin/provision-owner-identity-continuity.php`: CLI-only provisioning through the trusted account-to-owner mapping; no HTTP action can create an uninitialized owner record.
+- `tests/owner_identity_continuity_store.test.php`: lifecycle, replay, corruption, signed-envelope, verifier-gate, and concurrent reservation coverage, wired into PHP CI.
+
+At commit `48e414611806cd6eab06f92dd5ac9231373d7a7a`, PHP Syntax Check passed, including the new lifecycle test, and the Phase 3.1 Bootstrap Security, PHP JCS Candidate Qualification, Release Manifest, Gallery Security, and Legacy Integrity checks passed. Android Master Adapter, iOS Master Core, and Native TUF Core were still running at the time of this update.
+
+The runtime example intentionally throws until the owner provisions the continuity response signer and activation verifier. The native Android/iOS clients have not yet been integrated with this API, and platform attestation policy is not configured. Phase 3.2 remains in progress; Phase 3.3 remains gated.

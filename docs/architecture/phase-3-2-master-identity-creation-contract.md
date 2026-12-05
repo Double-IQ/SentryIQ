@@ -542,3 +542,10 @@ remains in progress and Phase 3.3 remains gated. Durable app-owned identity
 continuity, owner-provisioned identity and attestation policy, physical-device
 qualification, retail-device interruption/recovery validation, consuming-app
 integration, and independent owner/security acceptance remain outstanding.
+
+
+## 25. Server continuity implementation progress
+
+The server-side first-use lifecycle is now implemented as a separate service and endpoint. See `phase-3-2-identity-continuity-protocol.md` Section 10 for the concrete files and contract. The new PHP CI test covers the lifecycle transitions and competing reservation requests; PHP Syntax Check passed at `48e414611806cd6eab06f92dd5ac9231373d7a7a`.
+
+This implementation does not by itself authorize production setup. The runtime signer and activation-proof/platform-attestation callbacks remain intentionally unprovisioned, native clients do not yet verify/consume the signed response, and physical hardware qualification is outstanding. No first-use state is created until a trusted operator runs the CLI provisioning command against the configured account-to-owner resolver.
