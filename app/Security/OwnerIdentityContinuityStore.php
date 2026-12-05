@@ -218,6 +218,10 @@ final class OwnerIdentityContinuityStore
             throw new RuntimeException('Continuity registry path is unsafe.');
         }
         if (!is_file($path)) return ['version' => self::VERSION, 'owners' => []];
+        clearstatcache(true, $path);
+        if (((fileperms($path) ?: 0) & 0777) !== 0600) {
+            throw new RuntimeException('Continuity registry permissions are not private.');
+        }
         if ((filesize($path) ?: 0) > self::MAX_BYTES) throw new RuntimeException('Continuity registry exceeds its size limit.');
         $raw = @file_get_contents($path);
         try {
@@ -228,6 +232,46 @@ final class OwnerIdentityContinuityStore
         if (!is_array($state) || ($state['version'] ?? null) !== self::VERSION
             || !is_array($state['owners'] ?? null) || count($state['owners']) > self::MAX_OWNERS) {
             throw new RuntimeException('Continuity registry schema is invalid; refusing to reset it.');
+        }
+        foreach ($state['owners'] as $ownerId => $record) {
+            if (!is_string($ownerId) || !preg_match('/^[A-Za-z0-9._:-]{1,256}$/D', $ownerId)
+                || !is_array($record) || ($record['owner_id'] ?? null) !== $ownerId
+                || !is_string($record['state'] ?? null) || !is_int($record['sequence'] ?? null)
+                || !is_int($record['provisioned_at'] ?? null) || $record['provisioned_at'] <= 0
+                || !is_int($record['updated_at'] ?? null) || $record['updated_at'] < $record['provisioned_at']) {
+                throw new RuntimeException('Continuity registry owner record is malformed.');
+            }
+            $expectedSequence = match ($record['state']) {
+                'UNINITIALIZED' => 1,
+                'SETUP_RESERVED' => 2,
+                'ACTIVE', 'RECOVERY_REQUIRED' => 3,
+                default => 0,
+            };
+            if ($expectedSequence === 0 || $record['sequence'] !== $expectedSequence) {
+                throw new RuntimeException('Continuity registry state sequence is invalid.');
+            }
+            if ($record['state'] !== 'UNINITIALIZED') {
+                $reservation = $record['reservation'] ?? null;
+                if (!is_array($reservation)
+                    || !is_string($reservation['id'] ?? null) || !preg_match('/^[a-f0-9]{32}$/D', $reservation['id'])
+                    || !is_string($reservation['challenge'] ?? null) || !preg_match('/^[A-Za-z0-9_-]{43}$/D', $reservation['challenge'])
+                    || !is_int($reservation['reserved_at'] ?? null) || $reservation['reserved_at'] < $record['provisioned_at']) {
+                    throw new RuntimeException('Continuity registry reservation record is malformed.');
+                }
+            }
+            if ($record['state'] === 'ACTIVE') {
+                $activation = $record['activation'] ?? null;
+                if (!is_array($activation)
+                    || !is_string($activation['signing_spki_sha256'] ?? null) || !preg_match('/^[a-f0-9]{64}$/D', $activation['signing_spki_sha256'])
+                    || !is_string($activation['agreement_spki_sha256'] ?? null) || !preg_match('/^[a-f0-9]{64}$/D', $activation['agreement_spki_sha256'])
+                    || !is_string($activation['keyset_sha256'] ?? null) || !preg_match('/^[a-f0-9]{64}$/D', $activation['keyset_sha256'])
+                    || !is_string($activation['assurance'] ?? null)
+                    || !in_array($activation['assurance'], ['strongbox', 'tee', 'secure-enclave', 'software', 'owner-approved'], true)
+                    || !is_string($activation['receipt_id'] ?? null) || !preg_match('/^[a-f0-9]{32}$/D', $activation['receipt_id'])
+                    || !is_int($activation['activated_at'] ?? null) || $activation['activated_at'] < $record['provisioned_at']) {
+                    throw new RuntimeException('Continuity registry activation record is malformed.');
+                }
+            }
         }
         return $state;
     }
