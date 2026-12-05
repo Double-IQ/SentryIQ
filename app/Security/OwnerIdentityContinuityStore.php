@@ -119,15 +119,12 @@ final class OwnerIdentityContinuityStore
 
         return $this->mutate(function (array &$state) use ($ownerId, $reservationId, $activation, $now): array {
             $record = $state['owners'][$ownerId] ?? null;
-            if (!is_array($record) || ($record['state'] ?? null) !== 'SETUP_RESERVED') {
-                throw new RuntimeException('Owner has no pending identity reservation.');
-            }
+            if (!is_array($record)) throw new RuntimeException('Owner has no provisioned continuity record.');
             $reservation = $record['reservation'] ?? null;
             if (!is_array($reservation) || !hash_equals((string)($reservation['id'] ?? ''), $reservationId)) {
                 throw new RuntimeException('Identity reservation binding mismatch.');
             }
-            $record['state'] = 'ACTIVE';
-            $record['activation'] = [
+            $activationRecord = [
                 'signing_spki_sha256' => $activation['signing_spki_sha256'],
                 'agreement_spki_sha256' => $activation['agreement_spki_sha256'],
                 'keyset_sha256' => $activation['keyset_sha256'],
@@ -135,6 +132,20 @@ final class OwnerIdentityContinuityStore
                 'receipt_id' => $activation['receipt_id'],
                 'activated_at' => $now,
             ];
+            if (($record['state'] ?? null) === 'ACTIVE') {
+                $existing = $record['activation'] ?? null;
+                foreach (['signing_spki_sha256', 'agreement_spki_sha256', 'keyset_sha256', 'assurance', 'receipt_id'] as $field) {
+                    if (!is_array($existing) || !hash_equals((string)($existing[$field] ?? ''), (string)$activationRecord[$field])) {
+                        throw new RuntimeException('Conflicting activation replay rejected.');
+                    }
+                }
+                return $record;
+            }
+            if (($record['state'] ?? null) !== 'SETUP_RESERVED') {
+                throw new RuntimeException('Owner has no pending identity reservation.');
+            }
+            $record['state'] = 'ACTIVE';
+            $record['activation'] = $activationRecord;
             $record['sequence']++;
             $record['updated_at'] = $now;
             $state['owners'][$ownerId] = $record;
