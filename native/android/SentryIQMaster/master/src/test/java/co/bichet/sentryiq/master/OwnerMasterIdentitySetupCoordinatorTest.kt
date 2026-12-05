@@ -7,6 +7,7 @@ class OwnerMasterIdentitySetupCoordinatorTest {
     private class FakeKeyStore(var status: MasterKeysetStatus) : OwnerMasterIdentityKeyStore {
         var createCount = 0
         var loadCount = 0
+        var attestationChallenge: ByteArray? = null
         override fun lifecycleKeysetStatus() = status
         override fun loadExisting(): AndroidKeystoreMasterKeyStore.PublicKeySet {
             loadCount++
@@ -15,6 +16,10 @@ class OwnerMasterIdentitySetupCoordinatorTest {
         override fun createInitialMasterKeyset(): AndroidKeystoreMasterKeyStore.PublicKeySet {
             createCount++
             throw IllegalStateException("creation boundary reached")
+        }
+        override fun createInitialMasterKeyset(challenge: ByteArray?): AndroidKeystoreMasterKeyStore.PublicKeySet {
+            attestationChallenge = challenge?.copyOf()
+            return createInitialMasterKeyset()
         }
     }
 
@@ -125,6 +130,36 @@ class OwnerMasterIdentitySetupCoordinatorTest {
         val token = coordinator.issueConfirmationTokenAfterOwnerAction()
         assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
             coordinator.createAfterOwnerConfirmation(token, IdentityContinuityStatus.NEVER_INITIALIZED) { true }
+        }
+        org.junit.Assert.assertEquals(0, store.createCount)
+    }
+
+    @Test fun reservationChallengeIsPassedUnchangedToTheKeyStore() {
+        val store = FakeKeyStore(MasterKeysetStatus.ABSENT)
+        val coordinator = OwnerMasterIdentitySetupCoordinator(store, Unit)
+        val token = coordinator.issueConfirmationTokenAfterOwnerAction()
+        val challenge = ByteArray(32) { it.toByte() }
+        assertThrows(IllegalStateException::class.java) {
+            coordinator.createAfterOwnerConfirmation(
+                token,
+                IdentityContinuityStatus.NEVER_INITIALIZED,
+                challenge
+            ) { false }
+        }
+        org.junit.Assert.assertArrayEquals(challenge, store.attestationChallenge)
+        org.junit.Assert.assertEquals(1, store.createCount)
+    }
+
+    @Test fun malformedReservationChallengeIsRejectedBeforeKeyGeneration() {
+        val store = FakeKeyStore(MasterKeysetStatus.ABSENT)
+        val coordinator = OwnerMasterIdentitySetupCoordinator(store, Unit)
+        val token = coordinator.issueConfirmationTokenAfterOwnerAction()
+        assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
+            coordinator.createAfterOwnerConfirmation(
+                token,
+                IdentityContinuityStatus.NEVER_INITIALIZED,
+                ByteArray(31)
+            ) { false }
         }
         org.junit.Assert.assertEquals(0, store.createCount)
     }
