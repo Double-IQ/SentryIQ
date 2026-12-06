@@ -15,10 +15,7 @@ internal interface OwnerMasterIdentityKeyStore {
     fun lifecycleKeysetStatus(): MasterKeysetStatus
     fun loadExisting(): AndroidKeystoreMasterKeyStore.PublicKeySet
     fun createInitialMasterKeyset(): AndroidKeystoreMasterKeyStore.PublicKeySet
-    fun createInitialMasterKeyset(attestationChallenge: ByteArray?): AndroidKeystoreMasterKeyStore.PublicKeySet {
-        if (attestationChallenge != null) throw OwnerMasterIdentitySetupCoordinator.SetupException("This key-store adapter cannot bind a server reservation challenge.")
-        return createInitialMasterKeyset()
-    }
+    fun createInitialMasterKeyset(attestationChallenge: ByteArray): AndroidKeystoreMasterKeyStore.PublicKeySet
 }
 
 private class AndroidMasterIdentityKeyStoreAdapter(
@@ -27,7 +24,7 @@ private class AndroidMasterIdentityKeyStoreAdapter(
     override fun lifecycleKeysetStatus() = store.lifecycleKeysetStatus()
     override fun loadExisting() = store.loadExisting()
     override fun createInitialMasterKeyset() = store.createInitialMasterKeyset()
-    override fun createInitialMasterKeyset(attestationChallenge: ByteArray?) =
+    override fun createInitialMasterKeyset(attestationChallenge: ByteArray) =
         store.createInitialMasterKeyset(attestationChallenge)
 }
 
@@ -81,7 +78,7 @@ class OwnerMasterIdentitySetupCoordinator private constructor(
         token: ConfirmationToken,
         identityContinuity: IdentityContinuityStatus,
         trustStateStore: ProtectedTrustStateStore,
-        attestationChallenge: ByteArray? = null
+        attestationChallenge: ByteArray
     ): AndroidKeystoreMasterKeyStore.PublicKeySet =
         createAfterOwnerConfirmation(token, identityContinuity, attestationChallenge) {
             trustStateStore.hasStoredStateMaterial()
@@ -90,7 +87,7 @@ class OwnerMasterIdentitySetupCoordinator private constructor(
     internal fun createAfterOwnerConfirmation(
         token: ConfirmationToken,
         identityContinuity: IdentityContinuityStatus,
-        attestationChallenge: ByteArray? = null,
+        attestationChallenge: ByteArray = null,
         hasStoredTrustMaterial: () -> Boolean,
     ): AndroidKeystoreMasterKeyStore.PublicKeySet {
         consumeConfirmationToken(token, System.currentTimeMillis() / 1000L)
@@ -99,7 +96,7 @@ class OwnerMasterIdentitySetupCoordinator private constructor(
             throw SetupException("Protected trust material already exists; master identity replacement is forbidden.")
         }
         validateKeysetStatusBeforeCreation(keyStore.lifecycleKeysetStatus())
-        if (attestationChallenge != null && attestationChallenge.size != 32) {
+        if (attestationChallenge.size != 32) {
             throw SetupException("Owner continuity reservation challenge must be exactly 32 bytes.")
         }
         return keyStore.createInitialMasterKeyset(attestationChallenge)

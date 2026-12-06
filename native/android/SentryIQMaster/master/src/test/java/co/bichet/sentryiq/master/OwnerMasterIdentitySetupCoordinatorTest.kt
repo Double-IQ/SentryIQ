@@ -97,7 +97,7 @@ class OwnerMasterIdentitySetupCoordinatorTest {
         val coordinator = OwnerMasterIdentitySetupCoordinator(store, Unit)
         val token = coordinator.issueConfirmationTokenAfterOwnerAction()
         assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
-            coordinator.createAfterOwnerConfirmation(token, IdentityContinuityStatus.NEVER_INITIALIZED) { false }
+            coordinator.createAfterOwnerConfirmation(token, IdentityContinuityStatus.NEVER_INITIALIZED, ByteArray(32)) { false }
         }
         org.junit.Assert.assertEquals(0, store.createCount)
     }
@@ -107,7 +107,7 @@ class OwnerMasterIdentitySetupCoordinatorTest {
         val coordinator = OwnerMasterIdentitySetupCoordinator(store, Unit)
         val token = coordinator.issueConfirmationTokenAfterOwnerAction()
         assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
-            coordinator.createAfterOwnerConfirmation(token, IdentityContinuityStatus.NEVER_INITIALIZED) { false }
+            coordinator.createAfterOwnerConfirmation(token, IdentityContinuityStatus.NEVER_INITIALIZED, ByteArray(32)) { false }
         }
         org.junit.Assert.assertEquals(0, store.createCount)
     }
@@ -117,7 +117,7 @@ class OwnerMasterIdentitySetupCoordinatorTest {
         val coordinator = OwnerMasterIdentitySetupCoordinator(store, Unit)
         val token = coordinator.issueConfirmationTokenAfterOwnerAction()
         assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
-            coordinator.createAfterOwnerConfirmation(token, IdentityContinuityStatus.UNKNOWN) {
+            coordinator.createAfterOwnerConfirmation(token, IdentityContinuityStatus.UNKNOWN, ByteArray(32)) {
                 throw AssertionError("trust state must not be queried when continuity is unknown")
             }
         }
@@ -129,7 +129,7 @@ class OwnerMasterIdentitySetupCoordinatorTest {
         val coordinator = OwnerMasterIdentitySetupCoordinator(store, Unit)
         val token = coordinator.issueConfirmationTokenAfterOwnerAction()
         assertThrows(OwnerMasterIdentitySetupCoordinator.SetupException::class.java) {
-            coordinator.createAfterOwnerConfirmation(token, IdentityContinuityStatus.NEVER_INITIALIZED) { true }
+            coordinator.createAfterOwnerConfirmation(token, IdentityContinuityStatus.NEVER_INITIALIZED, ByteArray(32)) { true }
         }
         org.junit.Assert.assertEquals(0, store.createCount)
     }
@@ -169,7 +169,7 @@ class OwnerMasterIdentitySetupCoordinatorTest {
         val coordinator = OwnerMasterIdentitySetupCoordinator(store, Unit)
         val token = coordinator.issueConfirmationTokenAfterOwnerAction()
         assertThrows(IllegalStateException::class.java) {
-            coordinator.createAfterOwnerConfirmation(token, IdentityContinuityStatus.NEVER_INITIALIZED) { false }
+            coordinator.createAfterOwnerConfirmation(token, IdentityContinuityStatus.NEVER_INITIALIZED, ByteArray(32)) { false }
         }
         org.junit.Assert.assertEquals(1, store.createCount)
         org.junit.Assert.assertEquals(0, store.loadCount)
