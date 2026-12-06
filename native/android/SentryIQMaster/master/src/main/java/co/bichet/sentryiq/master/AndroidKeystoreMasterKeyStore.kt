@@ -4,6 +4,8 @@ import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
+import org.json.JSONArray
+import org.json.JSONObject
 import android.security.keystore.StrongBoxUnavailableException
 import java.math.BigInteger
 import java.security.KeyPair
@@ -156,6 +158,54 @@ class AndroidKeystoreMasterKeyStore private constructor(
             throw error
         }
         }
+    }
+
+    /**
+     * Builds the server activation proof from the exact existing keyset and its
+     * Android Key Attestation certificate chains. Private keys never leave Keystore.
+     * The server remains responsible for validating chain roots, challenge binding,
+     * verified boot, patch levels, app identity and device policy.
+     */
+    fun createActivationProof(): JSONObject = synchronized(processLock) {
+        val keyset = loadExisting()
+        val store = keyStore()
+        fun encodedChain(alias: String, expectedPem: String): JSONArray {
+            val chain = store.getCertificateChain(alias)?.toList().orEmpty()
+            if (chain.isEmpty()) throw StoreException.InvalidKey()
+            val body = expectedPem.replace("-----BEGIN PUBLIC KEY-----", "")
+                .replace("-----END PUBLIC KEY-----", "").filterNot(Char::isWhitespace)
+            val expectedDer = try {
+                android.util.Base64.decode(body, android.util.Base64.DEFAULT)
+            } catch (_: Exception) {
+                throw StoreException.InvalidKey()
+            }
+            if (!chain.first().publicKey.encoded.contentEquals(expectedDer)) {
+                throw StoreException.InvalidKey()
+            }
+            return JSONArray().apply {
+                chain.forEach { certificate ->
+                    val der = try { certificate.encoded }
+                    catch (_: Exception) { throw StoreException.InvalidKey() }
+                    put(android.util.Base64.encodeToString(
+                        der,
+                        android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING
+                    ))
+                }
+            }
+        }
+        val evidence = JSONObject()
+            .put("format", "android-key-attestation-x509-v1")
+            .put("signing_attestation_chain_base64url", encodedChain(signingAlias, keyset.signing.publicKeyPem))
+            .put("agreement_attestation_chain_base64url", encodedChain(agreementAlias, keyset.keyAgreement.publicKeyPem))
+            .put("reported_hardware_assurance", keyset.hardwareAssurance)
+            .put("device_keyset_digest", keyset.deviceKeysetDigest)
+        JSONObject()
+            .put("proof_kind", "android-key-attestation")
+            .put("signing_public_key_pem", keyset.signing.publicKeyPem)
+            .put("agreement_public_key_pem", keyset.keyAgreement.publicKeyPem)
+            .put("hardware_assurance", keyset.hardwareAssurance)
+            .put("device_keyset_digest", keyset.deviceKeysetDigest)
+            .put("platform_evidence", evidence)
     }
 
     /**

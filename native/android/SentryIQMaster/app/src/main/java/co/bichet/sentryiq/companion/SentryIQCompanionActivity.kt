@@ -242,7 +242,29 @@ class SentryIQCompanionActivity : FragmentActivity() {
         when (setupCoordinator.inspectIdentity()) {
             MasterKeysetStatus.COMPLETE -> {
                 try {
-                    showMasterIdentity(setupCoordinator.loadIdentity())
+                    val existing = setupCoordinator.loadIdentity()
+                    when {
+                        continuityRecord.state == co.bichet.sentryiq.master.OwnerIdentityContinuityEnvelopeVerifier.State.ACTIVE &&
+                            activationMatches(continuityRecord, existing) -> showMasterIdentity(existing, activated = true)
+                        continuityRecord.state == co.bichet.sentryiq.master.OwnerIdentityContinuityEnvelopeVerifier.State.SETUP_RESERVED &&
+                            continuityRecord.reservationId != null -> {
+                            showMasterIdentity(existing, activated = false)
+                            AlertDialog.Builder(this)
+                                .setTitle("Finish master identity activation?")
+                                .setMessage("The hardware-backed keys already exist, but the server has not accepted an ACTIVE receipt. Submit their attestation proof to the reserved owner record. Do not create replacement keys.")
+                                .setNegativeButton("Not now", null)
+                                .setPositiveButton("Complete activation") { _, _ ->
+                                    resumeReservedActivation(
+                                        existing,
+                                        continuityRecord.reservationId,
+                                        keyStore,
+                                        continuityClient
+                                    )
+                                }
+                                .show()
+                        }
+                        else -> status.text = "Local master keys and signed server continuity state do not agree. Recovery is required; keys will not be regenerated."
+                    }
                 } catch (error: Throwable) {
                     status.text = "Existing master identity cannot be loaded. Recovery is required."
                 }
@@ -296,11 +318,18 @@ class SentryIQCompanionActivity : FragmentActivity() {
                                         trustStore,
                                         reservationChallenge
                                     )
-                                    runOnUiThread { showMasterIdentity(keyset) }
+                                    activateReservedIdentity(
+                                        keyset,
+                                        reservation.reservationId,
+                                        keyStore,
+                                        continuityClient,
+                                        csrf
+                                    )
+                                    runOnUiThread { showMasterIdentity(keyset, activated = true) }
                                 } catch (error: Throwable) {
                                     runOnUiThread {
                                         status.text = error.message?.take(240)
-                                            ?: "Hardware-backed master identity creation failed; server reservation remains fail-closed."
+                                            ?: "Setup did not complete. If keys were created, the reservation remains pending; do not regenerate them."
                                     }
                                 }
                             }
@@ -311,31 +340,99 @@ class SentryIQCompanionActivity : FragmentActivity() {
         }
     }
 
-    private fun showMasterIdentity(keyset: co.bichet.sentryiq.master.AndroidKeystoreMasterKeyStore.PublicKeySet) {
-        fun fingerprint(pem: String): String {
-            val body = pem.replace("-----BEGIN PUBLIC KEY-----", "")
-                .replace("-----END PUBLIC KEY-----", "")
-                .filterNot(Char::isWhitespace)
-            val der = Base64.getMimeDecoder().decode(body)
-            return MessageDigest.getInstance("SHA-256").digest(der)
-                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+    private fun spkiFingerprint(pem: String): String {
+        val body = pem.replace("-----BEGIN PUBLIC KEY-----", "")
+            .replace("-----END PUBLIC KEY-----", "")
+            .filterNot(Char::isWhitespace)
+        val der = Base64.getMimeDecoder().decode(body)
+        return MessageDigest.getInstance("SHA-256").digest(der)
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+    }
+
+    private fun activationMatches(
+        record: co.bichet.sentryiq.master.OwnerIdentityContinuityEnvelopeVerifier.VerifiedRecord,
+        keyset: co.bichet.sentryiq.master.AndroidKeystoreMasterKeyStore.PublicKeySet
+    ): Boolean =
+        record.activationKeysetDigest == keyset.deviceKeysetDigest &&
+            record.activationSigningSpkiSha256 == spkiFingerprint(keyset.signing.publicKeyPem) &&
+            record.activationAgreementSpkiSha256 == spkiFingerprint(keyset.keyAgreement.publicKeyPem)
+
+    private fun activateReservedIdentity(
+        keyset: co.bichet.sentryiq.master.AndroidKeystoreMasterKeyStore.PublicKeySet,
+        reservationId: String,
+        keyStore: co.bichet.sentryiq.master.AndroidKeystoreMasterKeyStore,
+        continuityClient: co.bichet.sentryiq.master.OwnerIdentityContinuityHttpClient,
+        csrf: String
+    ) {
+        val active = continuityClient.activate(reservationId, keyStore.createActivationProof(), csrf)
+        if (active.state != co.bichet.sentryiq.master.OwnerIdentityContinuityEnvelopeVerifier.State.ACTIVE ||
+            !activationMatches(active, keyset)) {
+            throw OwnerMasterIdentitySetupCoordinator.SetupException(
+                "Server did not return a signed ACTIVE receipt matching this exact device keyset."
+            )
         }
+    }
+
+    private fun resumeReservedActivation(
+        keyset: co.bichet.sentryiq.master.AndroidKeystoreMasterKeyStore.PublicKeySet,
+        reservationId: String,
+        keyStore: co.bichet.sentryiq.master.AndroidKeystoreMasterKeyStore,
+        continuityClient: co.bichet.sentryiq.master.OwnerIdentityContinuityHttpClient
+    ) {
+        if (!isSameOrigin(webView.url ?: "")) {
+            status.text = "A same-origin authenticated session is required to finish activation."
+            return
+        }
+        webView.evaluateJavascript(
+            """(function(){var e=document.querySelector('meta[name="csrf-token"]');return e&&e.content?e.content:null;})()"""
+        ) { encodedToken ->
+            val csrf = encodedToken?.trim('"')?.takeIf {
+                it.matches(Regex("^[A-Za-z0-9_-]{32,128}$"))
+            }
+            if (csrf == null) {
+                status.text = "A valid server CSRF token is required. The reserved keys remain activation-pending."
+                return@evaluateJavascript
+            }
+            status.text = "Submitting existing key attestation for server activation…"
+            bootstrapExecutor.execute {
+                try {
+                    activateReservedIdentity(keyset, reservationId, keyStore, continuityClient, csrf)
+                    runOnUiThread { showMasterIdentity(keyset, activated = true) }
+                } catch (error: Throwable) {
+                    runOnUiThread {
+                        status.text = error.message?.take(240)
+                            ?: "Activation remains pending. Existing keys were not replaced."
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showMasterIdentity(
+        keyset: co.bichet.sentryiq.master.AndroidKeystoreMasterKeyStore.PublicKeySet,
+        activated: Boolean
+    ) {
         val message = listOf(
             "Hardware assurance: ${keyset.hardwareAssurance}",
             "Signing key ID: ${keyset.signing.kid}",
-            "Signing SPKI SHA-256: ${fingerprint(keyset.signing.publicKeyPem)}",
+            "Signing SPKI SHA-256: ${spkiFingerprint(keyset.signing.publicKeyPem)}",
             "Key-agreement ID: ${keyset.keyAgreement.kid}",
-            "Key-agreement SPKI SHA-256: ${fingerprint(keyset.keyAgreement.publicKeyPem)}",
+            "Key-agreement SPKI SHA-256: ${spkiFingerprint(keyset.keyAgreement.publicKeyPem)}",
             "Device keyset digest: ${keyset.deviceKeysetDigest}",
             "",
-            "Record both full public fingerprints independently. The server reservation is durable, but activation has not been accepted and no trust root has been accepted."
+            if (activated) "The server returned a signed ACTIVE receipt matching these exact public keys."
+            else "The server reservation is durable, but activation is pending. This is not yet an ACTIVE owner identity."
         ).joinToString("\n")
         AlertDialog.Builder(this)
-            .setTitle("Master key material created — activation pending")
+            .setTitle(if (activated) "Master identity active" else "Master key material — activation pending")
             .setMessage(message)
             .setPositiveButton("I have recorded the fingerprints", null)
             .show()
-        status.text = "Hardware-backed master keys were created against a durable server reservation. Server activation and its receipt are still pending; this device is not yet an ACTIVE owner identity."
+        status.text = if (activated) {
+            "Owner master identity is ACTIVE. The signed server receipt matches this device keyset."
+        } else {
+            "Hardware-backed master keys exist, but server activation is pending. Do not regenerate these keys."
+        }
     }
     /**
      * Start the native approval flow only when the consuming Application

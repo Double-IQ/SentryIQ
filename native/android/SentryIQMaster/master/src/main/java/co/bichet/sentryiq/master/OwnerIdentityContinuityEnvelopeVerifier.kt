@@ -19,7 +19,9 @@ class OwnerIdentityContinuityEnvelopeVerifier(
         val expiresAt: Long,
         val reservationId: String?,
         val reservationChallenge: ByteArray?,
-        val activationKeysetDigest: String?
+        val activationKeysetDigest: String?,
+        val activationSigningSpkiSha256: String?,
+        val activationAgreementSpkiSha256: String?
     )
 
     enum class State { UNINITIALIZED, SETUP_RESERVED, ACTIVE, RECOVERY_REQUIRED }
@@ -115,7 +117,9 @@ class OwnerIdentityContinuityEnvelopeVerifier(
             expiresAt = expiresAt,
             reservationId = reservationId,
             reservationChallenge = challenge,
-            activationKeysetDigest = activation?.optString("keyset_sha256")
+            activationKeysetDigest = activation?.optString("keyset_sha256"),
+            activationSigningSpkiSha256 = activation?.optString("signing_spki_sha256"),
+            activationAgreementSpkiSha256 = activation?.optString("agreement_spki_sha256")
         )
     }
 
