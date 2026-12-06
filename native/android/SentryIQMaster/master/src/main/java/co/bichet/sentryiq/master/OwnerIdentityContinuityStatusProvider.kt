@@ -6,12 +6,14 @@ package co.bichet.sentryiq.master
  * freshness, and durable sequence validation are delegated to the configured
  * continuity client; any failure maps to UNKNOWN (fail closed).
  */
-class OwnerIdentityContinuityStatusProvider(
-    private val client: OwnerIdentityContinuityHttpClient
+class OwnerIdentityContinuityStatusProvider private constructor(
+    private val fetchVerifiedRecord: (Long) -> OwnerIdentityContinuityEnvelopeVerifier.VerifiedRecord
 ) {
+    constructor(client: OwnerIdentityContinuityHttpClient) : this({ now -> client.fetchStatus(now) })
+
     fun fetchStatus(nowEpochSeconds: Long = System.currentTimeMillis() / 1000L): IdentityContinuityStatus =
         try {
-            mapVerifiedState(client.fetchStatus(nowEpochSeconds).state)
+            mapVerifiedState(fetchVerifiedRecord(nowEpochSeconds).state)
         } catch (_: Exception) {
             IdentityContinuityStatus.UNKNOWN
         }
@@ -27,5 +29,8 @@ class OwnerIdentityContinuityStatusProvider(
                 OwnerIdentityContinuityEnvelopeVerifier.State.RECOVERY_REQUIRED ->
                     IdentityContinuityStatus.PREVIOUSLY_INITIALIZED
             }
+
+        internal fun forTesting(fetcher: (Long) -> OwnerIdentityContinuityEnvelopeVerifier.VerifiedRecord) =
+            OwnerIdentityContinuityStatusProvider(fetcher)
     }
 }

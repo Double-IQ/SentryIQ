@@ -23,4 +23,12 @@ class OwnerIdentityContinuityStatusProviderTest {
             )
         }
     }
+
+    @Test
+    fun verificationOrTransportFailureMapsToUnknown() {
+        val provider = OwnerIdentityContinuityStatusProvider.forTesting {
+            throw OwnerIdentityContinuityEnvelopeVerifier.VerificationException("untrusted evidence")
+        }
+        assertEquals(IdentityContinuityStatus.UNKNOWN, provider.fetchStatus(10))
+    }
 }
