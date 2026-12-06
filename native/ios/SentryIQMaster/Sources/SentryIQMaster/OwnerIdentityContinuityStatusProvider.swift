@@ -37,7 +37,7 @@ public final class OwnerIdentityContinuityStatusProvider {
 }
 
 /// Portable lifecycle gate values for native app setup UI.
-public enum IdentityContinuityStatus {
+public enum IdentityContinuityStatus: Equatable {
     case neverInitialized
     case previouslyInitialized
     case unknown

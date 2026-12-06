@@ -116,3 +116,8 @@ The API deliberately remains unavailable until the runtime supplies `sign_identi
 ## Native sequence/status integration update
 
 Android and iOS continuity HTTP clients optionally integrate their protected sequence stores: load the persisted replay floor, verify the signed response against it, and save/read back only a strictly newer accepted sequence. Repeated status reads at the same sequence remain valid without rewriting the monotonic store. Android also includes `OwnerIdentityContinuityStatusProvider`, which maps verified signed server status into the setup coordinator's narrow continuity gate: only `UNINITIALIZED` maps to `NEVER_INITIALIZED`; reserved, active, and recovery-required states map to previously initialized; transport or verification errors map to `UNKNOWN`. The companion Application intentionally remains unprovisioned until owner-specific signer pins and platform policy are supplied, so this helper is ready for integration but does not enable first-run setup by default.
+
+
+## First-run gate mapping regression coverage
+
+The Android and iOS native continuity status providers now expose a pure mapping function and have focused unit tests for every verified lifecycle state. Only `UNINITIALIZED` maps to `NEVER_INITIALIZED`; `SETUP_RESERVED`, `ACTIVE`, and `RECOVERY_REQUIRED` all map to `PREVIOUSLY_INITIALIZED`. Provider transport, signature, owner-binding, freshness, or durable-sequence failures map to `UNKNOWN` in the asynchronous/synchronous provider boundary and cannot authorize first-run. These tests exercise the lifecycle mapping without networking or provisioned signer material; they do not constitute server/native end-to-end qualification or production trust provisioning.
