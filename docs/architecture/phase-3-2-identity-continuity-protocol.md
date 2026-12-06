@@ -131,3 +131,8 @@ The activation verifier can return the platform-policy labels `android-strongbox
 ## Activation replay receipt stability
 
 The authenticated continuity API now handles a repeated activation proof against an already ACTIVE owner by re-verifying the proof and comparing the resulting signing-key fingerprint, agreement-key fingerprint, keyset digest, and assurance classification with the committed activation. If those stable fields match, it returns a newly signed envelope containing the original committed activation receipt; it does not attempt a second store transition or replace the receipt with a newly minted candidate. Conflicting key material or assurance is rejected. Regression coverage deliberately makes the verifier produce a different candidate receipt on each invocation and confirms the replay preserves the original receipt.
+
+
+## Native signed-record schema hardening
+
+Both platform envelope verifiers now validate lifecycle timestamps inside the signed record, not only the outer envelope validity window. Reserved and recovery records require a positive `reserved_at` no later than `issued_at`; active records additionally require a positive `activated_at` between reservation and issuance. Active assurance labels are checked against the server's supported policy vocabulary, in addition to validating key fingerprints, keyset digest, and receipt ID. This keeps Android and iOS parsing aligned with the persisted server schema and rejects internally inconsistent but correctly signed records.
