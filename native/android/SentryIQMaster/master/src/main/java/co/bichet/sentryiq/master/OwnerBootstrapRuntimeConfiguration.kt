@@ -9,6 +9,12 @@ import java.security.AlgorithmParameters
 import java.security.spec.X509EncodedKeySpec
 import java.security.cert.Certificate
 
+/** Independently provisioned continuity-response signer pin. */
+data class OwnerContinuityResponseSignerKey(
+    val keyId: String,
+    val subjectPublicKeyInfoDer: ByteArray
+)
+
 /**
  * Independently provisioned bootstrap trust configuration.
  *
@@ -19,6 +25,7 @@ import java.security.cert.Certificate
 class OwnerBootstrapRuntimeConfiguration private constructor(
     val expectedOwnerId: String,
     trustedSignerKeys: List<RegistryAnchorSignerKey>,
+    continuityResponseSignerKeys: List<OwnerContinuityResponseSignerKey>,
     private val teeAttestationPolicy: (
         List<Certificate>,
         List<Certificate>,
@@ -26,6 +33,9 @@ class OwnerBootstrapRuntimeConfiguration private constructor(
     ) -> Boolean
 ) {
     private val signerPins = trustedSignerKeys.map { key ->
+        key.copy(subjectPublicKeyInfoDer = key.subjectPublicKeyInfoDer.copyOf())
+    }
+    private val continuitySignerPins = continuityResponseSignerKeys.map { key ->
         key.copy(subjectPublicKeyInfoDer = key.subjectPublicKeyInfoDer.copyOf())
     }
 
@@ -40,16 +50,16 @@ class OwnerBootstrapRuntimeConfiguration private constructor(
         AndroidKeystoreMasterKeyStore(teeAttestationPolicy = teeAttestationPolicy)
 
     /**
-     * Builds the continuity transport exclusively from the same independently
-     * provisioned registry signer pins used by the protected trust store.
-     * No server response can add or replace a signer pin.
+     * Builds continuity verification from its own independently provisioned
+     * response-signer pins. Registry-anchor keys are not implicitly trusted to
+     * sign continuity records, and no server response can add or replace a pin.
      */
     fun createIdentityContinuityClient(
         context: Context,
         baseUrl: java.net.URL,
         cookies: java.net.CookieManager
     ): OwnerIdentityContinuityHttpClient {
-        val pinnedKeys = signerPins.associate { key ->
+        val pinnedKeys = continuitySignerPins.associate { key ->
             val pem = "-----BEGIN PUBLIC KEY-----\n" +
                 java.util.Base64.getMimeEncoder(64, byteArrayOf(10))
                     .encodeToString(key.subjectPublicKeyInfoDer) +
@@ -76,6 +86,7 @@ class OwnerBootstrapRuntimeConfiguration private constructor(
         fun fromProvisioned(
             expectedOwnerId: String,
             trustedSignerKeys: List<RegistryAnchorSignerKey>,
+            continuityResponseSignerKeys: List<OwnerContinuityResponseSignerKey>,
             teeAttestationPolicy: (
                 List<Certificate>,
                 List<Certificate>,
@@ -87,6 +98,18 @@ class OwnerBootstrapRuntimeConfiguration private constructor(
             }
             require(trustedSignerKeys.isNotEmpty()) {
                 "At least one independently provisioned registry signer pin is required."
+            }
+            require(continuityResponseSignerKeys.isNotEmpty()) {
+                "At least one independently provisioned continuity-response signer pin is required."
+            }
+            val continuityIds = mutableSetOf<String>()
+            continuityResponseSignerKeys.forEach { key ->
+                require(validIdentifier(key.keyId, 128) && continuityIds.add(key.keyId)) {
+                    "Continuity-response signer key IDs must be valid and unique."
+                }
+                require(isP256Spki(key.subjectPublicKeyInfoDer)) {
+                    "Continuity-response signer pin must be a valid P-256 SPKI key."
+                }
             }
             val seen = mutableSetOf<String>()
             trustedSignerKeys.forEach { key ->
@@ -103,6 +126,7 @@ class OwnerBootstrapRuntimeConfiguration private constructor(
             return OwnerBootstrapRuntimeConfiguration(
                 expectedOwnerId,
                 trustedSignerKeys,
+                continuityResponseSignerKeys,
                 teeAttestationPolicy
             )
         }
