@@ -107,14 +107,13 @@ class AndroidKeystoreMasterKeyStore private constructor(
             assurance(signing, agreement))
     }
 
-    /** Explicit first-run operation; caller must have completed the owner-start ceremony. */
-    fun createInitialMasterKeyset(): PublicKeySet = createInitialMasterKeyset(null)
-
     /**
-     * Creates both keys with a caller-supplied 32-byte server reservation challenge.
-     * The challenge is included in both Android Key Attestation certificates.
+     * Coordinator-only first-run operation. A verified server reservation challenge
+     * is mandatory and is included in both Android Key Attestation certificates.
      */
-    fun createInitialMasterKeyset(attestationChallenge: ByteArray?): PublicKeySet = synchronized(processLock) {
+    internal fun createInitialMasterKeyset(attestationChallenge: ByteArray): PublicKeySet {
+        if (attestationChallenge.size != 32) throw StoreException.InvalidKey()
+        return synchronized(processLock) {
         val store = keyStore()
         if (store.containsAlias(setupMarkerAlias)) throw StoreException.IncompleteKeyset()
         val hasSigning = store.containsAlias(signingAlias)
@@ -124,8 +123,7 @@ class AndroidKeystoreMasterKeyStore private constructor(
             throw StoreException.IncompleteKeyset()
         }
 
-        val challenge = attestationChallenge?.copyOf()
-            ?: ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+        val challenge = attestationChallenge.copyOf()
         if (challenge.size != 32) throw StoreException.InvalidKey()
         try {
             createSetupMarker(store)
@@ -156,6 +154,7 @@ class AndroidKeystoreMasterKeyStore private constructor(
             // Do not infer that a retry is safe from currently absent key aliases:
             // provider failures can occur between marker persistence and key creation.
             throw error
+        }
         }
     }
 
