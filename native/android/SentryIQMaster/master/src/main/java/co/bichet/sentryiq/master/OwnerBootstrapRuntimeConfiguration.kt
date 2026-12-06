@@ -50,10 +50,10 @@ class OwnerBootstrapRuntimeConfiguration private constructor(
         cookies: java.net.CookieManager
     ): OwnerIdentityContinuityHttpClient {
         val pinnedKeys = signerPins.associate { key ->
-            val pem = "-----BEGIN PUBLIC KEY-----\\n" +
+            val pem = "-----BEGIN PUBLIC KEY-----\n" +
                 java.util.Base64.getMimeEncoder(64, byteArrayOf(10))
                     .encodeToString(key.subjectPublicKeyInfoDer) +
-                "\\n-----END PUBLIC KEY-----"
+                "\n-----END PUBLIC KEY-----"
             key.keyId to pem
         }
         val verifier = OwnerIdentityContinuityEnvelopeVerifier(pinnedKeys)
