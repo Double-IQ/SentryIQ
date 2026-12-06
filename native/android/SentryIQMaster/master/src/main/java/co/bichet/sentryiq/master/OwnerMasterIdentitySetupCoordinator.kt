@@ -87,18 +87,18 @@ class OwnerMasterIdentitySetupCoordinator private constructor(
     internal fun createAfterOwnerConfirmation(
         token: ConfirmationToken,
         identityContinuity: IdentityContinuityStatus,
-        attestationChallenge: ByteArray = null,
+        attestationChallenge: ByteArray,
         hasStoredTrustMaterial: () -> Boolean,
     ): AndroidKeystoreMasterKeyStore.PublicKeySet {
         consumeConfirmationToken(token, System.currentTimeMillis() / 1000L)
         validateIdentityContinuity(identityContinuity)
+        if (attestationChallenge.size != 32) {
+            throw SetupException("Owner continuity reservation challenge must be exactly 32 bytes.")
+        }
         if (hasStoredTrustMaterial()) {
             throw SetupException("Protected trust material already exists; master identity replacement is forbidden.")
         }
         validateKeysetStatusBeforeCreation(keyStore.lifecycleKeysetStatus())
-        if (attestationChallenge.size != 32) {
-            throw SetupException("Owner continuity reservation challenge must be exactly 32 bytes.")
-        }
         return keyStore.createInitialMasterKeyset(attestationChallenge)
     }
 
