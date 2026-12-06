@@ -225,12 +225,20 @@ class SentryIQCompanionActivity : FragmentActivity() {
             status.text = "Protected trust-state inspection failed. Master identity creation is disabled."
             return
         }
-        val continuity = try {
-            provider.identityContinuityStatus()
+        val continuityClient = try {
+            configuration.createIdentityContinuityClient(applicationContext, URL(SENTRYIQ_ORIGIN), nativeCookies)
         } catch (_: Throwable) {
-            status.text = "Identity continuity evidence is unavailable. Master identity creation is disabled."
+            status.text = "Pinned server continuity verification is unavailable. Master identity creation is disabled."
             return
         }
+        val continuityRecord = try {
+            continuityClient.fetchStatus()
+        } catch (_: Throwable) {
+            status.text = "Signed server identity continuity could not be verified. Master identity creation is disabled."
+            return
+        }
+        val continuity = co.bichet.sentryiq.master.OwnerIdentityContinuityStatusProvider
+            .mapVerifiedState(continuityRecord.state)
         when (setupCoordinator.inspectIdentity()) {
             MasterKeysetStatus.COMPLETE -> {
                 try {
@@ -253,20 +261,43 @@ class SentryIQCompanionActivity : FragmentActivity() {
                     .setMessage("This creates separate hardware-backed signing and key-agreement keys in Android Keystore. The private keys cannot be exported. Save the displayed public fingerprints in your independent owner record. This action is never repeated automatically.")
                     .setNegativeButton("Cancel", null)
                     .setPositiveButton("Create master identity") { _, _ ->
-                        status.text = "Creating hardware-backed master identity…"
-                        bootstrapExecutor.execute {
-                            try {
-                                val confirmation = setupCoordinator.issueConfirmationTokenAfterOwnerAction()
-                                // Key generation is deliberately blocked until this UI
-                                // obtains and verifies a server-issued reservation challenge.
-                                // Never substitute a locally generated or zero-filled challenge.
-                                throw OwnerMasterIdentitySetupCoordinator.SetupException(
-                                    "Server continuity reservation is not yet wired into this setup screen. No master keys were created."
-                                )
-                            } catch (error: Throwable) {
-                                runOnUiThread {
-                                    status.text = error.message?.take(240)
-                                        ?: "Hardware-backed master identity creation failed; no identity was accepted."
+                        if (!isSameOrigin(webView.url ?: "")) {
+                            status.text = "A same-origin authenticated SentryIQ session is required for continuity reservation."
+                            return@setPositiveButton
+                        }
+                        webView.evaluateJavascript(
+                            """(function(){var e=document.querySelector('meta[name="csrf-token"]');return e&&e.content?e.content:null;})()"""
+                        ) { encodedToken ->
+                            val csrf = encodedToken?.trim('"')?.takeIf {
+                                it.matches(Regex("^[A-Za-z0-9_-]{32,128}$"))
+                            }
+                            if (csrf == null) {
+                                status.text = "A valid server CSRF token is required. No reservation or keys were created."
+                                return@evaluateJavascript
+                            }
+                            status.text = "Reserving first-run identity with the SentryIQ authority…"
+                            bootstrapExecutor.execute {
+                                try {
+                                    val reservation = continuityClient.reserve(csrf)
+                                    if (reservation.state != co.bichet.sentryiq.master.OwnerIdentityContinuityEnvelopeVerifier.State.SETUP_RESERVED ||
+                                        reservation.reservationId == null || reservation.reservationChallenge == null) {
+                                        throw OwnerMasterIdentitySetupCoordinator.SetupException(
+                                            "Server did not return a verified setup reservation. No master keys were created."
+                                        )
+                                    }
+                                    val confirmation = setupCoordinator.issueConfirmationTokenAfterOwnerAction()
+                                    val keyset = setupCoordinator.createAfterOwnerConfirmation(
+                                        confirmation,
+                                        continuity,
+                                        trustStore,
+                                        reservation.reservationChallenge
+                                    )
+                                    runOnUiThread { showMasterIdentity(keyset) }
+                                } catch (error: Throwable) {
+                                    runOnUiThread {
+                                        status.text = error.message?.take(240)
+                                            ?: "Hardware-backed master identity creation failed; server reservation remains fail-closed."
+                                    }
                                 }
                             }
                         }
