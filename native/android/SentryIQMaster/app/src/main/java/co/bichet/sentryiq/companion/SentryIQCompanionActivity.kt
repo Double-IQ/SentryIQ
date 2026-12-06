@@ -280,17 +280,21 @@ class SentryIQCompanionActivity : FragmentActivity() {
                                 try {
                                     val reservation = continuityClient.reserve(csrf)
                                     if (reservation.state != co.bichet.sentryiq.master.OwnerIdentityContinuityEnvelopeVerifier.State.SETUP_RESERVED ||
-                                        reservation.reservationId == null || reservation.reservationChallenge == null) {
+                                        reservation.reservationId == null) {
                                         throw OwnerMasterIdentitySetupCoordinator.SetupException(
                                             "Server did not return a verified setup reservation. No master keys were created."
                                         )
                                     }
+                                    val reservationChallenge = reservation.reservationChallenge
+                                        ?: throw OwnerMasterIdentitySetupCoordinator.SetupException(
+                                            "Server reservation omitted its challenge. No master keys were created."
+                                        )
                                     val confirmation = setupCoordinator.issueConfirmationTokenAfterOwnerAction()
                                     val keyset = setupCoordinator.createAfterOwnerConfirmation(
                                         confirmation,
                                         continuity,
                                         trustStore,
-                                        reservation.reservationChallenge
+                                        reservationChallenge
                                     )
                                     runOnUiThread { showMasterIdentity(keyset) }
                                 } catch (error: Throwable) {
