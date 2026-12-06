@@ -16,15 +16,22 @@ public final class OwnerIdentityContinuityStatusProvider {
         client.fetchStatus(nowEpochSeconds: nowEpochSeconds) { result in
             switch result {
             case .success(let record):
-                switch record.state {
-                case .uninitialized:
-                    completion(.neverInitialized)
-                case .setupReserved, .active, .recoveryRequired:
-                    completion(.previouslyInitialized)
-                }
+                completion(Self.mapVerifiedState(record.state))
             case .failure:
                 completion(.unknown)
             }
+        }
+    }
+
+    /// Pure mapping enables lifecycle-state tests without network or signer configuration.
+    public static func mapVerifiedState(
+        _ state: VerifiedOwnerIdentityContinuityRecord.State
+    ) -> IdentityContinuityStatus {
+        switch state {
+        case .uninitialized:
+            return .neverInitialized
+        case .setupReserved, .active, .recoveryRequired:
+            return .previouslyInitialized
         }
     }
 }

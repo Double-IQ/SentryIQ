@@ -11,7 +11,15 @@ class OwnerIdentityContinuityStatusProvider(
 ) {
     fun fetchStatus(nowEpochSeconds: Long = System.currentTimeMillis() / 1000L): IdentityContinuityStatus =
         try {
-            when (client.fetchStatus(nowEpochSeconds).state) {
+            mapVerifiedState(client.fetchStatus(nowEpochSeconds).state)
+        } catch (_: Exception) {
+            IdentityContinuityStatus.UNKNOWN
+        }
+
+    companion object {
+        /** Pure mapping kept separately so every lifecycle state has a regression test. */
+        fun mapVerifiedState(state: OwnerIdentityContinuityEnvelopeVerifier.State): IdentityContinuityStatus =
+            when (state) {
                 OwnerIdentityContinuityEnvelopeVerifier.State.UNINITIALIZED ->
                     IdentityContinuityStatus.NEVER_INITIALIZED
                 OwnerIdentityContinuityEnvelopeVerifier.State.SETUP_RESERVED,
@@ -19,7 +27,5 @@ class OwnerIdentityContinuityStatusProvider(
                 OwnerIdentityContinuityEnvelopeVerifier.State.RECOVERY_REQUIRED ->
                     IdentityContinuityStatus.PREVIOUSLY_INITIALIZED
             }
-        } catch (_: Exception) {
-            IdentityContinuityStatus.UNKNOWN
-        }
+    }
 }
