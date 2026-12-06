@@ -99,7 +99,7 @@ class OwnerIdentityContinuityEnvelopeVerifier(
                     || !activation.optString("agreement_spki_sha256").matches(Regex("^[a-f0-9]{64}$"))
                     || !activation.optString("keyset_sha256").matches(Regex("^[a-f0-9]{64}$"))
                     || !activation.optString("receipt_id").matches(Regex("^[a-f0-9]{32}$"))
-                    || assurance !in setOf("android-strongbox", "android-tee-qualified", "strongbox", "tee", "secure-enclave", "software", "owner-approved")
+                    || assurance !in setOf<String?>("android-strongbox", "android-tee-qualified", "strongbox", "tee", "secure-enclave", "software", "owner-approved")
                     || activatedAt < reservedAt || activatedAt > issuedAt) {
                     throw VerificationException("Invalid active identity record.")
                 }
