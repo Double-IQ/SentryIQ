@@ -324,14 +324,14 @@ class SentryIQCompanionActivity : FragmentActivity() {
             "Key-agreement SPKI SHA-256: ${fingerprint(keyset.keyAgreement.publicKeyPem)}",
             "Device keyset digest: ${keyset.deviceKeysetDigest}",
             "",
-            "Record both full public fingerprints independently. No trust root has been accepted by this operation."
+            "Record both full public fingerprints independently. The server reservation is durable, but activation has not been accepted and no trust root has been accepted."
         ).joinToString("\n")
         AlertDialog.Builder(this)
-            .setTitle("Master identity ready")
+            .setTitle("Master key material created — activation pending")
             .setMessage(message)
             .setPositiveButton("I have recorded the fingerprints", null)
             .show()
-        status.text = "Hardware-backed master identity exists. Trust-root bootstrap remains a separate owner approval."
+        status.text = "Hardware-backed master keys were created against a durable server reservation. Server activation and its receipt are still pending; this device is not yet an ACTIVE owner identity."
     }
     /**
      * Start the native approval flow only when the consuming Application
