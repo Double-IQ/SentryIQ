@@ -3,16 +3,29 @@ import Foundation
 
 /// Independently provisioned trust inputs required before iOS bootstrap can run.
 /// Values from the bootstrap service are never used to construct this object.
+public struct OwnerContinuityResponseSignerKey {
+    public let keyID: String
+    public let subjectPublicKeyInfoDER: Data
+
+    public init(keyID: String, subjectPublicKeyInfoDER: Data) {
+        self.keyID = keyID
+        self.subjectPublicKeyInfoDER = Data(subjectPublicKeyInfoDER)
+    }
+}
+
 public struct OwnerBootstrapRuntimeConfiguration {
     public let expectedOwnerID: String
     public let trustedSignerKeys: [RegistryAnchorSignerKey]
+    public let continuityResponseSignerKeys: [OwnerContinuityResponseSignerKey]
 
     public init(
         expectedOwnerID: String,
-        trustedSignerKeys: [RegistryAnchorSignerKey]
+        trustedSignerKeys: [RegistryAnchorSignerKey],
+        continuityResponseSignerKeys: [OwnerContinuityResponseSignerKey]
     ) throws {
         guard Self.validIdentifier(expectedOwnerID, maximumLength: 256),
-              !trustedSignerKeys.isEmpty else {
+              !trustedSignerKeys.isEmpty,
+              !continuityResponseSignerKeys.isEmpty else {
             throw ConfigurationError.missingIndependentTrustInputs
         }
 
@@ -27,7 +40,22 @@ public struct OwnerBootstrapRuntimeConfiguration {
             }
         }
 
+        var continuitySeen = Set<String>()
+        for key in continuityResponseSignerKeys {
+            guard Self.validIdentifier(key.keyID, maximumLength: 128),
+                  continuitySeen.insert(key.keyID).inserted,
+                  Self.isP256SubjectPublicKeyInfo(key.subjectPublicKeyInfoDER) else {
+                throw ConfigurationError.invalidContinuityResponseSignerPin
+            }
+        }
+
         self.expectedOwnerID = expectedOwnerID
+        self.continuityResponseSignerKeys = continuityResponseSignerKeys.map {
+            OwnerContinuityResponseSignerKey(
+                keyID: $0.keyID,
+                subjectPublicKeyInfoDER: Data($0.subjectPublicKeyInfoDER)
+            )
+        }
         self.trustedSignerKeys = trustedSignerKeys.map {
             RegistryAnchorSignerKey(
                 keyID: $0.keyID,
@@ -48,9 +76,31 @@ public struct OwnerBootstrapRuntimeConfiguration {
         )
     }
 
+    public func makeIdentityContinuityHTTPClient(
+        baseURL: URL,
+        session: URLSession = .shared
+    ) throws -> OwnerIdentityContinuityHTTPClient {
+        let pins = Dictionary(uniqueKeysWithValues: continuityResponseSignerKeys.map { key in
+            let pem = "-----BEGIN PUBLIC KEY-----\\n" +
+                key.subjectPublicKeyInfoDER.base64EncodedString(options: [.lineLength64Characters, .endLineWithLineFeed]) +
+                "-----END PUBLIC KEY-----\\n"
+            return (key.keyID, pem)
+        })
+        let verifier = OwnerIdentityContinuityEnvelopeVerifier(pinnedSignerKeys: pins)
+        let sequenceStore = try OwnerIdentityContinuitySequenceStore(ownerID: expectedOwnerID)
+        return try OwnerIdentityContinuityHTTPClient(
+            baseURL: baseURL,
+            expectedOwnerID: expectedOwnerID,
+            verifier: verifier,
+            sequenceStore: sequenceStore,
+            session: session
+        )
+    }
+
     public enum ConfigurationError: Error {
         case missingIndependentTrustInputs
         case invalidRegistrySignerPin
+        case invalidContinuityResponseSignerPin
     }
 
     private static func validIdentifier(_ value: String, maximumLength: Int) -> Bool {
