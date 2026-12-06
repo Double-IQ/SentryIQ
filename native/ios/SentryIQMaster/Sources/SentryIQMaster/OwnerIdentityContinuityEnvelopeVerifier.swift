@@ -147,7 +147,7 @@ public final class OwnerIdentityContinuityEnvelopeVerifier {
                 throw OwnerIdentityContinuityEnvelopeError.invalidPayload
             }
         case .setupReserved:
-            guard record.sequence == 2, Self.validReservation(record.reservation), (record.reservation?.reservedAt ?? 0) <= record.issuedAt, record.activation == nil else {
+            guard record.sequence == 2, Self.validReservation(record.reservation), (record.reservation?.reservedAt ?? 0) > 0, (record.reservation?.reservedAt ?? 0) <= record.issuedAt, record.activation == nil else {
                 throw OwnerIdentityContinuityEnvelopeError.invalidPayload
             }
         case .active:
