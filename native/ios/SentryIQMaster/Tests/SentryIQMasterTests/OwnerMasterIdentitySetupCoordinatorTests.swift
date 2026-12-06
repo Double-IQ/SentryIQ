@@ -104,7 +104,8 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
         XCTAssertThrowsError(try coordinator.createAfterOwnerConfirmation(
             token: token,
             identityContinuity: .neverInitialized,
-            trustStateStore: emptyTrustStateStore()
+            trustStateStore: emptyTrustStateStore(),
+            reservationChallenge: Data(repeating: 0x01, count: 32)
         )) { error in
             guard case OwnerMasterIdentitySetupCoordinator.SetupError.identityAlreadyExists = error else {
                 return XCTFail("Expected complete identity to be rejected before creation, got \(error)")
@@ -121,7 +122,8 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
         XCTAssertThrowsError(try coordinator.createAfterOwnerConfirmation(
             token: token,
             identityContinuity: .neverInitialized,
-            trustStateStore: emptyTrustStateStore()
+            trustStateStore: emptyTrustStateStore(),
+            reservationChallenge: Data(repeating: 0x01, count: 32)
         )) { error in
             guard case OwnerMasterIdentitySetupCoordinator.SetupError.identityIncompleteOrRecoveryRequired = error else {
                 return XCTFail("Expected incomplete identity to require recovery, got \(error)")
@@ -157,7 +159,8 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
         XCTAssertThrowsError(try coordinator.createAfterOwnerConfirmation(
             token: token,
             identityContinuity: .neverInitialized,
-            trustStateStore: trustStore
+            trustStateStore: trustStore,
+            reservationChallenge: Data(repeating: 0x01, count: 32)
         )) { error in
             guard case OwnerMasterIdentitySetupCoordinator.SetupError.trustStateAlreadyExists = error else {
                 return XCTFail("Expected existing protected trust material to block creation, got \(error)")
@@ -174,7 +177,8 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
         XCTAssertThrowsError(try coordinator.createAfterOwnerConfirmation(
             token: token,
             identityContinuity: .neverInitialized,
-            trustStateStore: emptyTrustStateStore()
+            trustStateStore: emptyTrustStateStore(),
+            reservationChallenge: Data(repeating: 0x01, count: 32)
         )) { error in
             guard case StubMasterIdentityKeyStore.StubError.creationReached = error else {
                 return XCTFail("Expected the isolated key store creation seam to be reached, got \(error)")
@@ -193,7 +197,8 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
         XCTAssertThrowsError(try coordinator.createAfterOwnerConfirmation(
             token: token,
             identityContinuity: .unknown,
-            trustStateStore: store
+            trustStateStore: store,
+            reservationChallenge: Data(repeating: 0x01, count: 32)
         )) { error in
             guard case OwnerMasterIdentitySetupCoordinator.SetupError.identityContinuityNotEstablished = error else {
                 return XCTFail("Expected unknown continuity to block first-run creation, got \(error)")
@@ -212,7 +217,8 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
         XCTAssertThrowsError(try coordinator.createAfterOwnerConfirmation(
             token: token,
             identityContinuity: .previouslyInitialized,
-            trustStateStore: store
+            trustStateStore: store,
+            reservationChallenge: Data(repeating: 0x01, count: 32)
         )) { error in
             guard case OwnerMasterIdentitySetupCoordinator.SetupError.identityContinuityNotEstablished = error else {
                 return XCTFail("Expected prior initialization to block regeneration, got \(error)")
@@ -320,7 +326,8 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
         XCTAssertThrowsError(try coordinator.createAfterOwnerConfirmation(
             token: token,
             identityContinuity: .neverInitialized,
-            trustStateStore: store
+            trustStateStore: store,
+            reservationChallenge: Data(repeating: 0x01, count: 32)
         )) { error in
             guard case OwnerMasterIdentitySetupCoordinator.SetupError.trustStateAlreadyExists = error else {
                 return XCTFail("Expected existing corrupt trust material to block first-run creation, got \(error)")

@@ -126,20 +126,16 @@ public final class OwnerMasterIdentitySetupCoordinator {
         token: ConfirmationToken,
         identityContinuity: IdentityContinuityStatus,
         trustStateStore: ProtectedTrustStateStore,
-        reservationChallenge: Data? = nil
+        reservationChallenge: Data
     ) throws -> OwnerMasterIdentitySetupResult {
         try consumeConfirmationToken(token, nowEpochSeconds: UInt64(Date().timeIntervalSince1970))
         try validateIdentityContinuity(identityContinuity)
+        guard reservationChallenge.count == 32 else { throw SetupError.invalidPublicKeyMaterial }
         let trustStatePresent = try trustStateStore.hasStoredStateMaterial()
         guard !trustStatePresent else { throw SetupError.trustStateAlreadyExists }
         try validateKeysetStatusBeforeCreation(keyStore.lifecycleKeysetStatus())
-        if let reservationChallenge, reservationChallenge.count != 32 {
-            throw SetupError.invalidPublicKeyMaterial
-        }
         let keyset = try keyStore.createInitialMasterKeyset()
-        let proof = try reservationChallenge.map {
-            try keyStore.proveReservationChallenge($0, keyset: keyset)
-        }
+        let proof = try keyStore.proveReservationChallenge(reservationChallenge, keyset: keyset)
         return try makeResult(keyset, reservationProof: proof)
     }
 
