@@ -184,13 +184,14 @@ $store->provisionOwner('owner-api-001', 4000);
             'signature' => str_repeat('A', 86),
         ],
         static function (string $ownerId, array $reservation, array $proof, int $now): array {
+            static $receiptCounter = 0;
             if (($proof['proof'] ?? null) !== 'valid') throw new RuntimeException('Invalid fixture proof.');
             return [
                 'signing_spki_sha256' => str_repeat('1', 64),
                 'agreement_spki_sha256' => str_repeat('2', 64),
                 'keyset_sha256' => str_repeat('3', 64),
                 'assurance' => 'owner-approved',
-                'receipt_id' => str_repeat('4', 32),
+                'receipt_id' => str_pad(dechex(++$receiptCounter), 32, '0', STR_PAD_LEFT),
             ];
         }
     );
@@ -207,6 +208,7 @@ $store->provisionOwner('owner-api-001', 4000);
     $signedReplay = $continuityApi->activate($apiReservationId, ['proof' => 'valid'], 4004);
     $replayPayload = continuityDecodePayload($signedReplay['payload_base64url']);
     continuityAssert($replayPayload['state'] === 'ACTIVE' && $replayPayload['sequence'] === 3, 'Exact signed activation retry must remain idempotent.');
+    continuityAssert($replayPayload['activation']['receipt_id'] === $activePayload['activation']['receipt_id'], 'Exact activation retry must preserve the originally committed receipt even when proof verification mints a new candidate receipt.');
 
     $store->provisionOwner('owner-race-001', 3000);
     $workers = [];

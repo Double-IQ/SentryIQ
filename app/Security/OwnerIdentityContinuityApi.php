@@ -57,6 +57,18 @@ final class OwnerIdentityContinuityApi
         if (!is_array($activation)) {
             throw new RuntimeException('Owner identity activation proof was rejected.');
         }
+        if (($record['state'] ?? null) === 'ACTIVE') {
+            // Proof verification may mint a fresh receipt ID on every invocation.
+            // An exact proof replay must preserve the already committed receipt.
+            $existing = $record['activation'] ?? null;
+            foreach (['signing_spki_sha256', 'agreement_spki_sha256', 'keyset_sha256', 'assurance'] as $field) {
+                if (!is_array($existing) || !is_string($activation[$field] ?? null)
+                    || !hash_equals((string)($existing[$field] ?? ''), $activation[$field])) {
+                    throw new RuntimeException('Conflicting activation replay rejected.');
+                }
+            }
+            return $this->envelope($this->publicRecord($record, $now), $now);
+        }
         $active = $this->store->activate($this->ownerId, $reservationId, $activation, $now);
         return $this->envelope($this->publicRecord($active, $now), $now);
     }
