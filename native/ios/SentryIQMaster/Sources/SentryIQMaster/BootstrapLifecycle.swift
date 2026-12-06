@@ -13,8 +13,6 @@ public enum ProtectedTrustStatus {
     case corrupt
 }
 
-public enum IdentityContinuityStatus { case neverInitialized, previouslyInitialized, unknown }
-
 public enum VerifierQualificationStatus {
     case pending
     case qualified
