@@ -136,3 +136,8 @@ The authenticated continuity API now handles a repeated activation proof against
 ## Native signed-record schema hardening
 
 Both platform envelope verifiers now validate lifecycle timestamps inside the signed record, not only the outer envelope validity window. Reserved and recovery records require a positive `reserved_at` no later than `issued_at`; active records additionally require a positive `activated_at` between reservation and issuance. Active assurance labels are checked against the server's supported policy vocabulary, in addition to validating key fingerprints, keyset digest, and receipt ID. This keeps Android and iOS parsing aligned with the persisted server schema and rejects internally inconsistent but correctly signed records.
+
+
+## Mandatory reservation challenge at native key-generation boundary
+
+Android and iOS setup coordinators now require a non-optional 32-byte server reservation challenge before first master-key generation. They reject malformed challenge material before checking protected trust state or touching the key store, and the exact challenge is passed to the platform key-generation/proof path. The prior optional-challenge path could create local keys after a positive continuity status without binding Android attestation or the iOS possession proof to a durable server reservation; that path is now closed. This enforces the reservation-before-key-creation ordering at the coordinator API boundary. The consuming applications still need to orchestrate the authenticated reserve request and activation ceremony using provisioned trust configuration.
