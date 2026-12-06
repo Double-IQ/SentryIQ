@@ -1,11 +1,22 @@
 import Foundation
 
+/// Minimal seam for testing fail-closed lifecycle mapping without network access.
+public protocol OwnerIdentityContinuityStatusFetching {
+    func fetchStatus(
+        nowEpochSeconds: UInt64,
+        minimumSequence: UInt64,
+        completion: @escaping (Result<VerifiedOwnerIdentityContinuityRecord, Error>) -> Void
+    )
+}
+
+extension OwnerIdentityContinuityHTTPClient: OwnerIdentityContinuityStatusFetching {}
+
 /// Maps independently verified server continuity into the owner's first-run gate.
 /// Never interprets transport failure, missing local data, or malformed evidence as first-run.
 public final class OwnerIdentityContinuityStatusProvider {
-    private let client: OwnerIdentityContinuityHTTPClient
+    private let client: any OwnerIdentityContinuityStatusFetching
 
-    public init(client: OwnerIdentityContinuityHTTPClient) {
+    public init(client: any OwnerIdentityContinuityStatusFetching) {
         self.client = client
     }
 
@@ -13,7 +24,7 @@ public final class OwnerIdentityContinuityStatusProvider {
         nowEpochSeconds: UInt64 = UInt64(Date().timeIntervalSince1970),
         completion: @escaping (IdentityContinuityStatus) -> Void
     ) {
-        client.fetchStatus(nowEpochSeconds: nowEpochSeconds) { result in
+        client.fetchStatus(nowEpochSeconds: nowEpochSeconds, minimumSequence: 0) { result in
             switch result {
             case .success(let record):
                 completion(Self.mapVerifiedState(record.state))
