@@ -54,6 +54,37 @@ class OwnerBootstrapRuntimeConfigurationTest {
         }
     }
 
+    @Test fun rejectsMissingContinuityResponseSignerPins() {
+        assertThrows(IllegalArgumentException::class.java) {
+            OwnerBootstrapRuntimeConfiguration.fromProvisioned("owner-1", listOf(signer()), emptyList(), teePolicy)
+        }
+    }
+
+    @Test fun rejectsDuplicateOrNonP256ContinuityResponseSignerPins() {
+        assertThrows(IllegalArgumentException::class.java) {
+            OwnerBootstrapRuntimeConfiguration.fromProvisioned(
+                "owner-1",
+                listOf(signer()),
+                listOf(continuitySigner(), continuitySigner()),
+                teePolicy
+            )
+        }
+        val generator = KeyPairGenerator.getInstance("EC")
+        generator.initialize(ECGenParameterSpec("secp384r1"))
+        val nonP256 = OwnerContinuityResponseSignerKey(
+            "continuity-response-p384",
+            generator.generateKeyPair().public.encoded
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            OwnerBootstrapRuntimeConfiguration.fromProvisioned(
+                "owner-1",
+                listOf(signer()),
+                listOf(nonP256),
+                teePolicy
+            )
+        }
+    }
+
     @Test fun rejectsDuplicateRegistrySignerIds() {
         assertThrows(IllegalArgumentException::class.java) {
             OwnerBootstrapRuntimeConfiguration.fromProvisioned(
