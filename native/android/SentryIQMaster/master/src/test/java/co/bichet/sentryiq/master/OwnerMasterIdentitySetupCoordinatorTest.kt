@@ -17,8 +17,8 @@ class OwnerMasterIdentitySetupCoordinatorTest {
             createCount++
             throw IllegalStateException("creation boundary reached")
         }
-        override fun createInitialMasterKeyset(challenge: ByteArray?): AndroidKeystoreMasterKeyStore.PublicKeySet {
-            attestationChallenge = challenge?.copyOf()
+        override fun createInitialMasterKeyset(challenge: ByteArray): AndroidKeystoreMasterKeyStore.PublicKeySet {
+            attestationChallenge = challenge.copyOf()
             return createInitialMasterKeyset()
         }
     }
