@@ -26,10 +26,17 @@ class OwnerBootstrapRuntimeConfigurationTest {
     private val teePolicy: (List<java.security.cert.Certificate>, List<java.security.cert.Certificate>, ByteArray) -> Boolean =
         { _, _, _ -> true }
 
+    private fun continuitySigner(): OwnerContinuityResponseSignerKey {
+        val generator = KeyPairGenerator.getInstance("EC")
+        generator.initialize(ECGenParameterSpec("secp256r1"))
+        return OwnerContinuityResponseSignerKey("continuity-response-1", generator.generateKeyPair().public.encoded)
+    }
+
     @Test fun acceptsExplicitOwnerAndValidP256RegistryPin() {
         val configuration = OwnerBootstrapRuntimeConfiguration.fromProvisioned(
             "owner-production-identifier",
             listOf(signer()),
+            listOf(continuitySigner()),
             teePolicy
         )
         assertEquals("owner-production-identifier", configuration.expectedOwnerId)
@@ -37,13 +44,13 @@ class OwnerBootstrapRuntimeConfigurationTest {
 
     @Test fun rejectsMissingOwnerIdentifier() {
         assertThrows(IllegalArgumentException::class.java) {
-            OwnerBootstrapRuntimeConfiguration.fromProvisioned("", listOf(signer()), teePolicy)
+            OwnerBootstrapRuntimeConfiguration.fromProvisioned("", listOf(signer()), listOf(continuitySigner()), teePolicy)
         }
     }
 
     @Test fun rejectsMissingRegistrySignerPins() {
         assertThrows(IllegalArgumentException::class.java) {
-            OwnerBootstrapRuntimeConfiguration.fromProvisioned("owner-1", emptyList(), teePolicy)
+            OwnerBootstrapRuntimeConfiguration.fromProvisioned("owner-1", emptyList(), listOf(continuitySigner()), teePolicy)
         }
     }
 
@@ -52,6 +59,7 @@ class OwnerBootstrapRuntimeConfigurationTest {
             OwnerBootstrapRuntimeConfiguration.fromProvisioned(
                 "owner-1",
                 listOf(signer(), signer()),
+                listOf(continuitySigner()),
                 teePolicy
             )
         }
@@ -62,6 +70,7 @@ class OwnerBootstrapRuntimeConfigurationTest {
             OwnerBootstrapRuntimeConfiguration.fromProvisioned(
                 "owner-1",
                 listOf(signer(role = "release-authorisation")),
+                listOf(continuitySigner()),
                 teePolicy
             )
         }
@@ -69,6 +78,7 @@ class OwnerBootstrapRuntimeConfigurationTest {
             OwnerBootstrapRuntimeConfiguration.fromProvisioned(
                 "owner-1",
                 listOf(signer(algorithm = "ES384")),
+                listOf(continuitySigner()),
                 teePolicy
             )
         }
@@ -79,6 +89,7 @@ class OwnerBootstrapRuntimeConfigurationTest {
             OwnerBootstrapRuntimeConfiguration.fromProvisioned(
                 "owner-1",
                 listOf(RegistryAnchorSignerKey("registry-root-1", "registry-anchor", "ES256", byteArrayOf(1, 2, 3))),
+                listOf(continuitySigner()),
                 teePolicy
             )
         }
@@ -86,6 +97,7 @@ class OwnerBootstrapRuntimeConfigurationTest {
             OwnerBootstrapRuntimeConfiguration.fromProvisioned(
                 "owner-1",
                 listOf(signer(curve = "secp384r1")),
+                listOf(continuitySigner()),
                 teePolicy
             )
         }
