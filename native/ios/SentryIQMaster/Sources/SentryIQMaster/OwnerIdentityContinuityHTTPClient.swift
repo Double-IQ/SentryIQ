@@ -134,7 +134,9 @@ public final class OwnerIdentityContinuityHTTPClient {
                     minimumSequence: max(minimumSequence, durableFloor)
                 )
                 // Commit replay protection only after full envelope verification.
-                try self.sequenceStore?.save(record.sequence)
+                if record.sequence > durableFloor {
+                    try self.sequenceStore?.save(record.sequence)
+                }
                 completion(.success(record))
             } catch {
                 completion(.failure(ClientError.untrustedResponse(error)))

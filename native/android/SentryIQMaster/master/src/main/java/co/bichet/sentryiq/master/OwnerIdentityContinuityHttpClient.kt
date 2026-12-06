@@ -48,7 +48,7 @@ class OwnerIdentityContinuityHttpClient(
         val durableFloor = sequenceStore?.load() ?: 0L
         val record = verifier.verify(bytes, expectedOwnerId, now, maxOf(minimumSequence, durableFloor))
         // Persist only after signature, owner binding, schema, and freshness checks pass.
-        sequenceStore?.save(record.sequence)
+        if (record.sequence > durableFloor) sequenceStore?.save(record.sequence)
         record
     } catch (error: Exception) {
         throw ClientException("Owner identity continuity response was not trusted or its sequence could not be persisted.", error)
