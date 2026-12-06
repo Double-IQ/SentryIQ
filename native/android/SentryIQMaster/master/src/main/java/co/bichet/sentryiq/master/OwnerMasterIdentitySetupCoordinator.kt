@@ -14,7 +14,6 @@ import java.util.concurrent.ConcurrentHashMap
 internal interface OwnerMasterIdentityKeyStore {
     fun lifecycleKeysetStatus(): MasterKeysetStatus
     fun loadExisting(): AndroidKeystoreMasterKeyStore.PublicKeySet
-    fun createInitialMasterKeyset(): AndroidKeystoreMasterKeyStore.PublicKeySet
     fun createInitialMasterKeyset(attestationChallenge: ByteArray): AndroidKeystoreMasterKeyStore.PublicKeySet
 }
 
@@ -23,7 +22,6 @@ private class AndroidMasterIdentityKeyStoreAdapter(
 ) : OwnerMasterIdentityKeyStore {
     override fun lifecycleKeysetStatus() = store.lifecycleKeysetStatus()
     override fun loadExisting() = store.loadExisting()
-    override fun createInitialMasterKeyset() = store.createInitialMasterKeyset()
     override fun createInitialMasterKeyset(attestationChallenge: ByteArray) =
         store.createInitialMasterKeyset(attestationChallenge)
 }
