@@ -12,6 +12,7 @@ class OwnerIdentityContinuityHttpClient(
     private val cookies: CookieManager,
     private val verifier: OwnerIdentityContinuityEnvelopeVerifier,
     private val expectedOwnerId: String,
+    private val sequenceStore: ProtectedOwnerContinuitySequenceStore? = null,
     private val connectTimeoutMillis: Int = 15_000,
     private val readTimeoutMillis: Int = 20_000
 ) {
@@ -42,9 +43,16 @@ class OwnerIdentityContinuityHttpClient(
         minimumSequence
     )
 
-    private fun verify(bytes: ByteArray, now: Long, minimumSequence: Long) =
-        try { verifier.verify(bytes, expectedOwnerId, now, minimumSequence) }
-        catch (error: Exception) { throw ClientException("Owner identity continuity response was not trusted.", error) }
+    private fun verify(bytes: ByteArray, now: Long, minimumSequence: Long): OwnerIdentityContinuityEnvelopeVerifier.VerifiedRecord = try {
+        // Combine the caller's floor with durable device-local replay protection.
+        val durableFloor = sequenceStore?.load() ?: 0L
+        val record = verifier.verify(bytes, expectedOwnerId, now, maxOf(minimumSequence, durableFloor))
+        // Persist only after signature, owner binding, schema, and freshness checks pass.
+        sequenceStore?.save(record.sequence)
+        record
+    } catch (error: Exception) {
+        throw ClientException("Owner identity continuity response was not trusted or its sequence could not be persisted.", error)
+    }
 
     private fun request(method: String, body: JSONObject?, csrfToken: String?): ByteArray {
         val connection = endpoint.openConnection() as? HttpsURLConnection

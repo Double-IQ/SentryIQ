@@ -14,11 +14,13 @@ public final class OwnerIdentityContinuityHTTPClient {
     private let session: URLSession
     private let verifier: OwnerIdentityContinuityEnvelopeVerifier
     private let expectedOwnerID: String
+    private let sequenceStore: OwnerIdentityContinuitySequenceStore?
 
     public init(
         baseURL: URL,
         expectedOwnerID: String,
         verifier: OwnerIdentityContinuityEnvelopeVerifier,
+        sequenceStore: OwnerIdentityContinuitySequenceStore? = nil,
         session: URLSession = .shared
     ) throws {
         guard baseURL.scheme?.lowercased() == "https",
@@ -31,6 +33,7 @@ public final class OwnerIdentityContinuityHTTPClient {
         self.endpoint = baseURL.appendingPathComponent("api/owner-identity-continuity.php")
         self.expectedOwnerID = expectedOwnerID
         self.verifier = verifier
+        self.sequenceStore = sequenceStore
         self.session = session
     }
 
@@ -123,12 +126,15 @@ public final class OwnerIdentityContinuityHTTPClient {
                 return
             }
             do {
+                let durableFloor = try self.sequenceStore?.load() ?? 0
                 let record = try self.verifier.verify(
                     envelopeData: data,
                     expectedOwnerID: self.expectedOwnerID,
                     nowEpochSeconds: now,
-                    minimumSequence: minimumSequence
+                    minimumSequence: max(minimumSequence, durableFloor)
                 )
+                // Commit replay protection only after full envelope verification.
+                try self.sequenceStore?.save(record.sequence)
                 completion(.success(record))
             } catch {
                 completion(.failure(ClientError.untrustedResponse(error)))
