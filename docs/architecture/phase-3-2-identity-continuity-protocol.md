@@ -153,3 +153,8 @@ This is a partial application integration, not end-to-end activation. The compan
 ## Key-generation API boundary hardening
 
 The Android Keystore adapter no longer exposes a challenge-free or nullable-challenge key-generation overload. Its coordinator-only creation method requires a non-null 32-byte reservation challenge and is not public to consuming app modules; the setup coordinator is the only production path to it. The iOS Secure Enclave store's raw first-run creation method is likewise internal to the library, leaving the public consuming-app entry point at `OwnerMasterIdentitySetupCoordinator`, which requires verified continuity and the 32-byte reservation challenge before key creation/proof. This closes direct API bypasses around the mandatory reservation ceremony. Unit-test fakes continue to exercise the coordinator boundary without generating real hardware keys.
+
+
+## Separate continuity response signer provisioning
+
+The Android runtime configuration now requires a dedicated, independently provisioned continuity-response P-256 signer pin set in addition to the registry-anchor pins. The continuity envelope verifier is constructed only from this dedicated set; registry-anchor trust is not silently extended to continuity responses. Empty, duplicate, malformed, or non-P-256 continuity pins are rejected at configuration construction. Production deployment must provision the corresponding response signer key ID and public key through the consuming application's trusted configuration source.
