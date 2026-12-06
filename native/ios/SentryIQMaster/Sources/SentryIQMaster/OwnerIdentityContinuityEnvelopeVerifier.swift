@@ -39,6 +39,7 @@ public struct VerifiedOwnerIdentityContinuityRecord: Decodable {
         public let keysetHash: String
         public let assurance: String
         public let receiptID: String
+        public let activatedAt: UInt64
 
         enum CodingKeys: String, CodingKey {
             case signingSPKIHash = "signing_spki_sha256"
@@ -46,6 +47,7 @@ public struct VerifiedOwnerIdentityContinuityRecord: Decodable {
             case keysetHash = "keyset_sha256"
             case assurance
             case receiptID = "receipt_id"
+            case activatedAt = "activated_at"
         }
     }
 
@@ -145,15 +147,15 @@ public final class OwnerIdentityContinuityEnvelopeVerifier {
                 throw OwnerIdentityContinuityEnvelopeError.invalidPayload
             }
         case .setupReserved:
-            guard record.sequence == 2, Self.validReservation(record.reservation), record.activation == nil else {
+            guard record.sequence == 2, Self.validReservation(record.reservation), (record.reservation?.reservedAt ?? 0) <= record.issuedAt, record.activation == nil else {
                 throw OwnerIdentityContinuityEnvelopeError.invalidPayload
             }
         case .active:
-            guard record.sequence == 3, Self.validReservation(record.reservation), Self.validActivation(record.activation) else {
+            guard record.sequence == 3, Self.validReservation(record.reservation), (record.reservation?.reservedAt ?? 0) <= record.issuedAt, Self.validActivation(record.activation), let reservation = record.reservation, let activation = record.activation, activation.activatedAt >= reservation.reservedAt, activation.activatedAt <= record.issuedAt else {
                 throw OwnerIdentityContinuityEnvelopeError.invalidPayload
             }
         case .recoveryRequired:
-            guard record.sequence == 3, Self.validReservation(record.reservation), record.activation == nil else {
+            guard record.sequence == 3, Self.validReservation(record.reservation), (record.reservation?.reservedAt ?? 0) <= record.issuedAt, record.activation == nil else {
                 throw OwnerIdentityContinuityEnvelopeError.invalidPayload
             }
         }
@@ -171,6 +173,8 @@ public final class OwnerIdentityContinuityEnvelopeVerifier {
         return [activation.signingSPKIHash, activation.agreementSPKIHash, activation.keysetHash]
             .allSatisfy { $0.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil }
             && activation.receiptID.range(of: "^[a-f0-9]{32}$", options: .regularExpression) != nil
+            && ["android-strongbox", "android-tee-qualified", "strongbox", "tee", "secure-enclave", "software", "owner-approved"].contains(activation.assurance)
+            && activation.activatedAt > 0
     }
 
     private static func decodeBase64URL(_ value: String) -> Data? {

@@ -82,19 +82,25 @@ class OwnerIdentityContinuityEnvelopeVerifier(
         } else {
             reservationId = reservation?.optString("id")
             val encodedChallenge = reservation?.optString("challenge")
+            val reservedAt = reservation?.optLong("reserved_at", -1) ?: -1
             if (sequence != (if (state == State.SETUP_RESERVED) 2L else 3L)
                 || reservationId?.matches(Regex("^[a-f0-9]{32}$")) != true
-                || encodedChallenge.isNullOrBlank()) {
+                || encodedChallenge.isNullOrBlank()
+                || reservedAt <= 0 || reservedAt > issuedAt) {
                 throw VerificationException("Invalid continuity reservation record.")
             }
             challenge = decodeBase64Url(encodedChallenge)
             if (challenge.size != 32) throw VerificationException("Invalid reservation challenge length.")
             if (state == State.ACTIVE) {
+                val activatedAt = activation?.optLong("activated_at", -1) ?: -1
+                val assurance = activation?.optString("assurance")
                 if (activation == null
                     || !activation.optString("signing_spki_sha256").matches(Regex("^[a-f0-9]{64}$"))
                     || !activation.optString("agreement_spki_sha256").matches(Regex("^[a-f0-9]{64}$"))
                     || !activation.optString("keyset_sha256").matches(Regex("^[a-f0-9]{64}$"))
-                    || !activation.optString("receipt_id").matches(Regex("^[a-f0-9]{32}$"))) {
+                    || !activation.optString("receipt_id").matches(Regex("^[a-f0-9]{32}$"))
+                    || assurance !in setOf("android-strongbox", "android-tee-qualified", "strongbox", "tee", "secure-enclave", "software", "owner-approved")
+                    || activatedAt < reservedAt || activatedAt > issuedAt) {
                     throw VerificationException("Invalid active identity record.")
                 }
             } else if (activation != null) {
