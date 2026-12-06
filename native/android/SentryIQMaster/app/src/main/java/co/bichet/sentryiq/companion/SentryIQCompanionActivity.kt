@@ -243,11 +243,12 @@ class SentryIQCompanionActivity : FragmentActivity() {
             MasterKeysetStatus.COMPLETE -> {
                 try {
                     val existing = setupCoordinator.loadIdentity()
+                    val existingReservationId = continuityRecord.reservationId
                     when {
                         continuityRecord.state == co.bichet.sentryiq.master.OwnerIdentityContinuityEnvelopeVerifier.State.ACTIVE &&
                             activationMatches(continuityRecord, existing) -> showMasterIdentity(existing, activated = true)
                         continuityRecord.state == co.bichet.sentryiq.master.OwnerIdentityContinuityEnvelopeVerifier.State.SETUP_RESERVED &&
-                            continuityRecord.reservationId != null -> {
+                            existingReservationId != null -> {
                             showMasterIdentity(existing, activated = false)
                             AlertDialog.Builder(this)
                                 .setTitle("Finish master identity activation?")
@@ -256,7 +257,7 @@ class SentryIQCompanionActivity : FragmentActivity() {
                                 .setPositiveButton("Complete activation") { _, _ ->
                                     resumeReservedActivation(
                                         existing,
-                                        continuityRecord.reservationId,
+                                        existingReservationId,
                                         keyStore,
                                         continuityClient
                                     )
@@ -307,6 +308,10 @@ class SentryIQCompanionActivity : FragmentActivity() {
                                             "Server did not return a verified setup reservation. No master keys were created."
                                         )
                                     }
+                                    val reservationId = reservation.reservationId
+                                        ?: throw OwnerMasterIdentitySetupCoordinator.SetupException(
+                                            "Server reservation omitted its identifier. No master keys were created."
+                                        )
                                     val reservationChallenge = reservation.reservationChallenge
                                         ?: throw OwnerMasterIdentitySetupCoordinator.SetupException(
                                             "Server reservation omitted its challenge. No master keys were created."
@@ -320,7 +325,7 @@ class SentryIQCompanionActivity : FragmentActivity() {
                                     )
                                     activateReservedIdentity(
                                         keyset,
-                                        reservation.reservationId,
+                                        reservationId,
                                         keyStore,
                                         continuityClient,
                                         csrf
