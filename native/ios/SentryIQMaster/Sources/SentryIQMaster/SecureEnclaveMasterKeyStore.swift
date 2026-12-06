@@ -123,7 +123,7 @@ public final class SecureEnclaveMasterKeyStore {
     /// Explicit first-run creation. The caller must only invoke this after the
     /// owner has approved initial master-device setup. It is never called by sign()
     /// or deriveKey(), so a missing key after restore/reinstall cannot auto-regenerate.
-    public func createInitialMasterKeyset(context: LAContext? = nil) throws -> MasterPublicKeySet {
+    func createInitialMasterKeyset(context: LAContext? = nil) throws -> MasterPublicKeySet {
         guard SecureEnclave.isAvailable else {
             throw MasterKeyStoreError.secureEnclaveUnavailable
         }
