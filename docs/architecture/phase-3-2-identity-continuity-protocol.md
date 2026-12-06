@@ -126,3 +126,8 @@ The Android and iOS native continuity status providers now expose a pure mapping
 ## Registry assurance-label consistency regression
 
 The activation verifier can return the platform-policy labels `android-strongbox` and `android-tee-qualified`. The persistent registry schema now accepts those same labels when reloading ACTIVE records; regression coverage activates both classifications and reads each record back through the store. This prevents a valid activation from making subsequent status reads fail closed due to an inconsistent schema allowlist.
+
+
+## Activation replay receipt stability
+
+The authenticated continuity API now handles a repeated activation proof against an already ACTIVE owner by re-verifying the proof and comparing the resulting signing-key fingerprint, agreement-key fingerprint, keyset digest, and assurance classification with the committed activation. If those stable fields match, it returns a newly signed envelope containing the original committed activation receipt; it does not attempt a second store transition or replace the receipt with a newly minted candidate. Conflicting key material or assurance is rejected. Regression coverage deliberately makes the verifier produce a different candidate receipt on each invocation and confirms the replay preserves the original receipt.
