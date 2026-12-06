@@ -257,12 +257,12 @@ class SentryIQCompanionActivity : FragmentActivity() {
                         bootstrapExecutor.execute {
                             try {
                                 val confirmation = setupCoordinator.issueConfirmationTokenAfterOwnerAction()
-                                val keyset = setupCoordinator.createAfterOwnerConfirmation(
-                                    confirmation,
-                                    continuity,
-                                    trustStore
+                                // Key generation is deliberately blocked until this UI
+                                // obtains and verifies a server-issued reservation challenge.
+                                // Never substitute a locally generated or zero-filled challenge.
+                                throw OwnerMasterIdentitySetupCoordinator.SetupException(
+                                    "Server continuity reservation is not yet wired into this setup screen. No master keys were created."
                                 )
-                                runOnUiThread { showMasterIdentity(keyset) }
                             } catch (error: Throwable) {
                                 runOnUiThread {
                                     status.text = error.message?.take(240)
