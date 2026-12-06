@@ -81,9 +81,9 @@ public struct OwnerBootstrapRuntimeConfiguration {
         session: URLSession = .shared
     ) throws -> OwnerIdentityContinuityHTTPClient {
         let pins = Dictionary(uniqueKeysWithValues: continuityResponseSignerKeys.map { key in
-            let pem = "-----BEGIN PUBLIC KEY-----\\n" +
+            let pem = "-----BEGIN PUBLIC KEY-----\n" +
                 key.subjectPublicKeyInfoDER.base64EncodedString(options: [.lineLength64Characters, .endLineWithLineFeed]) +
-                "-----END PUBLIC KEY-----\\n"
+                "-----END PUBLIC KEY-----\n"
             return (key.keyID, pem)
         })
         let verifier = OwnerIdentityContinuityEnvelopeVerifier(pinnedSignerKeys: pins)
