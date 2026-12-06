@@ -39,6 +39,34 @@ class OwnerBootstrapRuntimeConfiguration private constructor(
     fun createMasterKeyStore(): AndroidKeystoreMasterKeyStore =
         AndroidKeystoreMasterKeyStore(teeAttestationPolicy = teeAttestationPolicy)
 
+    /**
+     * Builds the continuity transport exclusively from the same independently
+     * provisioned registry signer pins used by the protected trust store.
+     * No server response can add or replace a signer pin.
+     */
+    fun createIdentityContinuityClient(
+        context: Context,
+        baseUrl: java.net.URL,
+        cookies: java.net.CookieManager
+    ): OwnerIdentityContinuityHttpClient {
+        val pinnedKeys = signerPins.associate { key ->
+            val pem = "-----BEGIN PUBLIC KEY-----\\n" +
+                java.util.Base64.getMimeEncoder(64, byteArrayOf(10))
+                    .encodeToString(key.subjectPublicKeyInfoDer) +
+                "\\n-----END PUBLIC KEY-----"
+            key.keyId to pem
+        }
+        val verifier = OwnerIdentityContinuityEnvelopeVerifier(pinnedKeys)
+        val sequenceStore = ProtectedOwnerContinuitySequenceStore(context.applicationContext)
+        return OwnerIdentityContinuityHttpClient(
+            baseUrl = baseUrl,
+            cookies = cookies,
+            verifier = verifier,
+            expectedOwnerId = expectedOwnerId,
+            sequenceStore = sequenceStore
+        )
+    }
+
     companion object {
         /**
          * Validate provisioned values before they can reach trust-store or key-store
