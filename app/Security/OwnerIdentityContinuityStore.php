@@ -284,7 +284,7 @@ final class OwnerIdentityContinuityStore
                     || !is_string($activation['agreement_spki_sha256'] ?? null) || !preg_match('/^[a-f0-9]{64}$/D', $activation['agreement_spki_sha256'])
                     || !is_string($activation['keyset_sha256'] ?? null) || !preg_match('/^[a-f0-9]{64}$/D', $activation['keyset_sha256'])
                     || !is_string($activation['assurance'] ?? null)
-                    || !in_array($activation['assurance'], ['strongbox', 'tee', 'secure-enclave', 'software', 'owner-approved'], true)
+                    || !in_array($activation['assurance'], ['android-strongbox', 'android-tee-qualified', 'strongbox', 'tee', 'secure-enclave', 'software', 'owner-approved'], true)
                     || !is_string($activation['receipt_id'] ?? null) || !preg_match('/^[a-f0-9]{32}$/D', $activation['receipt_id'])
                     || !is_int($activation['activated_at'] ?? null)
                     || $activation['activated_at'] < ($record['reservation']['reserved_at'] ?? $record['provisioned_at'])

@@ -83,6 +83,21 @@ try {
     continuityAssert($store->status('owner-test-001')['activation']['keyset_sha256'] === str_repeat('c', 64), 'Active identity must persist across store reconstruction.');
     continuityReject(fn() => $store->reserve('owner-test-001', 1006), 'Active owner must never return to first-use state.');
 
+    // Every assurance label accepted by activation must also survive registry reload.
+    foreach (['android-strongbox', 'android-tee-qualified'] as $index => $assurance) {
+        $owner = 'owner-assurance-' . $index;
+        $store->provisionOwner($owner, 1500 + $index * 10);
+        $reservation = $store->reserve($owner, 1501 + $index * 10);
+        $assured = $activation;
+        $assured['assurance'] = $assurance;
+        $assured['receipt_id'] = str_repeat((string)($index + 5), 32);
+        $store->activate($owner, $reservation['reservation']['id'], $assured, 1502 + $index * 10);
+        continuityAssert(
+            $store->status($owner)['activation']['assurance'] === $assurance,
+            'Accepted platform assurance must remain readable after registry reload.'
+        );
+    }
+
     $interrupted = $store->provisionOwner('owner-test-002', 2000);
     $pending = $store->reserve('owner-test-002', 2001);
     continuityReject(

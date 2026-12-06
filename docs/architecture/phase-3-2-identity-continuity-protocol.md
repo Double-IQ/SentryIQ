@@ -121,3 +121,8 @@ Android and iOS continuity HTTP clients optionally integrate their protected seq
 ## First-run gate mapping regression coverage
 
 The Android and iOS native continuity status providers now expose a pure mapping function and have focused unit tests for every verified lifecycle state. Only `UNINITIALIZED` maps to `NEVER_INITIALIZED`; `SETUP_RESERVED`, `ACTIVE`, and `RECOVERY_REQUIRED` all map to `PREVIOUSLY_INITIALIZED`. Provider transport, signature, owner-binding, freshness, or durable-sequence failures map to `UNKNOWN` in the asynchronous/synchronous provider boundary and cannot authorize first-run. Android and iOS additionally have focused tests proving continuity-client exceptions and transport failures become `UNKNOWN` and cannot authorize first-run. These tests exercise the lifecycle mapping and fail-closed boundary without networking or provisioned signer material; they do not constitute server/native end-to-end qualification or production trust provisioning.
+
+
+## Registry assurance-label consistency regression
+
+The activation verifier can return the platform-policy labels `android-strongbox` and `android-tee-qualified`. The persistent registry schema now accepts those same labels when reloading ACTIVE records; regression coverage activates both classifications and reads each record back through the store. This prevents a valid activation from making subsequent status reads fail closed due to an inconsistent schema allowlist.
