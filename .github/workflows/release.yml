@@ -64,4 +64,12 @@ jobs:
             "release-output/release-manifest.json"
             "release-output/release-manifest.json.sha256"
           )
-          gh release create "v${VERSION}" "${ASSETS[@]}" --verify-tag --title "SentryIQ ${VERSION}" --generate-notes
+          TAG="v${VERSION}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # A tag may have been created through GitHub's draft-release UI.
+            # Reuse that release instead of failing on a duplicate tag name.
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+            gh release edit "$TAG" --title "SentryIQ ${VERSION}" --draft=false
+          else
+            gh release create "$TAG" "${ASSETS[@]}" --verify-tag --title "SentryIQ ${VERSION}" --generate-notes
+          fi
