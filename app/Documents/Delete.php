@@ -7,7 +7,9 @@ sentryiq_security_bootstrap();
 sentryiq_require_auth();
 sentryiq_require_csrf();
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStore.php';
+require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStoragePaths.php';
 use SentryIQCloud\Documents\DocumentStore;
+use SentryIQCloud\Documents\DocumentStoragePaths;
 
 $configFile = dirname(__DIR__, 2) . '/sentryiq_config.php';
 $config = is_file($configFile) ? require $configFile : null;
@@ -17,12 +19,18 @@ if ($dataDir === '' || !str_starts_with($dataDir, '/') || !is_dir($dataDir) || i
 
 $id = (string)($_POST['id'] ?? '');
 if (!preg_match('/^[a-f0-9]{32}$/', $id)) { header('Location: documents.php?status=error'); exit; }
-$store = new DocumentStore($dataDir . '/documents/metadata.json');
+try {
+    $filesDir = DocumentStoragePaths::filesDirectory($dataDir);
+    $store = new DocumentStore(dirname($filesDir) . '/metadata.json');
+} catch (Throwable) {
+    header('Location: documents.php?status=error');
+    exit;
+}
 $metadata = $store->all()[$id] ?? null;
 if (!is_array($metadata)) { header('Location: documents.php?status=error'); exit; }
 $filename = (string)($metadata['filename'] ?? '');
 if (!preg_match('/^[a-f0-9]{32}\.[a-z0-9]+$/', $filename)) { header('Location: documents.php?status=error'); exit; }
-$path = $dataDir . '/documents/files/' . $filename;
+$path = $filesDir . '/' . $filename;
 if (is_file($path) && !is_link($path)) @unlink($path);
 $store->remove($id);
 header('Location: documents.php?status=deleted');
