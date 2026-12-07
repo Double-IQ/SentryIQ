@@ -20,6 +20,7 @@ $masterKey = $_SESSION['master_key'] ?? null;
 if (!is_string($masterKey) || strlen($masterKey) !== 32) { http_response_code(403); exit('Authentication required.'); }
 
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStore.php';
+require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentUploadLimits.php';
 use SentryIQCloud\Documents\DocumentStore;
 
 $root = $dataDir . '/documents';
