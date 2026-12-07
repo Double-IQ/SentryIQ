@@ -365,3 +365,11 @@ The runtime example intentionally throws until the owner provisions the continui
 ## 2026-12-07 Record edit category and folder validation
 
 The active record edit/delete form posts to `record_actions.php`, whose edit handler previously accepted arbitrary folder strings and required exact category casing. Added `app/Vault/RecordActionNames.php` to resolve submitted categories and folders against the canonical encrypted system-config values using Unicode normalization when available and case-insensitive matching. The edit handler now rejects unknown categories and folders and stores canonical values, preventing records from being assigned to nonexistent folders or mismatched categories. Added regression tests for canonical casing, unknown values, category ownership, and Unicode normalization; wired them into Gallery Security CI.
+
+
+## 2026-12-07 Dedicated record edit field-size validation
+
+The dedicated `record_actions.php` edit path now applies the same explicit bounds as the vault add/edit action: label 200 characters, username 512, password 4096 bytes, URL 2048 bytes, notes 10000 characters, category 50, and folder 100. Validation occurs before encrypted record persistence; oversized submissions fail closed with the existing error redirect. Added a shared `RecordActionFieldLimits` validator, boundary regression tests, and Gallery Security CI coverage. This PR is stacked on the record-action category/folder validation change so that canonical name validation remains included.
+
+
+Follow-up hardening on the dedicated record edit route also validates entry identifiers as exactly 32 lowercase hexadecimal characters before edit or delete lookup. Regression tests reject malformed IDs and reserved system-config identifiers. This matches the generated vault-record ID format and prevents record action endpoints from accepting malformed/reserved identifiers.
