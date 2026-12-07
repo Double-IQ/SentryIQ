@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../app/Vault/RecordActionFieldLimits.php';
 
-use SentryIQ\\Vault\\RecordActionFieldLimits;
+use SentryIQ\Vault\\RecordActionFieldLimits;
 
 function recordActionFieldLimitsAssert(bool $condition, string $message): void
 {
@@ -21,4 +21,4 @@ recordActionFieldLimitsAssert(!RecordActionFieldLimits::valid(...$values), 'Pass
 $values[2] = str_repeat('p', 4096);
 $values[4] .= 'n';
 recordActionFieldLimitsAssert(!RecordActionFieldLimits::valid(...$values), 'Notes over limit must fail.');
-echo "Record action field limit tests passed.\\n";
+echo "Record action field limit tests passed.\n";
