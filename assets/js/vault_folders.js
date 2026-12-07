@@ -9,6 +9,10 @@
             });
     }
 
+    function nameKey(value) {
+        return String(value == null ? '' : value).normalize('NFC').toLowerCase();
+    }
+
     function currentCategory() {
         return new URLSearchParams(window.location.search).get('vault_view') || '';
     }
@@ -111,10 +115,6 @@
         group.appendChild(select);
         var categoryGroup = categorySelect.closest('.form-group');
         if (categoryGroup) categoryGroup.insertAdjacentElement('afterend', group);
-
-        function nameKey(value) {
-            return String(value == null ? '' : value).normalize('NFC').toLocaleLowerCase();
-        }
 
         function foldersForCategory(category) {
             var folders = data && data.folders && typeof data.folders === 'object' ? data.folders : {};
@@ -291,9 +291,11 @@
     function wireCategoryHeaderOptions(data) {
         var category = currentCategory() || 'records';
         var storedCategories = Array.isArray(data && data.categories) ? data.categories : [];
-        var isStoredCategory = storedCategories.some(function (storedCategory) {
-            return String(storedCategory).trim().toLowerCase() === category.toLowerCase();
+        var canonicalCategory = storedCategories.find(function (storedCategory) {
+            return nameKey(storedCategory) === nameKey(category);
         });
+        var isStoredCategory = typeof canonicalCategory === 'string';
+        if (isStoredCategory) category = canonicalCategory;
         var params = new URLSearchParams(window.location.search);
         var folder = params.get('vault_folder') || '';
         if (!category) return;
