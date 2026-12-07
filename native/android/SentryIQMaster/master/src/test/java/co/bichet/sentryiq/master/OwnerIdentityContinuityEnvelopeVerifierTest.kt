@@ -64,9 +64,7 @@ class OwnerIdentityContinuityEnvelopeVerifierTest {
     fun verifiesPinnedOwnerBoundUninitializedResponse() {
         val (envelope, pem) = signedEnvelope()
         val verifier = OwnerIdentityContinuityEnvelopeVerifier(mapOf("continuity-test-key" to pem))
-        val record = org.junit.Assert.assertDoesNotThrow {
-            verifier.verify(envelope, "owner-test-1", 10_010)
-        }
+        val record = verifier.verify(envelope, "owner-test-1", 10_010)
         assertEquals(OwnerIdentityContinuityEnvelopeVerifier.State.UNINITIALIZED, record.state)
         assertEquals(1L, record.sequence)
     }
