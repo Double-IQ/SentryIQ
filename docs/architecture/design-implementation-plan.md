@@ -360,3 +360,8 @@ Implemented the first server-side continuity slice on PR #206:
 At commit `48e414611806cd6eab06f92dd5ac9231373d7a7a`, PHP Syntax Check passed, including the new lifecycle test, and the Phase 3.1 Bootstrap Security, PHP JCS Candidate Qualification, Release Manifest, Gallery Security, and Legacy Integrity checks passed. Android Master Adapter, iOS Master Core, and Native TUF Core were still running at the time of this update.
 
 The runtime example intentionally throws until the owner provisions the continuity response signer and platform-evidence policy. The API now uses a concrete verifier for P-256 SPKI validation, reservation-bound ES256 proof-of-possession, and cross-platform keyset digest calculation. Android key generation accepts the reservation challenge for both Key Attestation requests; iOS returns a domain-separated Secure Enclave signing proof while explicitly not claiming direct key attestation. PHP/Android/iOS CI is running against follow-up commits after correcting a test-fixture ECDSA DER-to-JOSE width issue; record final results only against the exact completed head. Native clients still need authenticated API transport, pinned response-signature verification, and activation submission. The registry deployment also needs backup/rollback protection. Phase 3.2 remains in progress; Phase 3.3 remains gated.
+
+
+## 2026-12-07 Allow clearing optional Vault record URLs
+
+Updated both Vault edit handlers so submitting an empty URL clears the saved URL instead of silently preserving the previous value. When a URL is cleared, the associated cached site icon is removed and icon metadata is reset without attempting an icon fetch. This makes the optional URL field genuinely optional during edits and keeps both action routes consistent.
