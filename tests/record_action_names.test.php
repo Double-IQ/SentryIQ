@@ -21,5 +21,7 @@ recordActionNamesAssert(RecordActionNames::category($records, 'missing') === '',
 recordActionNamesAssert(RecordActionNames::folder($records, 'PERSONAL', 'banking') === 'Banking', 'Folder matching should return canonical stored casing.');
 recordActionNamesAssert(RecordActionNames::folder($records, 'Personal', 'unknown') === '', 'Unknown folder must be rejected.');
 recordActionNamesAssert(RecordActionNames::folder($records, 'Missing', 'Banking') === '', 'Folder must belong to the selected category.');
-recordActionNamesAssert(RecordActionNames::folder($records, 'Café', 'Factures') === 'Factures', 'Unicode category names should normalize consistently when intl is available.');
+if (class_exists('Normalizer')) {
+    recordActionNamesAssert(RecordActionNames::folder($records, 'Café', 'Factures') === 'Factures', 'Unicode category names should normalize consistently when intl is available.');
+}
 echo "Record action category and folder validation tests passed.\n";
