@@ -51,6 +51,7 @@ $tmpNames = is_array($uploaded['tmp_name']) ? $uploaded['tmp_name'] : [$uploaded
 $errors = is_array($uploaded['error']) ? $uploaded['error'] : [$uploaded['error']];
 $sizes = is_array($uploaded['size']) ? $uploaded['size'] : [$uploaded['size']];
 $finfo = new finfo(FILEINFO_MIME_TYPE);
+if (count($names) > \\SentryIQCloud\\Documents\\DocumentUploadLimits::MAX_FILES) { header('Location: documents.php?status=error'); exit; }
 $reportedSizes = [];
 foreach ($errors as $index => $uploadError) {
     if ((int)$uploadError === UPLOAD_ERR_OK) $reportedSizes[] = (int)($sizes[$index] ?? 0);
