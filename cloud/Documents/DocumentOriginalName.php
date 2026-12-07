@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SentryIQCloud\\Documents;
+namespace SentryIQCloud\Documents;
 
 final class DocumentOriginalName
 {
