@@ -365,3 +365,8 @@ The runtime example intentionally throws until the owner provisions the continui
 ## 2026-12-07 Record edit category and folder validation
 
 The active record edit/delete form posts to `record_actions.php`, whose edit handler previously accepted arbitrary folder strings and required exact category casing. Added `app/Vault/RecordActionNames.php` to resolve submitted categories and folders against the canonical encrypted system-config values using Unicode normalization when available and case-insensitive matching. The edit handler now rejects unknown categories and folders and stores canonical values, preventing records from being assigned to nonexistent folders or mismatched categories. Added regression tests for canonical casing, unknown values, category ownership, and Unicode normalization; wired them into Gallery Security CI.
+
+
+## 2026-12-07 Document upload batch resource bounds
+
+The document upload endpoint previously trusted client-reported file sizes and accepted an unbounded number of files per request, then read each accepted file fully into PHP memory. Added a shared upload policy that caps each batch at 10 files and 200 MiB aggregate, retains the existing 100 MiB per-file limit, and verifies each reported size against the temporary file's actual size before reading it. Added boundary and mismatch regression tests and wired them into Gallery Security CI. This bounds application-level batch work; PHP/web-server request-body limits must still be configured independently.
