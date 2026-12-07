@@ -367,3 +367,9 @@ The runtime example intentionally throws until the owner provisions the continui
 Updated `app/Vault/DashboardList.php` so category and folder URL values resolve case-insensitively to their canonical stored names before rendering. Record filtering now uses the same Unicode-aware comparison for category and folder membership. This prevents valid links with different URL casing from falling back to the Records view or incorrectly showing an empty category/folder. The change is repository implementation only; focused PHP validation is required on the resulting commit. No production data or configuration changed.
 
 The same navigation change also normalizes stale or unknown folder URL values back to the category root, avoiding an empty, unreachable folder view when a folder has been renamed or deleted.
+
+
+## 2026-12-07 — CI fixture correction: distinct continuity proof keys
+- Investigated the PHP-lint workflow failure surfaced on PR #220: `OwnerIdentityActivationProofVerifier` correctly rejects identical signing and agreement public keys, but the continuity test fixture generated two independent P-256 keys without asserting distinctness before using them.
+- Updated `tests/owner_identity_continuity_store.test.php` to compare normalized public points and retry agreement-key generation up to five times; the test now fails with a direct fixture-generation message if it cannot obtain a distinct key. Production verifier policy is unchanged.
+- Targeted PHP lint and continuity-store test must pass on this branch before merge; this is test robustness work, not production identity provisioning or hardware qualification.
