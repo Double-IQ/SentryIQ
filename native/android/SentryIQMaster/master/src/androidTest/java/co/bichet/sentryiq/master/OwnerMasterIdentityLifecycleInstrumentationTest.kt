@@ -381,8 +381,8 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
                     coordinator.createAfterOwnerConfirmation(
                         token,
                         IdentityContinuityStatus.NEVER_INITIALIZED,
-                        trustStore
-                    )
+                        ByteArray(32)
+                    ) { trustStore.hasStoredStateMaterial() }
                 }
                 assertTrue(failure.message.orEmpty().contains("already exists"))
                 assertEquals(reloaded, reconstructedStore.loadExisting())
