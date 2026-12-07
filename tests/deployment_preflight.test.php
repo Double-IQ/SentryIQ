@@ -40,6 +40,7 @@ try {
 
     $insecure = $server;
     $insecure['HTTPS'] = 'off';
+    $insecure['SERVER_PORT'] = '80';
     $blocked = sentryiq_run_deployment_preflight($insecure, $token, $token, $docroot);
     deploymentPreflightAssert(!$blocked['storage_path'], 'HTTP must fail closed.');
 
