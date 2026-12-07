@@ -44,6 +44,7 @@ jobs:
           node --check assets/js/vault_page_init.js
           node --check assets/js/vault_dashboard.js
           node --check assets/js/vault_dashboard_actions.js
+          node --check assets/js/vault_folders.js
           node --check assets/js/sentryiq_navigation.js
           node --check assets/js/gallery_b2_diagnostic.js
           node --check assets/js/self_test.js
@@ -105,6 +106,9 @@ jobs:
 
       - name: Test document metadata locking and path security
         run: php tests/document_store.test.php
+
+      - name: Test canonical private document storage directories
+        run: php tests/document_storage_paths.test.php
 
       - name: Test canonical trust bundle validation
         run: php tests/trust_bundle_validator.test.php
