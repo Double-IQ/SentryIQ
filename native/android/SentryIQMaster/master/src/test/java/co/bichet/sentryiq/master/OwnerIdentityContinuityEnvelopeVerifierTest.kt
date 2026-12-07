@@ -52,11 +52,11 @@ class OwnerIdentityContinuityEnvelopeVerifierTest {
         val domain = "SENTRYIQ-OWNER-IDENTITY-CONTINUITY-RESPONSE-V1\n".toByteArray(Charsets.UTF_8)
         val transcript = domain + ByteBuffer.allocate(4).putInt(payload.size).array() + payload
         val signer = Signature.getInstance("SHA256withECDSA")
-        signer.initSign(pair.private)
+        signer.initSign(signingPair.private)
         signer.update(transcript)
         val jose = derToJose(signer.sign())
         val pem = "-----BEGIN PUBLIC KEY-----\n" +
-            Base64.getMimeEncoder().encodeToString(pair.public.encoded) +
+            Base64.getMimeEncoder().encodeToString(signingPair.public.encoded) +
             "-----END PUBLIC KEY-----\n"
         val envelope = JSONObject()
             .put("protocol", "SENTRYIQ-OWNER-IDENTITY-CONTINUITY-ENVELOPE-V1")
