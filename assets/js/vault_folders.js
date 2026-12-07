@@ -112,12 +112,23 @@
         var categoryGroup = categorySelect.closest('.form-group');
         if (categoryGroup) categoryGroup.insertAdjacentElement('afterend', group);
 
+        function nameKey(value) {
+            return String(value == null ? '' : value).normalize('NFC').toLocaleLowerCase();
+        }
+
+        function foldersForCategory(category) {
+            var folders = data && data.folders && typeof data.folders === 'object' ? data.folders : {};
+            var key = nameKey(category);
+            var storedCategory = Object.keys(folders).find(function (name) { return nameKey(name) === key; });
+            return storedCategory ? folders[storedCategory] : [];
+        }
+
         function refresh() {
             var category = categorySelect.value;
             select.innerHTML = '<option value="">Category level (no folder)</option>';
+            var folders = foldersForCategory(category);
             select.disabled = !category;
-            if (!category || !data.folders[category]) return;
-            data.folders[category].forEach(function (folder) {
+            folders.forEach(function (folder) {
                 var option = document.createElement('option');
                 option.value = folder;
                 option.textContent = folder;
@@ -129,14 +140,19 @@
         var params = new URLSearchParams(window.location.search);
         var initialCategory = params.get('vault_view');
         if (initialCategory) {
-            var categoryExists = Array.prototype.some.call(categorySelect.options, function (option) {
-                return option.value === initialCategory;
+            var matchingCategory = Array.prototype.find.call(categorySelect.options, function (option) {
+                return nameKey(option.value) === nameKey(initialCategory);
             });
-            if (categoryExists) {
-                categorySelect.value = initialCategory;
+            if (matchingCategory) {
+                categorySelect.value = matchingCategory.value;
                 refresh();
                 var initialFolder = params.get('vault_folder');
-                if (initialFolder) select.value = initialFolder;
+                if (initialFolder) {
+                    var matchingFolder = Array.prototype.find.call(select.options, function (option) {
+                        return nameKey(option.value) === nameKey(initialFolder);
+                    });
+                    if (matchingFolder) select.value = matchingFolder.value;
+                }
             }
         }
     }
