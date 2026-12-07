@@ -27,6 +27,8 @@ foreach ($cases as $index => $case) {
     fieldLimitAssert(!vault_action_record_fields_within_limits(...$case), 'Oversized or missing field case ' . $index . ' must be rejected.');
 }
 
-$unicodeLabel = str_repeat('é', 200);
-fieldLimitAssert(vault_action_record_fields_within_limits($unicodeLabel, 'user', 'secret', '', '', 'Personal', ''), 'Unicode label limit must count characters when mbstring is present.');
+if (function_exists('mb_strlen')) {
+    $unicodeLabel = str_repeat('é', 200);
+    fieldLimitAssert(vault_action_record_fields_within_limits($unicodeLabel, 'user', 'secret', '', '', 'Personal', ''), 'Unicode label limit must count characters when mbstring is present.');
+}
 echo "Vault record field limit tests passed.\n";
