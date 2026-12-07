@@ -12,9 +12,9 @@ final class DocumentDownloadHeaders
             $disposition = 'attachment';
         }
 
-        $filename = preg_replace('/[\\x00-\\x1F\\x7F]+/u', '', $filename) ?? '';
-        $filename = str_replace(["/", "\\\\"], '_', $filename);
-        $filename = trim($filename, " .\\t\\n\\r\\0\\x0B");
+        $filename = preg_replace('/[\x00-\x1F\x7F]+/u', '', $filename) ?? '';
+        $filename = str_replace(['/', chr(92)], '_', $filename);
+        $filename = trim($filename, " .\t\n\r\0\x0B");
         if ($filename === '' || $filename === '.' || $filename === '..') {
             $filename = 'Document';
         }
