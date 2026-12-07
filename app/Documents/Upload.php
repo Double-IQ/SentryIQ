@@ -50,8 +50,11 @@ $tmpNames = is_array($uploaded['tmp_name']) ? $uploaded['tmp_name'] : [$uploaded
 $errors = is_array($uploaded['error']) ? $uploaded['error'] : [$uploaded['error']];
 $sizes = is_array($uploaded['size']) ? $uploaded['size'] : [$uploaded['size']];
 $finfo = new finfo(FILEINFO_MIME_TYPE);
-$reportedSizes = array_values($sizes);
-if (!DocumentUploadLimits::validBatch($reportedSizes)) { header('Location: documents.php?status=error'); exit; }
+$reportedSizes = [];
+foreach ($errors as $index => $uploadError) {
+    if ((int)$uploadError === UPLOAD_ERR_OK) $reportedSizes[] = (int)($sizes[$index] ?? 0);
+}
+if (!\\SentryIQCloud\\Documents\\DocumentUploadLimits::validBatch($reportedSizes)) { header('Location: documents.php?status=error'); exit; }
 $success = 0;
 $failed = 0;
 
@@ -59,7 +62,7 @@ foreach ($names as $i => $originalName) {
     $error = (int)($errors[$i] ?? UPLOAD_ERR_NO_FILE);
     $tmp = (string)($tmpNames[$i] ?? '');
     $size = (int)($sizes[$i] ?? 0);
-    if ($error !== UPLOAD_ERR_OK || $tmp === '' || !is_uploaded_file($tmp) || !DocumentUploadLimits::matchesActualSize($size, @filesize($tmp))) { $failed++; continue; }
+    if ($error !== UPLOAD_ERR_OK || $tmp === '' || !is_uploaded_file($tmp) || !\\SentryIQCloud\\Documents\\DocumentUploadLimits::matchesActualSize($size, @filesize($tmp))) { $failed++; continue; }
     $mime = (string)($finfo->file($tmp) ?: '');
     if (!isset($allowed[$mime])) { $failed++; continue; }
     $extension = $allowed[$mime];
