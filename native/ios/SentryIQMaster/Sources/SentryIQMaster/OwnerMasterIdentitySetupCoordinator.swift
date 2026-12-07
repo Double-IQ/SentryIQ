@@ -176,12 +176,12 @@ public final class OwnerMasterIdentitySetupCoordinator {
                 reservationID: reservationID,
                 proof: proof,
                 csrfToken: csrfToken
-            ) { [weak self] result in
+            ) { result in
                 switch result {
                 case .failure(let error):
                     completion(.failure(error))
                 case .success(let record):
-                    guard let self, self.activationReceiptMatches(record, setupResult: setupResult) else {
+                    guard self.activationReceiptMatches(record, setupResult: setupResult) else {
                         completion(.failure(SetupError.activationReceiptMismatch))
                         return
                     }
