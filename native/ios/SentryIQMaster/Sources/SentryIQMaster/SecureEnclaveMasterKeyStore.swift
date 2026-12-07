@@ -43,6 +43,20 @@ public struct MasterPublicKeySet: Codable, Equatable {
         case hardwareAssurance = "hardware_assurance"
     }
 
+    public var deviceKeysetDigest: String? {
+        guard let signingRaw = try? P256PublicKeyEncoding.rawRepresentation(fromSubjectPublicKeyInfoPEM: signing.publicKeyPEM),
+              let agreementRaw = try? P256PublicKeyEncoding.rawRepresentation(fromSubjectPublicKeyInfoPEM: keyAgreement.publicKeyPEM) else {
+            return nil
+        }
+        return MasterKeysetDigest.compute(
+            signingKeyID: signing.kid,
+            signingPublicKeyRaw: signingRaw,
+            agreementKeyID: keyAgreement.kid,
+            agreementPublicKeyRaw: agreementRaw,
+            hardwareAssurance: hardwareAssurance
+        )
+    }
+
     public init(
         signing: MasterPublicKeyDescriptor,
         keyAgreement: MasterPublicKeyDescriptor,
@@ -66,9 +80,28 @@ public final class SecureEnclaveMasterKeyStore {
     private static let processLock = NSLock()
     private let keychainService: String
     private let keychainAccount = "owner-master-keyset-v1"
+    private let setupMarkerAccount = "owner-master-keyset-setup-in-progress-v1"
 
     public init(keychainService: String = "co.bichet.sentryiq.master-companion") {
         self.keychainService = keychainService
+    }
+
+    /**
+     * Read-only lifecycle probe. An absent archive is distinct from a partial,
+     * corrupt, or unusable Secure Enclave identity. This never creates keys.
+     */
+    public func lifecycleKeysetStatus(context: LAContext? = nil) -> MasterKeysetStatus {
+        guard SecureEnclave.isAvailable else { return .incomplete }
+        Self.processLock.lock()
+        defer { Self.processLock.unlock() }
+        do {
+            if try hasSetupMarker() { return .incomplete }
+            guard let archive = try readArchive() else { return .absent }
+            _ = try publicKeySet(from: archive, context: context)
+            return .complete
+        } catch {
+            return .incomplete
+        }
     }
 
     /// Loads an existing device-bound master keyset. Missing or invalid state fails closed.
@@ -80,6 +113,7 @@ public final class SecureEnclaveMasterKeyStore {
         Self.processLock.lock()
         defer { Self.processLock.unlock() }
 
+        if try hasSetupMarker() { throw MasterKeyStoreError.incompleteKeyArchive }
         guard let archive = try readArchive() else {
             throw MasterKeyStoreError.incompleteKeyArchive
         }
@@ -89,7 +123,7 @@ public final class SecureEnclaveMasterKeyStore {
     /// Explicit first-run creation. The caller must only invoke this after the
     /// owner has approved initial master-device setup. It is never called by sign()
     /// or deriveKey(), so a missing key after restore/reinstall cannot auto-regenerate.
-    public func createInitialMasterKeyset(context: LAContext? = nil) throws -> MasterPublicKeySet {
+    func createInitialMasterKeyset(context: LAContext? = nil) throws -> MasterPublicKeySet {
         guard SecureEnclave.isAvailable else {
             throw MasterKeyStoreError.secureEnclaveUnavailable
         }
@@ -97,10 +131,14 @@ public final class SecureEnclaveMasterKeyStore {
         Self.processLock.lock()
         defer { Self.processLock.unlock() }
 
+        if try hasSetupMarker() { throw MasterKeyStoreError.incompleteKeyArchive }
         if let existing = try readArchive() {
             return try publicKeySet(from: existing, context: context)
         }
+        try writeSetupMarker()
 
+        // Leave the marker in place on every failure. A key may have been
+        // created in Secure Enclave even if the archive was never committed.
         let signing = try SecureEnclave.P256.Signing.PrivateKey(
             accessControl: makeAccessControl(),
             authenticationContext: context
@@ -114,7 +152,9 @@ public final class SecureEnclaveMasterKeyStore {
             agreementKey: agreement.dataRepresentation
         )
         let persisted = try saveOrLoadExisting(candidate)
-        return try publicKeySet(from: persisted, context: context)
+        let verified = try publicKeySet(from: persisted, context: context)
+        try clearSetupMarker()
+        return verified
     }
 
     private func publicKeySet(from archive: KeyArchive, context: LAContext?) throws -> MasterPublicKeySet {
@@ -132,12 +172,31 @@ public final class SecureEnclaveMasterKeyStore {
         )
     }
 
+    /// Produces a proof of possession for a server-issued first-run reservation.
+    /// Apple does not expose direct attestation of an arbitrary Secure Enclave key;
+    /// this signature proves possession only and must not be treated as hardware attestation.
+    public func proveReservationChallenge(
+        _ challenge: Data,
+        keyset: MasterPublicKeySet,
+        context: LAContext
+    ) throws -> Data {
+        guard challenge.count == 32, let digest = keyset.deviceKeysetDigest else {
+            throw MasterKeyStoreError.invalidPublicKey
+        }
+        let transcript = Data("SENTRYIQ-OWNER-IDENTITY-RESERVATION-PROOF-V1\n".utf8)
+            + challenge + Data(digest.utf8)
+        return try sign(transcript, context: context)
+    }
+
     /// Signs data with the non-exportable Secure Enclave signing key.
     /// Returned bytes are canonical ES256 JOSE r||s with low-S normalization.
     public func sign(_ message: Data, context: LAContext) throws -> Data {
+        Self.processLock.lock()
+        defer { Self.processLock.unlock() }
         guard SecureEnclave.isAvailable else {
             throw MasterKeyStoreError.secureEnclaveUnavailable
         }
+        if try hasSetupMarker() { throw MasterKeyStoreError.incompleteKeyArchive }
         guard let archive = try readArchive() else {
             throw MasterKeyStoreError.incompleteKeyArchive
         }
@@ -157,9 +216,12 @@ public final class SecureEnclaveMasterKeyStore {
         sharedInfo: Data,
         context: LAContext
     ) throws -> Data {
+        Self.processLock.lock()
+        defer { Self.processLock.unlock() }
         guard SecureEnclave.isAvailable else {
             throw MasterKeyStoreError.secureEnclaveUnavailable
         }
+        if try hasSetupMarker() { throw MasterKeyStoreError.incompleteKeyArchive }
         guard let archive = try readArchive() else {
             throw MasterKeyStoreError.incompleteKeyArchive
         }
@@ -194,13 +256,40 @@ public final class SecureEnclaveMasterKeyStore {
         return access
     }
 
-    private func baseQuery() -> [String: Any] {
+    private func baseQuery(account: String? = nil) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: keychainService,
-            kSecAttrAccount as String: keychainAccount,
+            kSecAttrAccount as String: account ?? keychainAccount,
             kSecUseDataProtectionKeychain as String: true
         ]
+    }
+
+    private func hasSetupMarker() throws -> Bool {
+        var query = baseQuery(account: setupMarkerAccount)
+        query[kSecReturnAttributes as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound { return false }
+        guard status == errSecSuccess else { throw MasterKeyStoreError.keychain(status) }
+        return true
+    }
+
+    private func writeSetupMarker() throws {
+        var query = baseQuery(account: setupMarkerAccount)
+        query[kSecValueData as String] = Data(UUID().uuidString.utf8)
+        query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly
+        query[kSecAttrSynchronizable as String] = false
+        let status = SecItemAdd(query as CFDictionary, nil)
+        guard status == errSecSuccess else { throw MasterKeyStoreError.keychain(status) }
+    }
+
+    private func clearSetupMarker() throws {
+        let status = SecItemDelete(baseQuery(account: setupMarkerAccount) as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw MasterKeyStoreError.keychain(status)
+        }
     }
 
     private func readArchive() throws -> KeyArchive? {
@@ -262,6 +351,41 @@ public final class SecureEnclaveMasterKeyStore {
     }
 }
 
+/// Cross-platform digest of the exact public master-keyset descriptor.
+public enum MasterKeysetDigest {
+    public static func compute(
+        signingKeyID: String,
+        signingPublicKeyRaw: Data,
+        agreementKeyID: String,
+        agreementPublicKeyRaw: Data,
+        hardwareAssurance: String
+    ) -> String {
+        precondition(signingPublicKeyRaw.count == 64 && agreementPublicKeyRaw.count == 64)
+        var transcript = Data("SENTRYIQ-MASTER-KEYSET-V1\n".utf8)
+        appendField(signingKeyID, to: &transcript)
+        appendField("ES256", to: &transcript)
+        appendField(signingPublicKeyRaw, to: &transcript)
+        appendField(agreementKeyID, to: &transcript)
+        appendField("ECDH-ES", to: &transcript)
+        appendField(agreementPublicKeyRaw, to: &transcript)
+        appendField(hardwareAssurance, to: &transcript)
+        return SHA256.hash(data: transcript).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func appendField(_ value: String, to data: inout Data) {
+        appendField(Data(value.utf8), to: &data)
+    }
+
+    private static func appendField(_ value: Data, to data: inout Data) {
+        let length = UInt32(value.count)
+        data.append(UInt8((length >> 24) & 255))
+        data.append(UInt8((length >> 16) & 255))
+        data.append(UInt8((length >> 8) & 255))
+        data.append(UInt8(length & 255))
+        data.append(value)
+    }
+}
+
 /// Encoding helpers shared by the iOS adapter and its deterministic unit tests.
 public enum P256PublicKeyEncoding {
     private static let subjectPublicKeyInfoPrefix = Data([
@@ -289,6 +413,23 @@ public enum P256PublicKeyEncoding {
         let digest = SHA256.hash(data: rawRepresentation)
         let hex = digest.map { String(format: "%02x", $0) }.joined()
         return "\(prefix)-\(hex)"
+    }
+
+    public static func subjectPublicKeyInfoDER(fromPEM pem: String) throws -> Data {
+        let body = pem
+            .replacingOccurrences(of: "-----BEGIN PUBLIC KEY-----", with: "")
+            .replacingOccurrences(of: "-----END PUBLIC KEY-----", with: "")
+            .components(separatedBy: .whitespacesAndNewlines).joined()
+        guard let der = Data(base64Encoded: body), der.count == 91,
+              der.prefix(subjectPublicKeyInfoPrefix.count) == subjectPublicKeyInfoPrefix,
+              der[subjectPublicKeyInfoPrefix.count] == 0x04 else {
+            throw MasterKeyStoreError.invalidPublicKey
+        }
+        return der
+    }
+
+    public static func rawRepresentation(fromSubjectPublicKeyInfoPEM pem: String) throws -> Data {
+        Data(try subjectPublicKeyInfoDER(fromPEM: pem).suffix(64))
     }
 
     public static func subjectPublicKeyInfoPEM(fromRawRepresentation raw: Data) throws -> String {

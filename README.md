@@ -21,6 +21,7 @@ SentryIQ brings several security-sensitive tasks together in a single self-hoste
 - **Security auditing** — record important authentication and vault security events for accountability and troubleshooting.
 - **Automatic session protection** — lock inactive vault sessions and require authentication again when appropriate.
 - **First-run secure installation** — initialize the protected runtime and encrypted vault storage during installation.
+- **Installable web app** — add SentryIQ to a supported device home screen while caching only an explicit set of public static assets; authenticated pages and private vault content are never cached.
 - **Built-in diagnostics** — provide diagnostic tooling to help verify deployment, storage, routing, assets, and runtime health.
 
 ---

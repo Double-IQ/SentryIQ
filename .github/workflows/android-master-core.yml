@@ -3,6 +3,10 @@ name: Android Master Adapter
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 on:
   pull_request:
     branches: [main]
@@ -36,6 +40,8 @@ jobs:
         run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018" bash native/tuf-core/scripts/build-android-libraries.sh
       - name: Build Android master adapter
         run: gradle --no-daemon --project-dir native/android/SentryIQMaster :master:assembleDebug
+      - name: Build Android companion application
+        run: gradle --no-daemon --project-dir native/android/SentryIQMaster :app:assembleDebug
 
       - name: Run Android master core unit tests
         run: gradle --no-daemon --project-dir native/android/SentryIQMaster :master:testDebugUnitTest

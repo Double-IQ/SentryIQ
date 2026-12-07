@@ -1,5 +1,8 @@
 RewriteEngine On
 
+# Ensure browsers recognise the installable web app manifest.
+AddType application/manifest+json .webmanifest
+
 <IfModule mod_headers.c>
     Header always set Strict-Transport-Security "max-age=31536000"
     Header always set X-Content-Type-Options "nosniff"

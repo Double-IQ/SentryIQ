@@ -3,7 +3,7 @@
 **Target:** `https://sentryiq.bichet.co.za`  
 **Hosting:** cPanel; no shell/SSH access confirmed.  
 **Deployment model:** clean installation from the reviewed GitHub release. The owner has explicitly declined to preserve or migrate the existing installation.  
-**Current status:** subdomain/TLS and the hosting capability to expose `SENTRYIQ_DATA_DIR` with the protected path permitted by `open_basedir` are owner-confirmed. The ability to expose `SENTRYIQ_INSTALL_TOKEN` to PHP has not yet been confirmed, and neither variable has passed a web-SAPI runtime check. Deployment is not started. No application files, runtime configuration, DNS, or production data have been changed by this plan.
+**Current status (2026-12-07):** the owner has explicitly authorised production deployment to this canonical origin. This authorises preparing and deploying the reviewed application, but does not authorise inventing or silently initialising production identity keys, master-device trust roots, or attestation policy. The subdomain/TLS and `SENTRYIQ_DATA_DIR`/`open_basedir` capabilities are owner-reported; `SENTRYIQ_INSTALL_TOKEN` exposure and both variables' web-SAPI behaviour still require a controlled host-side check. No deployment has yet been performed. No application files, runtime configuration, DNS, or production data have been changed by this plan.
 
 ## Scope and non-goals
 
