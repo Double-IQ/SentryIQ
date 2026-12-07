@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../app/Vault/RecordActionFieldLimits.php';
 
-use SentryIQ\Vault\\RecordActionFieldLimits;
+use SentryIQ\Vault\RecordActionFieldLimits;
 
 function recordActionFieldLimitsAssert(bool $condition, string $message): void
 {
