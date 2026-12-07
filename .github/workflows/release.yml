@@ -2,6 +2,11 @@ name: Build SentryIQ Release
 
 on:
   push:
+    branches:
+      - main
+    paths:
+      - 'VERSION'
+      - '.github/workflows/release.yml'
     tags:
       - 'v*.*.*'
 
@@ -12,22 +17,48 @@ permissions:
 
 jobs:
   release:
+    # A VERSION change on main creates the matching tag and builds the release
+    # in this same workflow run. Tag pushes remain supported for recovery.
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout release tag
+      - name: Checkout source commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Validate version
+      - name: Validate version and ensure release tag
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          TAG="${GITHUB_REF_NAME#v}"
           VERSION="$(tr -d '\r\n' < VERSION)"
-          test "$TAG" = "$VERSION"
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          TAG="v${VERSION}"
+
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            test "$GITHUB_REF_NAME" = "$TAG"
+          else
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+              TAG_SHA="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')"
+              test "$TAG_SHA" = "$GITHUB_SHA"
+            else
+              gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+                -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" >/dev/null
+            fi
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout immutable release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.release.outputs.tag }}
+          persist-credentials: false
+          fetch-depth: 0
 
       - name: Build release package and canonical inventory
         shell: bash
@@ -66,8 +97,6 @@ jobs:
           )
           TAG="v${VERSION}"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            # A tag may have been created through GitHub's draft-release UI.
-            # Reuse that release instead of failing on a duplicate tag name.
             gh release upload "$TAG" "${ASSETS[@]}" --clobber
             gh release edit "$TAG" --title "SentryIQ ${VERSION}" --draft=false
           else
