@@ -96,6 +96,26 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
         XCTAssertEqual(result.reservationProof, Data(repeating: 0xA5, count: 64))
     }
 
+    func testActivationProofCarriesServerVerifierContract() throws {
+        let keyStore = StubMasterIdentityKeyStore(status: .absent)
+        keyStore.returnsValidKeyset = true
+        let coordinator = OwnerMasterIdentitySetupCoordinator(testKeyStore: keyStore)
+        let token = coordinator.issueConfirmationTokenAfterOwnerAction()
+        let result = try coordinator.createAfterOwnerConfirmation(
+            token: token,
+            identityContinuity: .neverInitialized,
+            trustStateStore: emptyTrustStateStore(),
+            reservationChallenge: Data(repeating: 0x21, count: 32)
+        )
+        let proof = try coordinator.activationProof(for: result)
+        XCTAssertEqual(proof["proof_kind"] as? String, "ios-reservation-signature")
+        XCTAssertEqual(proof["signing_public_key_pem"] as? String, result.keyset.signing.publicKeyPEM)
+        XCTAssertEqual(proof["agreement_public_key_pem"] as? String, result.keyset.keyAgreement.publicKeyPEM)
+        XCTAssertEqual((proof["reservation_signature"] as? String)?.count, 86)
+        XCTAssertEqual(proof["hardware_assurance"] as? String, "secure-enclave")
+        XCTAssertEqual(proof["device_keyset_digest"] as? String, result.deviceKeysetDigest)
+    }
+
     func testCoordinatorRejectsCompleteIdentityBeforeCallingCreation() {
         let keyStore = StubMasterIdentityKeyStore(status: .complete)
         let coordinator = OwnerMasterIdentitySetupCoordinator(testKeyStore: keyStore)

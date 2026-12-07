@@ -139,6 +139,51 @@ public final class OwnerMasterIdentitySetupCoordinator {
         return try makeResult(keyset, reservationProof: proof)
     }
 
+    /// Produces the server activation request body for this exact reserved keyset.
+    /// The signature proves possession of the Secure Enclave signing key; it is not
+    /// Apple hardware attestation and the server must not infer attestation from it.
+    public func activationProof(for result: OwnerMasterIdentitySetupResult) throws -> [String: Any] {
+        guard let signature = result.reservationProof,
+              signature.count == 64,
+              result.keyset.hardwareAssurance == "secure-enclave",
+              result.deviceKeysetDigest.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil else {
+            throw SetupError.invalidPublicKeyMaterial
+        }
+        return [
+            "proof_kind": "ios-reservation-signature",
+            "signing_public_key_pem": result.keyset.signing.publicKeyPEM,
+            "agreement_public_key_pem": result.keyset.keyAgreement.publicKeyPEM,
+            "reservation_signature": Self.base64URL(signature),
+            "hardware_assurance": "secure-enclave",
+            "device_keyset_digest": result.deviceKeysetDigest
+        ]
+    }
+
+    /// An identity is ACTIVE only when the signed receipt matches both exact SPKIs
+    /// and the cross-platform keyset digest created by this setup result.
+    public func activationReceiptMatches(
+        _ record: VerifiedOwnerIdentityContinuityRecord,
+        setupResult: OwnerMasterIdentitySetupResult
+    ) -> Bool {
+        guard record.state == .active,
+              let activation = record.activation,
+              activation.signingSPKIHash == setupResult.signingSPKIFingerprint,
+              activation.agreementSPKIHash == setupResult.agreementSPKIFingerprint,
+              activation.keysetHash == setupResult.deviceKeysetDigest,
+              activation.assurance == "secure-enclave",
+              activation.activatedAt > 0 else {
+            return false
+        }
+        return true
+    }
+
+    private static func base64URL(_ data: Data) -> String {
+        data.base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+
     /// Pure lifecycle gate shared by the creation path and deterministic tests.
     /// A complete identity is never treated as a first-run opportunity.
     func validateKeysetStatusBeforeCreation(_ status: MasterKeysetStatus) throws {
