@@ -8,7 +8,7 @@ final class DocumentOriginalName
 {
     public static function normalize(string $name, string $extension): string
     {
-        $name = basename($name);
+        $name = basename(str_replace(chr(92), '/', $name));
         $name = preg_replace('/[\x00-\x1F\x7F]/', '', $name) ?? '';
         $name = trim($name, " .\t\n\r\0\x0B");
         if ($name === '') $name = 'Document.' . $extension;
