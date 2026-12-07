@@ -140,7 +140,11 @@ final class OwnerIdentityContinuityStore
             ];
             if (($record['state'] ?? null) === 'ACTIVE') {
                 $existing = $record['activation'] ?? null;
-                foreach (['signing_spki_sha256', 'agreement_spki_sha256', 'keyset_sha256', 'assurance', 'receipt_id'] as $field) {
+                // Proof verification is intentionally repeated before reaching this
+                // branch, and each verification may mint a fresh candidate receipt ID.
+                // Idempotency is therefore defined by the immutable keyset binding,
+                // not by the newly generated receipt identifier or retry timestamp.
+                foreach (['signing_spki_sha256', 'agreement_spki_sha256', 'keyset_sha256', 'assurance'] as $field) {
                     if (!is_array($existing) || !hash_equals((string)($existing[$field] ?? ''), (string)$activationRecord[$field])) {
                         throw new RuntimeException('Conflicting activation replay rejected.');
                     }
