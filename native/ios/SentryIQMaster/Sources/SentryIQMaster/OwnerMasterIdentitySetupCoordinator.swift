@@ -57,6 +57,7 @@ public final class OwnerMasterIdentitySetupCoordinator {
         case identityContinuityNotEstablished
         case trustStateAlreadyExists
         case invalidPublicKeyMaterial
+        case activationReceiptMismatch
     }
 
     private let keyStore: any OwnerMasterIdentityKeyStore
@@ -157,6 +158,39 @@ public final class OwnerMasterIdentitySetupCoordinator {
             "hardware_assurance": "secure-enclave",
             "device_keyset_digest": result.deviceKeysetDigest
         ]
+    }
+
+    /// Submits the setup proof and returns success only after the HTTP client has
+    /// verified the signed server envelope and this coordinator has matched its
+    /// ACTIVE receipt to the exact keyset produced by this ceremony.
+    public func activate(
+        setupResult: OwnerMasterIdentitySetupResult,
+        reservationID: String,
+        csrfToken: String,
+        continuityClient: OwnerIdentityContinuityHTTPClient,
+        completion: @escaping (Result<VerifiedOwnerIdentityContinuityRecord, Error>) -> Void
+    ) {
+        do {
+            let proof = try activationProof(for: setupResult)
+            continuityClient.activate(
+                reservationID: reservationID,
+                proof: proof,
+                csrfToken: csrfToken
+            ) { [weak self] result in
+                switch result {
+                case .failure(let error):
+                    completion(.failure(error))
+                case .success(let record):
+                    guard let self, self.activationReceiptMatches(record, setupResult: setupResult) else {
+                        completion(.failure(SetupError.activationReceiptMismatch))
+                        return
+                    }
+                    completion(.success(record))
+                }
+            }
+        } catch {
+            completion(.failure(error))
+        }
     }
 
     /// An identity is ACTIVE only when the signed receipt matches both exact SPKIs
