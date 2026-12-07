@@ -33,7 +33,7 @@
         if (nav) { const target = nav.getAttribute('data-sentryiq-nav'); if (target) window.location.assign(target); return; }
         const action = event.target.closest('[data-vault-action]');
         if (action && action.getAttribute('data-vault-action') === 'copy-secret') {
-            if (typeof window.copyVaultString === 'function') window.copyVaultString(action, action.textContent);
+            if (typeof window.copyVaultString === 'function') window.copyVaultString(action, action.value !== undefined ? action.value : action.textContent);
             return;
         }
         if (action && action.getAttribute('data-vault-action') === 'return-to-list') {
