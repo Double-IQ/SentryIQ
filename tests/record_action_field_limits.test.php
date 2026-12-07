@@ -11,6 +11,10 @@ function recordActionFieldLimitsAssert(bool $condition, string $message): void
     if (!$condition) throw new RuntimeException($message);
 }
 
+recordActionFieldLimitsAssert(RecordActionFieldLimits::validEntryId(str_repeat('a', 32)), 'Canonical 32-character hex record ID should pass.');
+recordActionFieldLimitsAssert(!RecordActionFieldLimits::validEntryId('sys_config_node'), 'System configuration IDs must not be accepted for record actions.');
+recordActionFieldLimitsAssert(!RecordActionFieldLimits::validEntryId(str_repeat('a', 31)), 'Short record IDs must fail.');
+
 $values = [str_repeat('L', 200), str_repeat('u', 512), str_repeat('p', 4096), str_repeat('x', 2048), str_repeat('n', 10000), str_repeat('c', 50), str_repeat('f', 100)];
 recordActionFieldLimitsAssert(RecordActionFieldLimits::valid(...$values), 'Maximum accepted lengths should pass.');
 $values[0] .= 'L';
