@@ -172,3 +172,16 @@ The Android companion now submits this proof to the authenticated activation end
 The iOS setup coordinator now exports the server activation proof using the exact PHP verifier contract: `proof_kind=ios-reservation-signature`, the two role-specific public SPKI PEMs, the ES256 JOSE signature over the reservation challenge and keyset digest, and the explicit `secure-enclave` assurance declaration. This is proof of possession only; it is not Apple attestation of an arbitrary Secure Enclave key.
 
 The coordinator also provides a single activation method that submits the proof through the authenticated continuity HTTP client. That client verifies the signed envelope, owner binding, freshness and monotonic sequence before the coordinator accepts success. The coordinator then requires the signed ACTIVE receipt to match both SPKI fingerprints, the keyset digest and the Secure Enclave assurance of the exact setup result. A mismatch is an activation failure, not a partially trusted identity. The library API is ready for the consuming iOS app; no consuming iOS application target is currently present in this repository, so the final owner-facing UI hookup remains outstanding.
+
+
+### Android activation proof wire shape
+
+The Android client sends both certificate paths under the server callback's top-level `proof.attestation_chains` member:
+
+- `attestation_chains.signing[]`: base64url-encoded DER certificates for the signing key
+- `attestation_chains.agreement[]`: base64url-encoded DER certificates for the agreement key
+- `proof_kind`: `android-key-attestation`
+- `signing_public_key_pem` and `agreement_public_key_pem`: exact leaf public keys
+- `platform_evidence`: a duplicate, explicitly versioned evidence envelope for future policy evolution
+
+The server-side `verify_platform_identity_evidence` callback receives this structure unchanged. It must independently decode and validate each X.509 path to an operator-provisioned Android attestation root, require the Android Key Attestation extension, match the attestation challenge in both leaf certificates to the exact reserved 32-byte challenge, match each leaf public key to its corresponding submitted SPKI, and enforce the provisioned application identity, verified-boot, device-lock and patch-level policy. It must return the assurance actually established by those checks; it must not trust `hardware_assurance`, `reported_hardware_assurance`, or `device_keyset_digest` supplied by the client. The client additionally checks that the signed ACTIVE receipt's assurance equals its local Keystore tier.
