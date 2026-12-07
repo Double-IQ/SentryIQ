@@ -12,6 +12,7 @@ $config = is_file($configFile) ? require $configFile : [];
 $dataDir = is_array($config) ? rtrim((string)($config['data_dir'] ?? ''), '/') : '';
 if ($dataDir === '' || !is_file($dataDir . '/vault_engine.php')) { http_response_code(503); exit('SentryIQ secure runtime is unavailable.'); }
 require_once $dataDir . '/vault_engine.php';
+require_once dirname(__DIR__) . '/Vault/RecordFieldLimits.php';
 require_once $dataDir . '/vault_icon_cache.php';
 
 function vault_action_diagnostic(string $stage, array $details = []): void
@@ -41,18 +42,6 @@ function save_passwords(array $records): bool
     }
 }
 
-
-function vault_action_record_fields_within_limits(string $label, string $username, string $password, string $url, string $notes, string $category, string $folder): bool
-{
-    $length = static fn(string $value): int => function_exists('mb_strlen') ? mb_strlen($value, 'UTF-8') : strlen($value);
-    return $label !== '' && $length($label) <= 200
-        && $length($username) <= 512
-        && $password !== '' && strlen($password) <= 4096
-        && strlen($url) <= 2048
-        && $length($notes) <= 10000
-        && $length($category) <= 50
-        && $length($folder) <= 100;
-}
 
 function vault_action_folder_for_category(array $passwords, string $category, string $folder): string
 {
