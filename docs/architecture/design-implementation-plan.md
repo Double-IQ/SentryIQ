@@ -370,3 +370,6 @@ The active record edit/delete form posts to `record_actions.php`, whose edit han
 ## 2026-12-07 Dedicated record edit field-size validation
 
 The dedicated `record_actions.php` edit path now applies the same explicit bounds as the vault add/edit action: label 200 characters, username 512, password 4096 bytes, URL 2048 bytes, notes 10000 characters, category 50, and folder 100. Validation occurs before encrypted record persistence; oversized submissions fail closed with the existing error redirect. Added a shared `RecordActionFieldLimits` validator, boundary regression tests, and Gallery Security CI coverage. This PR is stacked on the record-action category/folder validation change so that canonical name validation remains included.
+
+
+Follow-up hardening on the dedicated record edit route also validates entry identifiers as exactly 32 lowercase hexadecimal characters before edit or delete lookup. Regression tests reject malformed IDs and reserved system-config identifiers. This matches the generated vault-record ID format and prevents record action endpoints from accepting malformed/reserved identifiers.
