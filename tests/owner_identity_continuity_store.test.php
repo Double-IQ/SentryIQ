@@ -134,8 +134,10 @@ continuityAssert(is_array($signingDetails) && is_array($agreementDetails), 'P-25
 $signingPem = $signingDetails['key'];
 $agreementPem = $agreementDetails['key'];
 $challenge = base64_decode(strtr($proofReservation['reservation']['challenge'] . str_repeat('=', (4 - strlen($proofReservation['reservation']['challenge']) % 4) % 4), '-_', '+/'), true);
-$signingRaw = $signingDetails['ec']['x'] . $signingDetails['ec']['y'];
-$agreementRaw = $agreementDetails['ec']['x'] . $agreementDetails['ec']['y'];
+$signingRaw = str_pad($signingDetails['ec']['x'], 32, "\0", STR_PAD_LEFT)
+    . str_pad($signingDetails['ec']['y'], 32, "\0", STR_PAD_LEFT);
+$agreementRaw = str_pad($agreementDetails['ec']['x'], 32, "\0", STR_PAD_LEFT)
+    . str_pad($agreementDetails['ec']['y'], 32, "\0", STR_PAD_LEFT);
 $signingKid = 'master-signing-' . hash('sha256', $signingRaw);
 $agreementKid = 'master-key-agreement-' . hash('sha256', $agreementRaw);
 $keysetTranscript = "SENTRYIQ-MASTER-KEYSET-V1\n";
