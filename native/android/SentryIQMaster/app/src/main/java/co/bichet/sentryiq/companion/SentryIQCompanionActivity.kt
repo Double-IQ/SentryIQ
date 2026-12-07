@@ -360,7 +360,8 @@ class SentryIQCompanionActivity : FragmentActivity() {
     ): Boolean =
         record.activationKeysetDigest == keyset.deviceKeysetDigest &&
             record.activationSigningSpkiSha256 == spkiFingerprint(keyset.signing.publicKeyPem) &&
-            record.activationAgreementSpkiSha256 == spkiFingerprint(keyset.keyAgreement.publicKeyPem)
+            record.activationAgreementSpkiSha256 == spkiFingerprint(keyset.keyAgreement.publicKeyPem) &&
+            record.activationAssurance == keyset.hardwareAssurance
 
     private fun activateReservedIdentity(
         keyset: co.bichet.sentryiq.master.AndroidKeystoreMasterKeyStore.PublicKeySet,
