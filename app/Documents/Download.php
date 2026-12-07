@@ -6,7 +6,9 @@ require_once dirname(__DIR__, 2) . '/security_bootstrap.php';
 sentryiq_security_bootstrap();
 sentryiq_require_auth();
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStore.php';
+require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentDownloadHeaders.php';
 use SentryIQCloud\Documents\DocumentStore;
+use SentryIQCloud\Documents\DocumentDownloadHeaders;
 
 $configFile = dirname(__DIR__, 2) . '/sentryiq_config.php';
 $config = is_file($configFile) ? require $configFile : null;
@@ -30,7 +32,6 @@ if ($filename === '' || !preg_match('/^[a-f0-9]{32}\.[a-z0-9]+$/', $filename) ||
 
 $mime = (string)($metadata['mime'] ?? 'application/octet-stream');
 $downloadName = (string)($metadata['original_name'] ?? 'Document');
-$downloadName = preg_replace('/[\x00-\x1F\x7F]+/', '', $downloadName) ?: 'Document';
 $disposition = in_array($mime, ['application/pdf', 'text/plain', 'text/csv'], true) ? 'inline' : 'attachment';
 
 $encrypted = @file_get_contents($path);
@@ -43,7 +44,7 @@ if ($contents === false) {
 
 header('Content-Type: ' . $mime);
 header('Content-Length: ' . (string)strlen($contents));
-header('Content-Disposition: ' . $disposition . '; filename="' . addcslashes($downloadName, "\\\"") . '"');
+header('Content-Disposition: ' . DocumentDownloadHeaders::contentDisposition($disposition, $downloadName));
 header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
 echo $contents;
