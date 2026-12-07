@@ -43,6 +43,9 @@ jobs:
             php -l "$file"
           done < <(find . -type f -name '*.php' -not -path './.git/*' -print0)
 
+      - name: Test one-time PHP deployment preflight
+        run: php tests/deployment_preflight.test.php
+
       - name: Test post-install diagnostic access controls
         run: php tests/post_install_diagnostic_access.test.php
 
