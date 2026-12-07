@@ -41,6 +41,21 @@ function save_passwords(array $records): bool
     }
 }
 
+
+function vault_action_canonical_category(array $records, string $category): string
+{
+    $key = function_exists('mb_strtolower') ? mb_strtolower(trim($category), 'UTF-8') : strtolower(trim($category));
+    foreach ($records as $entry) {
+        if (($entry['type'] ?? '') !== 'system_config' || !is_array($entry['categories'] ?? null)) continue;
+        foreach ($entry['categories'] as $stored) {
+            $stored = trim((string)$stored);
+            $storedKey = function_exists('mb_strtolower') ? mb_strtolower($stored, 'UTF-8') : strtolower($stored);
+            if ($stored !== '' && $storedKey === $key) return $stored;
+        }
+    }
+    return '';
+}
+
 function vault_action_folder_for_category(array $passwords, string $category, string $folder): string
 {
     $category = trim($category);
@@ -96,9 +111,8 @@ if ($action === 'add') {
     $notes = trim((string)($_POST['notes'] ?? ''));
     $category = trim((string)($_POST['category'] ?? ''));
     $folder = trim((string)($_POST['folder'] ?? '')); $folderContext = trim((string)($_POST['vault_folder_context'] ?? '')); if ($folder === '' && $folderContext !== '') $folder = $folderContext;
-    $validCategories = [];
-    foreach ($passwords as $entry) if (($entry['type'] ?? '') === 'system_config' && is_array($entry['categories'] ?? null)) $validCategories = array_values(array_filter(array_map('strval', $entry['categories'])));
-    if ($category === '' || !in_array($category, $validCategories, true)) { header('Location: index.php?status=error&pane=add'); exit; }
+    $category = vault_action_canonical_category($passwords, $category);
+    if ($category === '') { header('Location: index.php?status=error&pane=add'); exit; }
     if ($folder !== '') { $folder = vault_action_folder_for_category($passwords, $category, $folder); if ($folder === '') { header('Location: index.php?status=error&pane=add'); exit; } }
 
     $url = $rawUrl === '' ? '' : vault_validate_url($rawUrl);
@@ -120,8 +134,15 @@ if ($action === 'edit') {
     if ($entryId !== '' && $label !== '' && $password !== '') {
         foreach ($passwords as $index => $item) {
             if (($item['id'] ?? '') !== $entryId) continue; $found = true; $oldUrl = (string)($item['url'] ?? ''); $newUrl = $rawUrl === '' ? $oldUrl : vault_validate_url($rawUrl); if ($newUrl === false) { header('Location: index.php?status=error&pane=view'); exit; }
-            $validCategories=[]; foreach ($passwords as $entry) if (($entry['type'] ?? '') === 'system_config' && is_array($entry['categories'] ?? null)) $validCategories=array_values(array_filter(array_map('strval',$entry['categories']))); if ($category !== '' && !in_array($category,$validCategories,true)) $category='';
-            if ($category === '') $folder = ''; elseif ($folder !== '') { $folder = vault_action_folder_for_category($passwords, $category, $folder); if ($folder === '') $folder = ''; }
+            if ($category !== '') {
+                $category = vault_action_canonical_category($passwords, $category);
+                if ($category === '') { header('Location: index.php?status=error&pane=view'); exit; }
+            }
+            if ($category === '') $folder = '';
+            elseif ($folder !== '') {
+                $folder = vault_action_folder_for_category($passwords, $category, $folder);
+                if ($folder === '') { header('Location: index.php?status=error&pane=view'); exit; }
+            }
             $passwords[$index]['label']=$label; $passwords[$index]['category']=$category; $passwords[$index]['folder']=$folder; $passwords[$index]['username']=$username; $passwords[$index]['password']=$password; $passwords[$index]['url']=$newUrl; $passwords[$index]['notes']=$notes;
             if ($newUrl !== $oldUrl) { $oldIcon=(string)($item['icon_path'] ?? ''); if ($oldIcon!=='' && is_file($oldIcon) && str_starts_with($oldIcon,SENTRYIQ_DATA_DIR.'/vault_icons/')) @unlink($oldIcon); $icon=['icon_type'=>null,'icon_path'=>null,'icon_source'=>null,'icon_fetched_at'=>null]; if ($newUrl!=='') $icon=cache_vault_icon($newUrl,$entryId); $passwords[$index]['icon_type']=$icon['icon_type']; $passwords[$index]['icon_path']=$icon['icon_path']; $passwords[$index]['icon_source']=$icon['icon_source']; $passwords[$index]['icon_fetched_at']=$icon['icon_fetched_at']; }
             $passwords[$index]['updated_at']=date('c'); break;
