@@ -43,7 +43,7 @@ jobs:
             test "$GITHUB_REF_NAME" = "$TAG"
           else
             if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
-              TAG_SHA="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')"
+              TAG_SHA="$(git rev-parse "$TAG^{commit}")"
               test "$TAG_SHA" = "$GITHUB_SHA"
             else
               gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
@@ -67,7 +67,7 @@ jobs:
           VERSION="$(tr -d '\r\n' < VERSION)"
           bash scripts/build-release-package.sh \
             "$VERSION" "$GITHUB_SHA" "$GITHUB_REPOSITORY" "1345956206" \
-            ".github/workflows/release.yml" "$GITHUB_REF_NAME" "release-output"
+            ".github/workflows/release.yml" "${{ steps.release.outputs.tag }}" "release-output"
 
       - name: Test canonical release manifest builder
         run: python3 tests/build_release_manifest.test.py
