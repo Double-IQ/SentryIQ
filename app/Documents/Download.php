@@ -6,7 +6,9 @@ require_once dirname(__DIR__, 2) . '/security_bootstrap.php';
 sentryiq_security_bootstrap();
 sentryiq_require_auth();
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStore.php';
+require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStoragePaths.php';
 use SentryIQCloud\Documents\DocumentStore;
+use SentryIQCloud\Documents\DocumentStoragePaths;
 
 $configFile = dirname(__DIR__, 2) . '/sentryiq_config.php';
 $config = is_file($configFile) ? require $configFile : null;
@@ -21,11 +23,17 @@ if (!is_string($masterKey) || strlen($masterKey) !== 32) { http_response_code(40
 
 $id = (string)($_GET['id'] ?? '');
 if (!preg_match('/^[a-f0-9]{32}$/', $id)) { http_response_code(404); exit('Document not found.'); }
-$store = new DocumentStore($dataDir . '/documents/metadata.json');
+try {
+    $filesDir = DocumentStoragePaths::filesDirectory($dataDir);
+    $store = new DocumentStore(dirname($filesDir) . '/metadata.json');
+} catch (Throwable) {
+    http_response_code(503);
+    exit('Document storage is unavailable.');
+}
 $metadata = $store->all()[$id] ?? null;
 if (!is_array($metadata)) { http_response_code(404); exit('Document not found.'); }
 $filename = (string)($metadata['filename'] ?? '');
-$path = $dataDir . '/documents/files/' . $filename;
+$path = $filesDir . '/' . $filename;
 if ($filename === '' || !preg_match('/^[a-f0-9]{32}\.[a-z0-9]+$/', $filename) || !is_file($path) || is_link($path)) { http_response_code(404); exit('Document not found.'); }
 
 $mime = (string)($metadata['mime'] ?? 'application/octet-stream');
