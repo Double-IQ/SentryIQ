@@ -69,3 +69,6 @@ jobs:
 
       - name: Test authenticated session expiry and lock/sign-out invalidation
         run: php tests/authenticated_session_expiry.test.php
+
+      - name: Test privacy-safe installable PWA shell
+        run: php tests/pwa_shell.test.php

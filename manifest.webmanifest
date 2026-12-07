@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "SentryIQ Secure Vault",
+  "short_name": "SentryIQ",
+  "description": "Private credentials, documents and images under your control.",
+  "start_url": "./index.php",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101827",
+  "theme_color": "#101827",
+  "icons": [
+    {
+      "src": "./assets/images/sentryiq-icon.png",
+      "sizes": "any",
+      "type": "image/png"
+    }
+  ]
+}
