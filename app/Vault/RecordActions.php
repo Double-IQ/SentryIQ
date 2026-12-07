@@ -26,14 +26,13 @@ function record_action_save_passwords(array $records): bool
 }
 $action=(string)($_POST['action']??''); $passwords=load_passwords(); if($passwords===false){sentryiq_lock_vault();http_response_code(503);exit('Vault unavailable.');}
 require_once __DIR__ . '/RecordActionNames.php';
-use SentryIQ\Vault\RecordActionNames;
 $entryId=trim((string)($_POST['entry_id']??''));
 if($action==='edit'){
     $label=trim((string)($_POST['label']??''));$username=trim((string)($_POST['username']??''));$password=(string)($_POST['password']??'');$rawUrl=trim((string)($_POST['url']??''));$notes=trim((string)($_POST['notes']??''));$category=trim((string)($_POST['category']??''));$folder=trim((string)($_POST['folder']??''));$found=false;
-    $category = RecordActionNames::category($passwords, $category);
+    $category = \SentryIQ\Vault\RecordActionNames::category($passwords, $category);
     if ($category === '') { header('Location: index.php?status=error&pane=view'); exit; }
     if ($folder !== '') {
-        $folder = RecordActionNames::folder($passwords, $category, $folder);
+        $folder = \SentryIQ\Vault\RecordActionNames::folder($passwords, $category, $folder);
         if ($folder === '') { header('Location: index.php?status=error&pane=view'); exit; }
     }
     if($entryId!==''&&$label!==''&&$password!==''){
