@@ -1,0 +1,188 @@
+name: Automated SentryIQ Release from main
+
+on:
+  workflow_run:
+    workflows:
+      - PHP Syntax Check
+      - Phase 3.1 Bootstrap Security Tests
+      - Release Manifest Tests
+      - Gallery Security Checks
+      - PHP JCS Candidate Qualification
+      - Legacy Integrity Node Regression Tests (No Deployment)
+      - Legacy Native Sigstore Verifier Regression Tests (No Deployment)
+      - Native TUF Core
+    types:
+      - completed
+    branches:
+      - main
+
+permissions:
+  contents: write
+  actions: read
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: sentryiq-production-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the exact commit that passed CI
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Confirm tested commit is still main
+        id: target
+        env:
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          MAIN_SHA="$(git rev-parse origin/main)"
+          if [[ "$TARGET_SHA" != "$MAIN_SHA" ]]; then
+            echo "Main has moved to $MAIN_SHA; skipping release of older tested commit $TARGET_SHA."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+
+      - name: Require every web-release qualification workflow to pass
+        if: steps.target.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run list --commit "$TARGET_SHA" --limit 100 \
+            --json name,conclusion,headBranch > /tmp/sentryiq-runs.json
+
+          required=(
+            "PHP Syntax Check"
+            "Phase 3.1 Bootstrap Security Tests"
+            "Release Manifest Tests"
+            "Gallery Security Checks"
+            "PHP JCS Candidate Qualification"
+            "Legacy Integrity Node Regression Tests (No Deployment)"
+            "Legacy Native Sigstore Verifier Regression Tests (No Deployment)"
+            "Native TUF Core"
+          )
+
+          for name in "${required[@]}"; do
+            state="$(jq -r --arg name "$name" '
+              [.[] | select(.name == $name and .headBranch == "main")] |
+              if length == 0 then "missing"
+              elif any(.[]; .conclusion == "success") then "success"
+              else "failed"
+              end
+            ' /tmp/sentryiq-runs.json)"
+            if [[ "$state" == "missing" ]]; then
+              echo "Waiting for required workflow to finish: $name"
+              exit 0
+            fi
+            if [[ "$state" != "success" ]]; then
+              echo "Required workflow did not pass: $name"
+              exit 1
+            fi
+          done
+
+      - name: Validate release version and calculate tag
+        if: steps.target.outputs.publish == 'true'
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '\r\n' < VERSION)"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          TAG="v$VERSION"
+
+          LATEST_TAG="$(gh release list --limit 100 --json tagName,isDraft,isPrerelease \
+            --jq '.[] | select(.isDraft == false and .isPrerelease == false) | .tagName' \
+            | grep -E '^v[0-9]+[.][0-9]+[.][0-9]+$' | sort -V | tail -n 1 || true)"
+          if [[ -n "$LATEST_TAG" ]] && [[ "$(printf '%s\n' "$LATEST_TAG" "$TAG" | sort -V | tail -n 1)" != "$TAG" ]]; then
+            echo "VERSION $TAG is not newer than latest release $LATEST_TAG."
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "Release tag $TAG already exists; refusing to overwrite it."
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build release package and canonical inventory
+        if: steps.target.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/build-release-package.sh \
+            "$VERSION" "$TARGET_SHA" "$GITHUB_REPOSITORY" "1345956206" \
+            ".github/workflows/release.yml" "$TARGET_SHA" "release-output"
+
+      - name: Test canonical release manifest builder
+        if: steps.target.outputs.publish == 'true'
+        run: python3 tests/build_release_manifest.test.py
+
+      - name: Validate complete release package
+        if: steps.target.outputs.publish == 'true'
+        run: python3 tests/release_package.test.py --dist release-output --version "${{ steps.version.outputs.version }}"
+
+      - name: Attest release package and inventory manifest provenance
+        if: steps.target.outputs.publish == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release-output/sentryiq-*.zip
+            release-output/release-manifest.json
+
+      - name: Create tag and publish GitHub release
+        if: steps.target.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASSETS=(
+            "release-output/sentryiq-${RELEASE_TAG#v}.zip"
+            "release-output/sentryiq-${RELEASE_TAG#v}.zip.sha256"
+            "release-output/release-manifest.json"
+            "release-output/release-manifest.json.sha256"
+          )
+          gh release create "$RELEASE_TAG" "${ASSETS[@]}" \
+            --target "${{ github.event.workflow_run.head_sha }}" \
+            --title "SentryIQ $RELEASE_TAG" --generate-notes
+
+      - name: Verify all release assets are attached
+        if: steps.target.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          EXPECTED=(
+            "sentryiq-${RELEASE_TAG#v}.zip"
+            "sentryiq-${RELEASE_TAG#v}.zip.sha256"
+            "release-manifest.json"
+            "release-manifest.json.sha256"
+          )
+          ACTUAL="$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')"
+          for asset in "${EXPECTED[@]}"; do
+            grep -Fxq "$asset" <<< "$ACTUAL"
+          done
