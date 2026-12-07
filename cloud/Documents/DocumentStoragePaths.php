@@ -48,6 +48,15 @@ final class DocumentStoragePaths
         if ($real === false || $real !== $path || is_link($path)) {
             throw new RuntimeException('Private document directory path is not canonical.');
         }
-        @chmod($path, 0700);
+        if (!@chmod($path, 0700)) {
+            $permissions = @fileperms($path);
+            if (!is_int($permissions) || (($permissions & 0077) !== 0)) {
+                throw new RuntimeException('Private document directory permissions must be owner-only.');
+            }
+        }
+        $permissions = @fileperms($path);
+        if (!is_int($permissions) || (($permissions & 0077) !== 0)) {
+            throw new RuntimeException('Private document directory permissions must be owner-only.');
+        }
     }
 }
