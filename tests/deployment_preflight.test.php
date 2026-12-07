@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../app/Security/DeploymentPreflight.php';
+define('SENTRYIQ_PREFLIGHT_TEST', true);
+require_once __DIR__ . '/../diagnostics/deployment_preflight.php';
 
 function deploymentPreflightAssert(bool $condition, string $message): void
 {
@@ -26,13 +27,9 @@ try {
     deploymentPreflightAssert(!$wrongToken['owner_token'], 'A mismatched owner token must be rejected.');
 
     $passed = sentryiq_run_deployment_preflight($server, $token, $token, $docroot);
-    deploymentPreflightAssert($passed['https'], 'HTTPS must be detected.');
-    deploymentPreflightAssert($passed['document_root'], 'The canonical document root must pass.');
-    deploymentPreflightAssert($passed['owner_token'], 'The valid owner token must pass.');
-    deploymentPreflightAssert($passed['storage_path'], 'The private sibling directory must pass.');
-    deploymentPreflightAssert($passed['storage_permissions'], 'Private storage must be mode 0700.');
-    deploymentPreflightAssert($passed['private_write_read_delete'], 'PHP must write, read, and delete a probe.');
-    deploymentPreflightAssert($passed['one_time_claim'], 'The one-time claim must be created.');
+    foreach (['https', 'document_root', 'owner_token', 'storage_path', 'storage_permissions', 'private_write_read_delete', 'one_time_claim'] as $key) {
+        deploymentPreflightAssert($passed[$key], 'Expected preflight check to pass: ' . $key);
+    }
     deploymentPreflightAssert(is_file($private . '/.sentryiq-deployment-preflight-completed'), 'The replay marker must persist.');
 
     $replay = sentryiq_run_deployment_preflight($server, $token, $token, $docroot);
