@@ -89,7 +89,7 @@
         var cards = Array.prototype.slice.call(grid.querySelectorAll('[data-vault-record]'));
         function normalize(value) {
             var text = String(value || '').toLocaleLowerCase();
-            return typeof text.normalize === 'function' ? text.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '') : text;
+            return typeof text.normalize === 'function' ? text.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : text;
         }
         function filter() {
             var query = normalize(input.value.trim());
