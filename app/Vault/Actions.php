@@ -41,6 +41,19 @@ function save_passwords(array $records): bool
     }
 }
 
+
+function vault_action_record_fields_within_limits(string $label, string $username, string $password, string $url, string $notes, string $category, string $folder): bool
+{
+    $length = static fn(string $value): int => function_exists('mb_strlen') ? mb_strlen($value, 'UTF-8') : strlen($value);
+    return $label !== '' && $length($label) <= 200
+        && $length($username) <= 512
+        && $password !== '' && strlen($password) <= 4096
+        && strlen($url) <= 2048
+        && $length($notes) <= 10000
+        && $length($category) <= 50
+        && $length($folder) <= 100;
+}
+
 function vault_action_folder_for_category(array $passwords, string $category, string $folder): string
 {
     $category = trim($category);
@@ -102,7 +115,7 @@ if ($action === 'add') {
     if ($folder !== '') { $folder = vault_action_folder_for_category($passwords, $category, $folder); if ($folder === '') { header('Location: index.php?status=error&pane=add'); exit; } }
 
     $url = $rawUrl === '' ? '' : vault_validate_url($rawUrl);
-    if ($label === '' || $password === '' || $url === false) { header('Location: index.php?status=error&pane=add'); exit; }
+    if ($url === false || !vault_action_record_fields_within_limits($label, $username, $password, $url, $notes, $category, $folder)) { header('Location: index.php?status=error&pane=add'); exit; }
 
     $entryId = bin2hex(random_bytes(16));
     $icon = ['icon_type'=>null,'icon_path'=>null,'icon_source'=>null,'icon_fetched_at'=>null];
@@ -117,7 +130,7 @@ if ($action === 'add') {
 
 if ($action === 'edit') {
     $entryId = trim((string)($_POST['entry_id'] ?? '')); $label = trim((string)($_POST['label'] ?? '')); $username = trim((string)($_POST['username'] ?? '')); $password = (string)($_POST['password'] ?? ''); $rawUrl = trim((string)($_POST['url'] ?? '')); $notes = trim((string)($_POST['notes'] ?? '')); $category = trim((string)($_POST['category'] ?? '')); $folder = trim((string)($_POST['folder'] ?? '')); $found = false;
-    if ($entryId !== '' && $label !== '' && $password !== '') {
+    if ($entryId !== '' && preg_match('/^[a-f0-9]{32}$/', $entryId) && vault_action_record_fields_within_limits($label, $username, $password, $rawUrl, $notes, $category, $folder)) {
         foreach ($passwords as $index => $item) {
             if (($item['id'] ?? '') !== $entryId) continue; $found = true; $oldUrl = (string)($item['url'] ?? ''); $newUrl = $rawUrl === '' ? $oldUrl : vault_validate_url($rawUrl); if ($newUrl === false) { header('Location: index.php?status=error&pane=view'); exit; }
             $validCategories=[]; foreach ($passwords as $entry) if (($entry['type'] ?? '') === 'system_config' && is_array($entry['categories'] ?? null)) $validCategories=array_values(array_filter(array_map('strval',$entry['categories']))); if ($category !== '' && !in_array($category,$validCategories,true)) $category='';
