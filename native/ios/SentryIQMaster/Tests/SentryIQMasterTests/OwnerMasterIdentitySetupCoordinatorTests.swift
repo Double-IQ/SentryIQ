@@ -116,6 +116,54 @@ final class OwnerMasterIdentitySetupCoordinatorTests: XCTestCase {
         XCTAssertEqual(proof["device_keyset_digest"] as? String, result.deviceKeysetDigest)
     }
 
+    func testSignedActiveReceiptMustMatchBothPublicKeysAndKeysetDigest() throws {
+        let keyStore = StubMasterIdentityKeyStore(status: .absent)
+        keyStore.returnsValidKeyset = true
+        let coordinator = OwnerMasterIdentitySetupCoordinator(testKeyStore: keyStore)
+        let token = coordinator.issueConfirmationTokenAfterOwnerAction()
+        let result = try coordinator.createAfterOwnerConfirmation(
+            token: token,
+            identityContinuity: .neverInitialized,
+            trustStateStore: emptyTrustStateStore(),
+            reservationChallenge: Data(repeating: 0x31, count: 32)
+        )
+        let payload: [String: Any] = [
+            "protocol": "SENTRYIQ-OWNER-IDENTITY-CONTINUITY-V1",
+            "owner_id": "owner-1",
+            "state": "ACTIVE",
+            "sequence": 3,
+            "issued_at": 2000,
+            "expires_at": 2060,
+            "reservation": [
+                "id": String(repeating: "a", count: 32),
+                "challenge": String(repeating: "A", count: 43),
+                "reserved_at": 1900
+            ],
+            "activation": [
+                "signing_spki_sha256": result.signingSPKIFingerprint,
+                "agreement_spki_sha256": result.agreementSPKIFingerprint,
+                "keyset_sha256": result.deviceKeysetDigest,
+                "assurance": "secure-enclave",
+                "receipt_id": String(repeating: "b", count: 32),
+                "activated_at": 1950
+            ]
+        ]
+        let record = try JSONDecoder().decode(
+            VerifiedOwnerIdentityContinuityRecord.self,
+            from: JSONSerialization.data(withJSONObject: payload)
+        )
+        XCTAssertTrue(coordinator.activationReceiptMatches(record, setupResult: result))
+        var changed = payload
+        var activation = changed["activation"] as! [String: Any]
+        activation["assurance"] = "owner-approved"
+        changed["activation"] = activation
+        let changedRecord = try JSONDecoder().decode(
+            VerifiedOwnerIdentityContinuityRecord.self,
+            from: JSONSerialization.data(withJSONObject: changed)
+        )
+        XCTAssertFalse(coordinator.activationReceiptMatches(changedRecord, setupResult: result))
+    }
+
     func testCoordinatorRejectsCompleteIdentityBeforeCallingCreation() {
         let keyStore = StubMasterIdentityKeyStore(status: .complete)
         let coordinator = OwnerMasterIdentitySetupCoordinator(testKeyStore: keyStore)
