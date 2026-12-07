@@ -31,7 +31,10 @@ if (!is_array($metadata)) { header('Location: documents.php?status=error'); exit
 $filename = (string)($metadata['filename'] ?? '');
 if (!preg_match('/^[a-f0-9]{32}\.[a-z0-9]+$/', $filename)) { header('Location: documents.php?status=error'); exit; }
 $path = $filesDir . '/' . $filename;
-if (is_file($path) && !is_link($path)) @unlink($path);
+if (is_file($path) && !is_link($path) && !@unlink($path)) {
+    header('Location: documents.php?status=error');
+    exit;
+}
 $store->remove($id);
 header('Location: documents.php?status=deleted');
 exit;
