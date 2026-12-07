@@ -62,13 +62,7 @@ function sentryiq_run_deployment_preflight(
     if (!$result['storage_permissions']) return $result;
 
     $claimPath = $configuredPath . '/.sentryiq-deployment-preflight-completed';
-    $claim = @fopen($claimPath, 'x');
-    if ($claim === false) return $result;
-    @chmod($claimPath, 0600);
-    fwrite($claim, "completed\\n");
-    fflush($claim);
-    fclose($claim);
-    $result['one_time_claim'] = true;
+    if (file_exists($claimPath) || is_link($claimPath)) return $result;
 
     $probePath = $configuredPath . '/.sentryiq-preflight-' . bin2hex(random_bytes(16));
     $payload = bin2hex(random_bytes(32));
@@ -81,6 +75,17 @@ function sentryiq_run_deployment_preflight(
     } else {
         @unlink($probePath);
     }
+    if (!$result['private_write_read_delete']) return $result;
+
+    // Claim only after every capability check succeeds, so a corrected host
+    // configuration can be rechecked after a failed authorized attempt.
+    $claim = @fopen($claimPath, 'x');
+    if ($claim === false) return $result;
+    @chmod($claimPath, 0600);
+    fwrite($claim, "completed\\n");
+    fflush($claim);
+    fclose($claim);
+    $result['one_time_claim'] = true;
 
     return $result;
 }
