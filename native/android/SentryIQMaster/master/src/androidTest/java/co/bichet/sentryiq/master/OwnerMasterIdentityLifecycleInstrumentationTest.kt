@@ -61,7 +61,7 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
                 store.loadExisting()
             }
             assertThrows(AndroidKeystoreMasterKeyStore.StoreException.IncompleteKeyset::class.java) {
-                store.createInitialMasterKeyset()
+                store.createInitialMasterKeyset(ByteArray(32))
             }
             // A rejected retry must preserve the marker across store reconstruction.
             val reconstructedStore = AndroidKeystoreMasterKeyStore(
@@ -73,7 +73,7 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
             assertFalse(keyStore.containsAlias("$prefix.signing.v1"))
             assertFalse(keyStore.containsAlias("$prefix.agreement.v1"))
             assertThrows(AndroidKeystoreMasterKeyStore.StoreException.IncompleteKeyset::class.java) {
-                reconstructedStore.createInitialMasterKeyset()
+                reconstructedStore.createInitialMasterKeyset(ByteArray(32))
             }
             assertEquals(MasterKeysetStatus.INCOMPLETE, reconstructedStore.lifecycleKeysetStatus())
             assertTrue(keyStore.containsAlias(markerAlias))
@@ -108,7 +108,7 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
                 testOnly = Unit
             )
             assertThrows(IllegalStateException::class.java) {
-                store.createInitialMasterKeyset()
+                store.createInitialMasterKeyset(ByteArray(32))
             }
 
             // Failure occurred after marker persistence but before either key
@@ -118,7 +118,7 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
             assertFalse(keyStore.containsAlias("$prefix.agreement.v1"))
             assertEquals(MasterKeysetStatus.INCOMPLETE, store.lifecycleKeysetStatus())
             assertThrows(AndroidKeystoreMasterKeyStore.StoreException.IncompleteKeyset::class.java) {
-                store.createInitialMasterKeyset()
+                store.createInitialMasterKeyset(ByteArray(32))
             }
         } finally {
             keyStore.deleteEntry(markerAlias)
@@ -176,7 +176,8 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
                 coordinator.createAfterOwnerConfirmation(
                     token,
                     IdentityContinuityStatus.UNKNOWN,
-                    trustStore
+                    trustStore,
+                    ByteArray(32)
                 )
             }
             assertTrue(failure.message.orEmpty().contains("continuity"))
@@ -188,7 +189,8 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
                 priorCoordinator.createAfterOwnerConfirmation(
                     priorToken,
                     IdentityContinuityStatus.PREVIOUSLY_INITIALIZED,
-                    trustStore
+                    trustStore,
+                    ByteArray(32)
                 )
             }
             assertTrue(priorFailure.message.orEmpty().contains("continuity"))
@@ -223,7 +225,8 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
                 coordinator.createAfterOwnerConfirmation(
                     token,
                     IdentityContinuityStatus.NEVER_INITIALIZED,
-                    trustStore
+                    trustStore,
+                    ByteArray(32)
                 )
             }
             assertTrue(failure.message.orEmpty().contains("trust material"))
@@ -275,7 +278,7 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
                 store.loadExisting()
             }
             assertThrows(AndroidKeystoreMasterKeyStore.StoreException.IncompleteKeyset::class.java) {
-                store.createInitialMasterKeyset()
+                store.createInitialMasterKeyset(ByteArray(32))
             }
             assertEquals(MasterKeysetStatus.INCOMPLETE, store.lifecycleKeysetStatus())
         } finally {
@@ -308,7 +311,7 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
                 teeAttestationPolicy = { _, _, _ -> true }
             )
             val created = try {
-                firstStore.createInitialMasterKeyset()
+                firstStore.createInitialMasterKeyset(ByteArray(32))
             } catch (unsupported: AndroidKeystoreMasterKeyStore.StoreException.UnsupportedHardware) {
                 org.junit.Assume.assumeNoException(
                     "This device does not expose the required hardware-backed Keystore tier.",
@@ -389,7 +392,7 @@ class OwnerMasterIdentityLifecycleInstrumentationTest {
             }
 
             // The explicit store API itself is also idempotent for a complete keyset.
-            assertEquals(reloaded, reconstructedStore.createInitialMasterKeyset())
+            assertEquals(reloaded, reconstructedStore.createInitialMasterKeyset(ByteArray(32)))
             assertEquals(reloaded, reconstructedStore.loadExisting())
             assertEquals(MasterKeysetStatus.COMPLETE, reconstructedStore.lifecycleKeysetStatus())
         } finally {
