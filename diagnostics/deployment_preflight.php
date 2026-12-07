@@ -85,7 +85,7 @@ function sentryiq_run_deployment_preflight(
     $claim = @fopen($claimPath, 'x');
     if ($claim === false) return $result;
     @chmod($claimPath, 0600);
-    fwrite($claim, "completed\\n");
+    fwrite($claim, "completed\n");
     fflush($claim);
     fclose($claim);
     $result['one_time_claim'] = true;
@@ -115,7 +115,7 @@ if (!defined('SENTRYIQ_PREFLIGHT_TEST')) {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
         http_response_code(405);
         header('Allow: GET, POST');
-        exit("Method not allowed.\\n");
+        exit("Method not allowed.\n");
     }
 
     $configuredToken = trim((string)(getenv('SENTRYIQ_INSTALL_TOKEN') ?: ($_SERVER['SENTRYIQ_INSTALL_TOKEN'] ?? '')));
@@ -144,9 +144,9 @@ if (!defined('SENTRYIQ_PREFLIGHT_TEST')) {
     $passed = !in_array(false, $results, true);
     http_response_code($passed ? 200 : 503);
     foreach ($labels as $key => $label) {
-        echo $label . ': ' . (($results[$key] ?? false) ? 'PASS' : 'FAIL') . "\\n";
+        echo $label . ': ' . (($results[$key] ?? false) ? 'PASS' : 'FAIL') . "\n";
     }
     echo $passed
-        ? "Preflight passed. The temporary PHP endpoint self-deleted.\\n"
-        : "Preflight failed. A valid owner attempt consumed this endpoint; correct the setting and upload a fresh copy.\\n";
+        ? "Preflight passed. The temporary PHP endpoint self-deleted.\n"
+        : "Preflight failed. A valid owner attempt consumed this endpoint; correct the setting and upload a fresh copy.\n";
 }

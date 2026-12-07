@@ -60,8 +60,8 @@ The application must not be initialized until both required environment values a
 1. Confirm the actual subdomain document root in cPanel.
 2. Confirm the intended private directory is a sibling of that document root under the account home.
 3. Generate a unique owner installation token and configure `SENTRYIQ_INSTALL_TOKEN` without committing or sharing it.
-4. Run a controlled pre-deployment check proving both `SENTRYIQ_DATA_DIR` and `SENTRYIQ_INSTALL_TOKEN` reach the PHP web SAPI for this subdomain; report only pass/fail and token-format validity, never the token value.
-5. Verify PHP can resolve and perform a private write/read/delete probe in the protected directory under the active `open_basedir` policy.
-6. Only then upload and expose the first-run installer.
+4. Upload only `diagnostics/deployment_preflight.php` from the reviewed release into the matching path under the document root.
+5. Visit the HTTPS preflight URL, enter the owner token in its password field, and submit. The standalone script verifies that both environment values reach PHP, checks the canonical document-root/private-sibling relationship and mode `0700`, and performs a private write/read/delete probe under the active `open_basedir` policy. It reports pass/fail only and self-deletes after a valid owner attempt.
+6. If a check fails, correct the cPanel setting and upload a fresh copy of the script before retrying. Once all checks pass, upload the rest of the reviewed release and only then expose the first-run installer.
 
 No production configuration or cPanel setting is changed by this document.

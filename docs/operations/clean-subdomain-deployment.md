@@ -63,8 +63,9 @@ Fresh configuration only:
 2. Confirm the release/commit intended for deployment and verify all required CI checks pass.
 3. In cPanel, re-confirm the subdomain document root and the protected directory path, ownership, permissions, available storage, and PHP `open_basedir` constraints.
 4. Confirm the selected PHP version and required extensions against the release's documented runtime requirements.
-5. Upload the reviewed release archive into the document root using cPanel File Manager or another approved deployment mechanism. Do not upload a working tree containing secrets, local runtime files, test artifacts, or Git metadata.
-6. Configure `SENTRYIQ_DATA_DIR` and a unique high-entropy `SENTRYIQ_INSTALL_TOKEN` through provider-supported PHP environment mechanisms. Verify both reach PHP, validate the token format without disclosing it, and confirm `open_basedir` permits protected storage before exposing first-run setup.
+5. Configure `SENTRYIQ_DATA_DIR` and a unique high-entropy `SENTRYIQ_INSTALL_TOKEN` through provider-supported PHP environment mechanisms. Do not expose first-run setup yet.
+6. Upload only the standalone `diagnostics/deployment_preflight.php` file from the reviewed release into the matching `diagnostics/` directory under the document root. Visit `https://sentryiq.bichet.co.za/diagnostics/deployment_preflight.php`, enter the owner token in the password field, and submit. The script checks both PHP environment values, the canonical document-root/private-sibling relationship, directory mode `0700`, and private write/read/delete access under `open_basedir`. It reports pass/fail only and self-deletes after a valid owner attempt.
+7. If any check fails, correct the cPanel setting and upload a fresh copy of the standalone script before retrying. Once every check passes, upload the rest of the reviewed release archive. Do not upload a working tree containing secrets, local runtime files, test artifacts, or Git metadata.
 7. Run the corrected fresh-install flow once, using a strong unique master password. Save the generated recovery key offline before continuing.
 8. Configure fresh 2FA email delivery and verify delivery without exposing codes in logs.
 9. Configure Gallery/B2 only after the bucket, key scope, CORS, lifecycle/versioning, and browser transfer checks are reviewed.
