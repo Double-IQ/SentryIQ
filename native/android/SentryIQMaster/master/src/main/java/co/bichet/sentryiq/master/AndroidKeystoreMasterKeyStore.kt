@@ -193,10 +193,16 @@ class AndroidKeystoreMasterKeyStore private constructor(
                 }
             }
         }
+        val signingChain = encodedChain(signingAlias, keyset.signing.publicKeyPem)
+        val agreementChain = encodedChain(agreementAlias, keyset.keyAgreement.publicKeyPem)
+        // Keep the proof's public evidence shape aligned with the server verifier:
+        // verify_platform_identity_evidence receives proof.attestation_chains.
+        val chains = JSONObject()
+            .put("signing", signingChain)
+            .put("agreement", agreementChain)
         val evidence = JSONObject()
             .put("format", "android-key-attestation-x509-v1")
-            .put("signing_attestation_chain_base64url", encodedChain(signingAlias, keyset.signing.publicKeyPem))
-            .put("agreement_attestation_chain_base64url", encodedChain(agreementAlias, keyset.keyAgreement.publicKeyPem))
+            .put("attestation_chains", chains)
             .put("reported_hardware_assurance", keyset.hardwareAssurance)
             .put("device_keyset_digest", keyset.deviceKeysetDigest)
         JSONObject()
@@ -205,6 +211,7 @@ class AndroidKeystoreMasterKeyStore private constructor(
             .put("agreement_public_key_pem", keyset.keyAgreement.publicKeyPem)
             .put("hardware_assurance", keyset.hardwareAssurance)
             .put("device_keyset_digest", keyset.deviceKeysetDigest)
+            .put("attestation_chains", chains)
             .put("platform_evidence", evidence)
     }
 
