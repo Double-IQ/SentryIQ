@@ -88,9 +88,12 @@ if ($activeVaultView !== 'records') {
         }
     }
     if ($activeVaultFolder !== '') {
+        $canonicalFolder = null;
         foreach ($activeCategoryFolders as $storedFolder) {
-            if ($nameKey($storedFolder) === $nameKey($activeVaultFolder)) { $activeVaultFolder = $storedFolder; break; }
+            if ($nameKey($storedFolder) === $nameKey($activeVaultFolder)) { $canonicalFolder = $storedFolder; break; }
         }
+        // A stale or invalid folder URL should return to the category root, not strand the user on an empty view.
+        $activeVaultFolder = $canonicalFolder ?? '';
     }
 }
 ?>
