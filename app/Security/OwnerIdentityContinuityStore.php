@@ -76,6 +76,14 @@ final class OwnerIdentityContinuityStore
         return $this->mutate(function (array &$state) use ($ownerId, $now): array {
             $record = $state['owners'][$ownerId] ?? null;
             if (!is_array($record)) throw new RuntimeException('Owner continuity is UNKNOWN: no provisioned record exists.');
+            // A lost HTTP response must not strand the owner. Replaying reserve
+            // returns the exact durable ceremony; it never mints a second challenge.
+            if (($record['state'] ?? null) === 'SETUP_RESERVED') {
+                if ($now < (int)($record['reservation']['reserved_at'] ?? PHP_INT_MAX)) {
+                    throw new RuntimeException('Reservation retry timestamp precedes the durable reservation.');
+                }
+                return $record;
+            }
             if (($record['state'] ?? null) !== 'UNINITIALIZED') {
                 throw new RuntimeException('Owner is not eligible for a first-identity reservation.');
             }

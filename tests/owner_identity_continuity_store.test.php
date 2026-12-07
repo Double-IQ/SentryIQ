@@ -50,7 +50,14 @@ try {
     $reserved = $store->reserve('owner-test-001', 1002);
     continuityAssert($reserved['state'] === 'SETUP_RESERVED' && $reserved['sequence'] === 2, 'Reservation must be durable and monotonic.');
     continuityAssert(strlen($reserved['reservation']['challenge']) === 43, 'Reservation challenge must contain 32 random bytes.');
-    continuityReject(fn() => $store->reserve('owner-test-001', 1003), 'A second first-use reservation must be rejected.');
+    $retriedReservation = $store->reserve('owner-test-001', 1003);
+    continuityAssert(
+        $retriedReservation['sequence'] === $reserved['sequence']
+        && $retriedReservation['reservation']['id'] === $reserved['reservation']['id']
+        && $retriedReservation['reservation']['challenge'] === $reserved['reservation']['challenge']
+        && $retriedReservation['reservation']['reserved_at'] === $reserved['reservation']['reserved_at'],
+        'A lost reservation response must replay the exact durable reservation without minting a new challenge.'
+    );
     continuityReject(
         fn() => $store->activate('owner-test-001', $reserved['reservation']['id'], [
             'signing_spki_sha256' => str_repeat('a', 64),
@@ -209,6 +216,14 @@ $store->provisionOwner('owner-api-001', 4000);
     continuityAssert($statusPayload['state'] === 'UNINITIALIZED' && $statusPayload['owner_id'] === 'owner-api-001', 'Signed status payload must bind owner and lifecycle state.');
     $signedReservation = $continuityApi->reserve(4002);
     $reservationPayload = continuityDecodePayload($signedReservation['payload_base64url']);
+    $signedReservationRetry = $continuityApi->reserve(4003);
+    $reservationRetryPayload = continuityDecodePayload($signedReservationRetry['payload_base64url']);
+    continuityAssert(
+        $reservationRetryPayload['sequence'] === $reservationPayload['sequence']
+        && $reservationRetryPayload['reservation']['id'] === $reservationPayload['reservation']['id']
+        && $reservationRetryPayload['reservation']['challenge'] === $reservationPayload['reservation']['challenge'],
+        'API retry after a lost reservation response must return the same signed reservation.'
+    );
     $apiReservationId = $reservationPayload['reservation']['id'];
     $signedActive = $continuityApi->activate($apiReservationId, ['proof' => 'valid'], 4003);
     $activePayload = continuityDecodePayload($signedActive['payload_base64url']);
@@ -236,7 +251,7 @@ $store->provisionOwner('owner-api-001', 4000);
         $statuses[] = proc_close($worker['process']);
     }
     sort($statuses);
-    continuityAssert($statuses === [0, 1], 'Concurrent first-run requests must have exactly one successful reservation.');
+    continuityAssert($statuses === [0, 0], 'Concurrent retries must both resolve to the single durable reservation.');
     continuityAssert($store->status('owner-race-001')['state'] === 'SETUP_RESERVED', 'The winning reservation must remain durable.');
 
     $path = $dir . '/.owner-identity-continuity.json';
