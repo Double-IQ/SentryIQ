@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SentryIQ\\Vault;
+namespace SentryIQ\Vault;
 
 final class RecordActionFieldLimits
 {
