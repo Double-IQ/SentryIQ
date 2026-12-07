@@ -1,6 +1,6 @@
 package co.bichet.sentryiq.master
 
-import android.util.Base64
+import java.util.Base64
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -12,7 +12,7 @@ import java.security.spec.ECGenParameterSpec
 
 class OwnerIdentityContinuityEnvelopeVerifierTest {
     private fun base64Url(bytes: ByteArray): String =
-        Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+        Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
 
     private fun derToJose(der: ByteArray): ByteArray {
         var offset = 2
@@ -49,7 +49,7 @@ class OwnerIdentityContinuityEnvelopeVerifierTest {
         signer.update(transcript)
         val jose = derToJose(signer.sign())
         val pem = "-----BEGIN PUBLIC KEY-----\n" +
-            Base64.encodeToString(pair.public.encoded, Base64.DEFAULT) +
+            Base64.getMimeEncoder().encodeToString(pair.public.encoded) +
             "-----END PUBLIC KEY-----\n"
         val envelope = JSONObject()
             .put("protocol", "SENTRYIQ-OWNER-IDENTITY-CONTINUITY-ENVELOPE-V1")

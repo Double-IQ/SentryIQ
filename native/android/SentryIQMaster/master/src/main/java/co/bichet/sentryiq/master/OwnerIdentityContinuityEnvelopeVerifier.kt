@@ -1,6 +1,6 @@
 package co.bichet.sentryiq.master
 
-import android.util.Base64
+import java.util.Base64
 import org.json.JSONObject
 import java.nio.ByteBuffer
 import java.security.KeyFactory
@@ -128,7 +128,7 @@ class OwnerIdentityContinuityEnvelopeVerifier(
     private fun parseP256PublicKey(pem: String): PublicKey {
         val body = pem.replace("-----BEGIN PUBLIC KEY-----", "")
             .replace("-----END PUBLIC KEY-----", "").replace(Regex("\\s+"), "")
-        val der = try { Base64.decode(body, Base64.DEFAULT) }
+        val der = try { Base64.getMimeDecoder().decode(body) }
         catch (_: Exception) { throw VerificationException("Malformed pinned signer key.") }
         return try {
             KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(der))
@@ -139,7 +139,7 @@ class OwnerIdentityContinuityEnvelopeVerifier(
 
     private fun decodeBase64Url(value: String): ByteArray {
         if (!value.matches(Regex("^[A-Za-z0-9_-]+$"))) throw VerificationException("Malformed base64url value.")
-        return try { Base64.decode(value, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING) }
+        return try { Base64.getUrlDecoder().decode(value) }
         catch (_: Exception) { throw VerificationException("Malformed base64url value.") }
     }
 
