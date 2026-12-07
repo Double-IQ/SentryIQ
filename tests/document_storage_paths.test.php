@@ -26,6 +26,8 @@ try {
     $_SERVER['DOCUMENT_ROOT'] = $public;
     $files = DocumentStoragePaths::filesDirectory($private, true);
     documentPathsCheck($files === $private . '/documents/files', 'Private files path should be canonical.');
+    documentPathsCheck((fileperms($private . '/documents') & 0077) === 0, 'Documents directory must be owner-only.');
+    documentPathsCheck((fileperms($files) & 0077) === 0, 'Document files directory must be owner-only.');
     documentPathsReject(
         fn() => DocumentStoragePaths::filesDirectory($public, true),
         'Document storage inside the public root must be rejected.'
