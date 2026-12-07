@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../cloud/Documents/DocumentUploadLimits.php';
 
-use SentryIQCloud\\Documents\\DocumentUploadLimits;
+use SentryIQCloud\Documents\DocumentUploadLimits;
 
 function documentUploadLimitsAssert(bool $condition, string $message): void
 {
@@ -19,4 +19,4 @@ documentUploadLimitsAssert(!DocumentUploadLimits::validBatch([DocumentUploadLimi
 documentUploadLimitsAssert(DocumentUploadLimits::matchesActualSize(10, 10), 'Matching reported and actual sizes should pass.');
 documentUploadLimitsAssert(!DocumentUploadLimits::matchesActualSize(10, 9), 'Mismatched reported and actual sizes must fail.');
 documentUploadLimitsAssert(!DocumentUploadLimits::matchesActualSize(10, false), 'Unreadable temporary file size must fail.');
-echo "Document upload limit tests passed.\\n";
+echo "Document upload limit tests passed.\n";
