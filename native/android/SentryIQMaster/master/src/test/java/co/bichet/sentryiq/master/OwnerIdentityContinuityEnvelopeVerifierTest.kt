@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.nio.ByteBuffer
+import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
@@ -30,10 +31,16 @@ class OwnerIdentityContinuityEnvelopeVerifierTest {
         return fixed(r) + fixed(s)
     }
 
-    private fun signedEnvelope(payloadObject: JSONObject? = null): Pair<ByteArray, String> {
+    private fun signingKeyPair(): KeyPair {
         val generator = KeyPairGenerator.getInstance("EC")
         generator.initialize(ECGenParameterSpec("secp256r1"))
-        val pair = generator.generateKeyPair()
+        return generator.generateKeyPair()
+    }
+
+    private fun signedEnvelope(
+        payloadObject: JSONObject? = null,
+        signingPair: KeyPair = signingKeyPair()
+    ): Pair<ByteArray, String> {
         val payload = (payloadObject ?: JSONObject()
             .put("protocol", "SENTRYIQ-OWNER-IDENTITY-CONTINUITY-V1")
             .put("owner_id", "owner-test-1")
@@ -106,10 +113,11 @@ class OwnerIdentityContinuityEnvelopeVerifierTest {
             .put("expires_at", 10_063)
             .put("reservation", reservation)
             .put("activation", activation)
-        val (_, pem) = signedEnvelope()
+        val signingPair = signingKeyPair()
+        val (_, pem) = signedEnvelope(signingPair = signingPair)
         val verifier = OwnerIdentityContinuityEnvelopeVerifier(mapOf("continuity-test-key" to pem))
 
-        val valid = signedEnvelope(base)
+        val valid = signedEnvelope(base, signingPair)
         assertEquals(
             OwnerIdentityContinuityEnvelopeVerifier.State.ACTIVE,
             verifier.verify(valid.first, "owner-test-1", 10_010).state
@@ -117,21 +125,21 @@ class OwnerIdentityContinuityEnvelopeVerifierTest {
 
         val unsupported = JSONObject(base.toString())
         unsupported.getJSONObject("activation").put("assurance", "client-claimed-hardware")
-        val unsupportedEnvelope = signedEnvelope(unsupported)
+        val unsupportedEnvelope = signedEnvelope(unsupported, signingPair)
         assertThrows(OwnerIdentityContinuityEnvelopeVerifier.VerificationException::class.java) {
             verifier.verify(unsupportedEnvelope.first, "owner-test-1", 10_010)
         }
 
         val futureActivation = JSONObject(base.toString())
         futureActivation.getJSONObject("activation").put("activated_at", 10_004)
-        val futureEnvelope = signedEnvelope(futureActivation)
+        val futureEnvelope = signedEnvelope(futureActivation, signingPair)
         assertThrows(OwnerIdentityContinuityEnvelopeVerifier.VerificationException::class.java) {
             verifier.verify(futureEnvelope.first, "owner-test-1", 10_010)
         }
 
         val futureReservation = JSONObject(base.toString())
         futureReservation.getJSONObject("reservation").put("reserved_at", 10_004)
-        val reservationEnvelope = signedEnvelope(futureReservation)
+        val reservationEnvelope = signedEnvelope(futureReservation, signingPair)
         assertThrows(OwnerIdentityContinuityEnvelopeVerifier.VerificationException::class.java) {
             verifier.verify(reservationEnvelope.first, "owner-test-1", 10_010)
         }
