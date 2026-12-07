@@ -74,6 +74,14 @@ try {
     continuityAssert($active['state'] === 'ACTIVE' && $active['sequence'] === 3, 'Activation must bind the keyset and increment sequence.');
     $replayedActivation = $store->activate('owner-test-001', $reserved['reservation']['id'], $activation, 1006);
     continuityAssert($replayedActivation['sequence'] === 3, 'Exact activation replay must be idempotent without incrementing sequence.');
+    $retriedProofActivation = $activation;
+    $retriedProofActivation['receipt_id'] = str_repeat('f', 32);
+    $retriedAfterLostResponse = $store->activate('owner-test-001', $reserved['reservation']['id'], $retriedProofActivation, 1007);
+    continuityAssert(
+        $retriedAfterLostResponse['activation']['receipt_id'] === $activation['receipt_id']
+        && $retriedAfterLostResponse['activation']['activated_at'] === 1005,
+        'A verified retry with the same keyset must return the original committed receipt after a lost response.'
+    );
     $conflictingActivation = $activation;
     $conflictingActivation['keyset_sha256'] = str_repeat('e', 64);
     continuityReject(
