@@ -25,55 +25,15 @@ function record_action_save_passwords(array $records): bool
     try{$parts=vault_read_envelope();return vault_write_encrypted_records($records,$masterKey,$parts['kdf']);}catch(Throwable $exception){record_action_diagnostic('RECORD_SAVE_FAILURE',['reason'=>'exception','exception_class'=>$exception::class,'exception_message'=>$exception->getMessage()]);error_log('SentryIQ record save failure: '.$exception::class.': '.$exception->getMessage());return false;}
 }
 $action=(string)($_POST['action']??''); $passwords=load_passwords(); if($passwords===false){sentryiq_lock_vault();http_response_code(503);exit('Vault unavailable.');}
-function record_action_name_key(string $value): string
-{
-    $value = trim($value);
-    if (class_exists('Normalizer')) {
-        $normalized = Normalizer::normalize($value, Normalizer::FORM_C);
-        if (is_string($normalized)) $value = $normalized;
-    }
-    return function_exists('mb_strtolower') ? mb_strtolower($value, 'UTF-8') : strtolower($value);
-}
-
-function record_action_canonical_category(array $records, string $category): string
-{
-    $key = record_action_name_key($category);
-    if ($key === '') return '';
-    foreach ($records as $entry) {
-        if (($entry['type'] ?? '') !== 'system_config' || !is_array($entry['categories'] ?? null)) continue;
-        foreach ($entry['categories'] as $stored) {
-            $stored = trim((string)$stored);
-            if ($stored !== '' && record_action_name_key($stored) === $key) return $stored;
-        }
-    }
-    return '';
-}
-
-function record_action_canonical_folder(array $records, string $category, string $folder): string
-{
-    $categoryKey = record_action_name_key($category);
-    $folderKey = record_action_name_key($folder);
-    if ($categoryKey === '' || $folderKey === '') return '';
-    foreach ($records as $entry) {
-        if (($entry['type'] ?? '') !== 'system_config' || !is_array($entry['folders'] ?? null)) continue;
-        foreach ($entry['folders'] as $storedCategory => $folders) {
-            if (record_action_name_key((string)$storedCategory) !== $categoryKey || !is_array($folders)) continue;
-            foreach ($folders as $storedFolder) {
-                $storedFolder = trim((string)$storedFolder);
-                if ($storedFolder !== '' && record_action_name_key($storedFolder) === $folderKey) return $storedFolder;
-            }
-        }
-    }
-    return '';
-}
-
+require_once __DIR__ . '/RecordActionNames.php';
+use SentryIQ\Vault\RecordActionNames;
 $entryId=trim((string)($_POST['entry_id']??''));
 if($action==='edit'){
     $label=trim((string)($_POST['label']??''));$username=trim((string)($_POST['username']??''));$password=(string)($_POST['password']??'');$rawUrl=trim((string)($_POST['url']??''));$notes=trim((string)($_POST['notes']??''));$category=trim((string)($_POST['category']??''));$folder=trim((string)($_POST['folder']??''));$found=false;
-    $category = record_action_canonical_category($passwords, $category);
+    $category = RecordActionNames::category($passwords, $category);
     if ($category === '') { header('Location: index.php?status=error&pane=view'); exit; }
     if ($folder !== '') {
-        $folder = record_action_canonical_folder($passwords, $category, $folder);
+        $folder = RecordActionNames::folder($passwords, $category, $folder);
         if ($folder === '') { header('Location: index.php?status=error&pane=view'); exit; }
     }
     if($entryId!==''&&$label!==''&&$password!==''){
