@@ -58,6 +58,8 @@ try {
     $store->put($idOne, ['name' => 'one']);
     $store->put($idTwo, ['name' => 'two']);
     documentStoreCheck(count($store->all()) === 2, 'Document metadata writes should be visible.');
+    $lockMode = fileperms($path . '.lock');
+    documentStoreCheck(is_int($lockMode) && (($lockMode & 0077) === 0), 'Document metadata lock must be owner-only after use.');
 
     $store->remove($idOne);
     documentStoreCheck(!isset($store->all()[$idOne]), 'Document metadata removal should be committed.');
