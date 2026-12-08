@@ -401,3 +401,6 @@ Reveal-state follow-up: every record inspection now forcibly resets the detail p
 
 
 Search control is rendered only when a category/folder record grid is active, avoiding a nonfunctional search field on the Records landing panel where no record cards are rendered.
+
+
+Search UI is now shown only when the active category/folder actually has saved record cards, avoiding an inert search control in empty views.
