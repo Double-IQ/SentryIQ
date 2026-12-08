@@ -12,7 +12,7 @@ The following repository-only components were removed because they implement the
 - The `integrity_event.php` Node 4 endpoint.
 - Node 4 and A/B-specific CLI scripts.
 - Regression tests that exercised only the deleted A/B/Node 4 implementations.
-- CI workflows dedicated to the retired multi-node implementation.
+- CI workflows dedicated to the retired multi-node implementation, including the v0.1.2 workflow that still executed deleted Node A/B/C and dual-node report tests. Generic release-attestation coverage remains in `native-release-attestation.yml`.
 - Active Node 4 deployment/report-contract documentation and the active Cloudflare Node A runbook.
 
 ## Intentionally retained for redesign
@@ -34,4 +34,4 @@ This cleanup is repository retirement, not completion of the replacement verifie
 1. Trace and adapt the retained Node C runtime into the single HelioHost verifier.
 2. Replace legacy two-node report approval with master-phone verification of one independently signed verifier report.
 3. Revisit the phase-1 dependency map, which records the pre-cleanup tree and must be treated as a historical audit snapshot until refreshed.
-4. Run the complete PHP, native, Gallery, release, and security test suites before merge.
+4. Re-run the applicable PHP, native, Gallery, release, and security checks after this cleanup commit; review any legacy workflow result against the retired test paths before merge.
