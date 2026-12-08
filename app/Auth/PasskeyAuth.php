@@ -55,7 +55,7 @@ function pk_store(): array
     try { $data = json_decode($raw, true, 32, JSON_THROW_ON_ERROR); }
     catch (Throwable) { throw new RuntimeException('Passkey registry is invalid.'); }
     if (!is_array($data)) throw new RuntimeException('Passkey registry is invalid.');
-    return \\SentryIQ\\Auth\\PasskeyRegistry::validate($data);
+    return \SentryIQ\Auth\PasskeyRegistry::validate($data);
 }
 function pk_lock_store()
 {
@@ -72,7 +72,7 @@ function pk_lock_store()
 }
 function pk_save(array $data): void
 {
-    $data = \\SentryIQ\\Auth\\PasskeyRegistry::validate($data);
+    $data = \SentryIQ\Auth\PasskeyRegistry::validate($data);
     $path = pk_path();
     $tmp = $path . '.tmp-' . bin2hex(random_bytes(12));
     $json = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
