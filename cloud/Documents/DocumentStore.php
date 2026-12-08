@@ -90,12 +90,25 @@ final class DocumentStore
             $opened = fstat($lock);
             $linked = @lstat($lockPath);
             if (!is_array($opened) || !is_array($linked)
+                || (($opened['mode'] & 0170000) !== 0100000)
                 || (($linked['mode'] & 0170000) !== 0100000)
                 || $opened['dev'] !== $linked['dev']
                 || $opened['ino'] !== $linked['ino']) {
                 throw new RuntimeException('Document metadata lock path changed unexpectedly.');
             }
-            @chmod($lockPath, 0600);
+            if (!@chmod($lockPath, 0600)) {
+                throw new RuntimeException('Document metadata lock permissions could not be secured.');
+            }
+            $secured = fstat($lock);
+            $relinked = @lstat($lockPath);
+            if (!is_array($secured) || !is_array($relinked)
+                || (($secured['mode'] & 0170000) !== 0100000)
+                || (($relinked['mode'] & 0170000) !== 0100000)
+                || $secured['dev'] !== $opened['dev'] || $secured['ino'] !== $opened['ino']
+                || $relinked['dev'] !== $opened['dev'] || $relinked['ino'] !== $opened['ino']
+                || (($secured['mode'] & 0077) !== 0) || (($relinked['mode'] & 0077) !== 0)) {
+                throw new RuntimeException('Document metadata lock failed identity or permission verification.');
+            }
             if (!flock($lock, $operation)) {
                 throw new RuntimeException('Unable to lock document metadata.');
             }
