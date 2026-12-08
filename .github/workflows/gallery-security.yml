@@ -123,17 +123,11 @@ jobs:
       - name: Test inode-safe encrypted document download reader
         run: php tests/document_encrypted_download_reader.test.php
 
-      - name: Test inode-safe encrypted document download reads
-        run: php tests/document_encrypted_download_reader.test.php
-
       - name: Test atomic encrypted document blob writes
         run: php tests/document_encrypted_blob_writer.test.php
 
       - name: Test safe document download headers
         run: php tests/document_download_headers.test.php
-
-      - name: Test atomic encrypted document blob writes
-        run: php tests/document_encrypted_blob_writer.test.php
 
       - name: Test fail-closed document blob deletion
         run: php tests/document_file_deletion.test.php
