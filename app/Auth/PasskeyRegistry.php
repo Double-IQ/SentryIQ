@@ -14,14 +14,27 @@ final class PasskeyRegistry
         if ($path === '' || !str_starts_with($path, '/')) throw new \InvalidArgumentException('Passkey registry path is invalid.');
         if (is_link($path)) throw new \RuntimeException('Passkey registry path must not be a symbolic link.');
         if (!file_exists($path)) return [];
-        if (!is_file($path)) throw new \RuntimeException('Passkey registry path is not a regular file.');
-        $size = @filesize($path);
-        if (!is_int($size) || $size < 1 || $size > self::MAX_FILE_BYTES) {
-            throw new \RuntimeException('Passkey registry exceeds its size limit.');
+        $handle = @fopen($path, 'rb');
+        if ($handle === false) throw new \RuntimeException('Passkey registry could not be opened safely.');
+        try {
+            $opened = fstat($handle);
+            $linked = @lstat($path);
+            if (!is_array($opened) || !is_array($linked)
+                || (($opened['mode'] & 0170000) !== 0100000)
+                || (($linked['mode'] & 0170000) !== 0100000)
+                || $opened['dev'] !== $linked['dev'] || $opened['ino'] !== $linked['ino']
+                || (($opened['mode'] & 0077) !== 0) || (($linked['mode'] & 0077) !== 0)
+                || !is_int($opened['size']) || $opened['size'] < 1 || $opened['size'] > self::MAX_FILE_BYTES) {
+                throw new \RuntimeException('Passkey registry permissions, type, or size are invalid.');
+            }
+            $raw = stream_get_contents($handle, self::MAX_FILE_BYTES + 1);
+            if (!is_string($raw) || strlen($raw) !== $opened['size'] || strlen($raw) > self::MAX_FILE_BYTES) {
+                throw new \RuntimeException('Passkey registry could not be read safely.');
+            }
+            return self::decode($raw);
+        } finally {
+            fclose($handle);
         }
-        $raw = @file_get_contents($path);
-        if (!is_string($raw) || strlen($raw) !== $size) throw new \RuntimeException('Passkey registry could not be read safely.');
-        return self::decode($raw);
     }
 
     public static function decode(string $raw): array
