@@ -377,3 +377,54 @@ The document upload path previously stored `basename()` of the client-provided f
 The initial installation/setup route now uses a shared bounded string extractor for username (64 bytes), 2FA email (254), master password and confirmation (4 KiB each), and owner install token (128). Array/object inputs and oversized values are rejected before setup validation, password hashing, vault initialization, or token comparison; no PHP array-to-string warnings. `tests/first_run_input.test.php` covers valid, missing, array, oversized, and invalid-bound inputs and is wired into Gallery Security CI. CI qualification remains pending on PR #252. This hardens setup only and does not change the approved crypto profile.
 
 The first-run HTML form now mirrors the server-side byte bounds with maxlength attributes for owner token, username, email, and password/confirmation, improving UX without relying on client validation for security.
+
+Consolidated Documents storage and download hardening
+
+Reassembled previously closed/unmerged document-security changes into one main-targeted implementation PR. New `DocumentStoragePaths` enforces canonical private data/files paths, outside-public-root storage, owner-only file directory mode, and strict ID/extension filenames; Upload/Download/Delete now use it. Upload caps each batch at 10 files, 25 MiB/file, 50 MiB aggregate, verifies reported vs actual temp size before reading, checks encryption output, writes owner-only blobs, and uses bounded diagnostic logging. `DocumentStore` now caps metadata at 10,000 records and validates exact six-field schema, MIME/extension mapping, ID-bound filename, bounded size, timestamp, and safe display name on read/write. Download preflights encrypted envelope size (35 MiB), verifies decrypted plaintext length against metadata (≤25 MiB), and uses safe RFC 6266 `Content-Disposition` with sanitized fallback and UTF-8 `filename*`. Delete fails closed on unsafe/unlink failure and preserves metadata when blob deletion fails. Regression tests cover storage path/symlink boundaries, batch and file limits, metadata schema/count, envelope/plaintext integrity, safe headers, and idempotent/symlink-rejected deletion; Gallery Security CI runs the suite. This does not alter the current server-side document encryption boundary.
+
+Document metadata atomic writes now also fail closed when temp/lock/active file permissions cannot be secured, when flush/fsync fails, or when serialized metadata exceeds 16 MiB; write-time mode is verified owner-only to match the reader's policy.
+
+Upload now also rejects malformed `$_FILES` array element types without PHP casts, treating non-integer upload errors and non-string temp paths as failed entries rather than emitting conversion warnings.
+
+DocumentStoragePaths also enforces owner-only permissions on the private data root itself, not just the nested documents/files directory.
+
+The Documents upload form now mirrors the server-side 10-file/25 MiB each/50 MiB aggregate limits in browser validation, disables submit when the selection exceeds policy, and shows a concise correction message. Server checks remain authoritative; this reduces avoidable large/invalid upload requests.
+
+The document size policy was reduced to 25 MiB per file and 50 MiB aggregate (35 MiB encrypted envelope) to avoid predictable PHP memory-limit failures from simultaneous plaintext, ciphertext, and base64/JSON buffers in the current in-PHP encryption path. Browser and server limits now match; larger documents require a future streaming/client-side encryption implementation rather than increasing PHP allocation caps.
+
+Document upload diagnostic entries now sanitize filenames and strip/control-limit exception messages before bounded log append, preventing raw path/control injection and oversized user-derived log lines.
+
+The document listing route now uses the same canonical private storage path helper as upload/download/delete, rejecting symlinked or noncanonical files directories instead of silently traversing a storage path that the download endpoint would reject.
+
+
+Encrypted document blob persistence in the consolidated Documents PR now uses `DocumentEncryptedBlobWriter`: exclusive owner-only temporary creation, full-write loop, flush/fsync and inode-size verification, then same-directory hard-link commit that refuses to replace an existing destination. The final blob's type, size, and owner-only permissions are checked; failure removes temporary/partial artifacts. Gallery Security CI includes duplicate-destination and symlink regression coverage. This closes the prior partial-write/overwrite gap in the upload endpoint; it does not change the PHP-side encryption boundary.
+
+The browser upload limit feedback now uses an aria-live region for accessible announcement when file selection exceeds the configured limits.
+
+Document listing creates the secure owner-only files directory on first visit if it does not exist, so a freshly installed user with zero uploaded documents sees an empty Documents page instead of a false storage-unavailable error.
+
+Upload exception cleanup now uses the same fail-closed document blob deletion helper and logs a bounded generic cleanup failure if a generated encrypted blob cannot be removed after metadata/storage failure, rather than silently ignoring an orphan-file cleanup error.
+
+Encrypted document blobs are now committed through the existing owner-only atomic `DocumentEncryptedBlobWriter`: it writes a unique temporary file, loops for complete writes, flushes/fsyncs, verifies temp size, hard-links into a previously absent canonical destination (never replacing existing blobs), removes the temp name, and checks final mode/size. Its dedicated regression test is now included in Gallery Security CI.
+
+
+Encrypted document downloads now use `DocumentEncryptedDownloadReader` rather than separate path `filesize()` and `file_get_contents()` calls. The reader opens first, compares `fstat` and `lstat` device/inode/type, requires owner-only file permissions, enforces the 35 MiB envelope cap before reading, and verifies the returned byte count against the opened inode size. Regression tests cover exact reads, world-readable rejection, symlink refusal, and an oversized sparse file rejected before allocation; Gallery Security CI runs the test. This is bounded server-side I/O hardening and does not change the current PHP decryption boundary.
+
+Upload limit regression coverage now asserts both exact 50 MiB aggregate acceptance and one-byte-over rejection in addition to per-file/count boundaries.
+
+Encrypted download reading now uses an inode-checked bounded stream reader rather than `filesize()` followed by unbounded `file_get_contents()`: it verifies opened-vs-linked inode, regular-file type, owner-only mode, 35 MiB cap, and exact bytes read before decryption.
+
+DocumentStore metadata reads now verify the opened file's positive ≤16 MiB size and require the bounded stream read length to match the exact fstat size, failing closed on concurrent file replacement/growth/shrinkage.
+
+DocumentStoragePaths now also canonicalizes and enforces 0700 on the intermediate `documents` directory, not only the private data root and `documents/files` leaf, including existing directory trees.
+
+Storage path tests now assert the intermediate `documents` directory as well as the `files` leaf is owner-only after secure initialization.
+
+Added dedicated encrypted download reader regression coverage for exact reads, owner-only mode enforcement, symlink rejection without following the target, and an oversized sparse file rejected before payload read; Gallery Security CI runs it.
+
+Gallery Security workflow review removed duplicate invocations of the encrypted blob writer and download-reader regression tests; each focused test now runs once per CI job.
+
+
+## 2026-12-08 First-run setup input validation and bounds — completed
+
+PR #252 merged after PHP lint, Gallery Security, native integration, policy (8.1–8.5), Android, iOS, TUF, and release-manifest checks passed. The initial setup route now rejects non-string/oversized username, email, master password/confirmation, and owner install token inputs before validation, password hashing, vault initialization, or token comparison; the setup form mirrors the server bounds. This hardens setup only and does not change the approved crypto profile.
