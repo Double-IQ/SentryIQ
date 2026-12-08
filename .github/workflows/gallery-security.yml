@@ -155,6 +155,9 @@ jobs:
       - name: Test authenticated session expiry
         run: php tests/authenticated_session_expiry.test.php
 
+      - name: Test bounded vault record fields
+        run: php tests/vault_record_field_limits.test.php
+
       - name: Test vault Argon2id resource policy
         run: php tests/vault_kdf_policy.test.php
 
