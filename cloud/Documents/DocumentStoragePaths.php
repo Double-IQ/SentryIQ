@@ -17,6 +17,10 @@ final class DocumentStoragePaths
         if ($realData === false || rtrim($realData, '/') !== rtrim($dataDir, '/')) {
             throw new RuntimeException('Document private data directory is not canonical.');
         }
+        $dataPermissions = @fileperms($realData);
+        if (!is_int($dataPermissions) || ($dataPermissions & 0077) !== 0) {
+            throw new RuntimeException('Document private data directory must be owner-only.');
+        }
         $documentRootValue = trim((string)($_SERVER['DOCUMENT_ROOT'] ?? ''));
         $documentRoot = $documentRootValue !== '' ? realpath($documentRootValue) : false;
         if ($documentRootValue !== '' && ($documentRoot === false || !is_dir($documentRoot))) {
