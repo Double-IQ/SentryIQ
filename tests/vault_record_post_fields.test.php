@@ -26,6 +26,9 @@ recordPostLimitCheck(!RecordFieldLimits::withinLimits('Label', 'user', 'secret',
 recordPostLimitCheck(!RecordFieldLimits::withinLimits('Label', 'user', 'secret', '', str_repeat('n', 10001), 'Personal', ''), 'Over-limit notes should fail.');
 recordPostLimitCheck(!RecordFieldLimits::withinLimits('Label', 'user', 'secret', '', '', str_repeat('c', 51), ''), 'Over-limit category should fail.');
 recordPostLimitCheck(!RecordFieldLimits::withinLimits('Label', 'user', 'secret', '', '', 'Personal', str_repeat('f', 101)), 'Over-limit folder should fail.');
+recordPostLimitCheck(RecordFieldLimits::optionalUrlInput('') === '', 'Blank optional URL should be retained as a clear operation.');
+recordPostLimitCheck(RecordFieldLimits::optionalUrlInput('https://example.test') === 'https://example.test', 'Valid-sized optional URL should pass.');
+recordPostLimitCheck(RecordFieldLimits::optionalUrlInput(str_repeat('u', 2049)) === false, 'Oversized optional URL should fail.');
 recordPostLimitCheck(RecordFieldLimits::validId(str_repeat('a', 32)), 'Canonical 32-char record ID should pass.');
 recordPostLimitCheck(!RecordFieldLimits::validId(str_repeat('A', 32)), 'Uppercase record ID should fail.');
 recordPostLimitCheck(!RecordFieldLimits::validId('../escape'), 'Path-shaped record ID should fail.');
