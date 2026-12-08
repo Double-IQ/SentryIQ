@@ -59,8 +59,8 @@ if ($passwords === false) {
 }
 
 if ($action === 'create_folder') {
-    $categoryInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'category', 50);
-    $folderInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'folder', 100);
+    $categoryInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'category', 200);
+    $folderInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'folder', 400);
     if ($categoryInput === false || $folderInput === false) redirect_category('error');
     $category = trim($categoryInput); $folder = trim($folderInput);
     if (!valid_vault_name($category, 50) || !valid_vault_name($folder, 100)) redirect_category('error', $category);
@@ -93,7 +93,7 @@ if ($action === 'create_folder') {
 if ($action === 'rename_folder') {
     $categoryInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'category', 50);
     $folderInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'folder', 100);
-    $newFolderInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'new_folder', 100);
+    $newFolderInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'new_folder', 400);
     if ($categoryInput === false || $folderInput === false || $newFolderInput === false) redirect_category('error');
     $category = trim($categoryInput); $folder = trim($folderInput); $newFolder = trim($newFolderInput);
     if (!valid_vault_name($category, 50) || !valid_vault_name($folder, 100) || !valid_vault_name($newFolder, 100)) redirect_category('error', $category);
@@ -167,7 +167,7 @@ if ($action === 'delete_folder') {
 
 if ($action === 'rename_category') {
     $categoryInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'category', 50);
-    $newCategoryInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'new_category', 50);
+    $newCategoryInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'new_category', 200);
     if ($categoryInput === false || $newCategoryInput === false) redirect_category('error');
     $category = trim($categoryInput); $newCategory = trim($newCategoryInput);
     if (!valid_vault_name($category, 50) || !valid_vault_name($newCategory, 50)) redirect_category('error');
