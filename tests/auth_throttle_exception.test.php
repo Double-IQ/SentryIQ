@@ -2,11 +2,22 @@
 
 declare(strict_types=1);
 
+$GLOBALS['vaultUnlockCalls'] = 0;
+$GLOBALS['recoveryUnwrapCalls'] = 0;
+
 function vault_unlock(string $password): array|false
 {
     $GLOBALS['vaultUnlockCalls']++;
     if ($password === 'throws') throw new RuntimeException('vault_unlock:key_wrap_failed');
     if ($password === 'valid') return ['records' => [], 'key' => str_repeat('k', 32)];
+    return false;
+}
+
+function vault_unwrap_vmk_with_recovery_key(array $envelope, string $recoveryKey): string|false
+{
+    $GLOBALS['recoveryUnwrapCalls']++;
+    if ($recoveryKey === 'valid-recovery') return str_repeat('v', 32);
+    if ($recoveryKey === 'short-recovery') return str_repeat('v', 31);
     return false;
 }
 
@@ -95,4 +106,4 @@ try {
     rmdir($tokenRoot);
 }
 
-echo "Authentication throttle exception regression tests passed.\\n";
+echo "Authentication input and 2FA token regression tests passed.\\n";
