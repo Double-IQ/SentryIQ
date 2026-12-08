@@ -167,6 +167,9 @@ jobs:
       - name: Test dedicated record edit field limits
         run: php tests/record_action_field_limits.test.php
 
+      - name: Test Vault action input type and size bounds
+        run: php tests/record_action_input.test.php
+
       - name: Test canonical Vault name matching
         run: php tests/vault_name_matcher.test.php
 
