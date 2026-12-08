@@ -120,6 +120,18 @@ try {
         'Metadata files readable by group/other must be rejected.'
     );
 
+    // Bound registry cardinality before individual metadata is processed.
+    $oversizedPath = $private . '/oversized.json';
+    $oversizedData = [];
+    for ($i = 1; $i <= 10001; $i++) $oversizedData[sprintf('%032x', $i)] = documentStoreMetadata(sprintf('%032x', $i), 'item.txt');
+    file_put_contents($oversizedPath, json_encode($oversizedData));
+    chmod($oversizedPath, 0600);
+    $oversizedStore = new DocumentStore($oversizedPath);
+    documentStoreReject(
+        fn() => $oversizedStore->all(),
+        'Metadata registries exceeding the record cap must fail closed.'
+    );
+
     // Concurrent independent writers must not lose each other's updates.
     $concurrentPath = $private . '/concurrent.json';
     $childCode = 'require ' . var_export(dirname(__DIR__) . '/cloud/Documents/DocumentStore.php', true) . ';'
