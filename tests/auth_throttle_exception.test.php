@@ -7,7 +7,9 @@ $GLOBALS['recoveryUnwrapCalls'] = 0;
 function vault_unwrap_vmk_with_recovery_key(array $envelope, string $recoveryKey): string|false
 {
     $GLOBALS['recoveryUnwrapCalls']++;
-    return $recoveryKey === 'valid-recovery' ? str_repeat('v', 32) : false;
+    if ($recoveryKey === 'valid-recovery') return str_repeat('v', 32);
+    if ($recoveryKey === 'short-recovery') return str_repeat('v', 31);
+    return false;
 }
 function vault_unlock(string $password): array|false
 {
@@ -71,6 +73,10 @@ authThrottleCheck(
 authThrottleCheck(
     sentryiq_safe_recovery_unlock([], 'valid-recovery') === str_repeat('v', 32),
     'A valid recovery unwrap result must be preserved.'
+);
+authThrottleCheck(
+    sentryiq_safe_recovery_unlock([], 'short-recovery') === false,
+    'Recovery unwrap results must be exactly 32 bytes before authentication.'
 );
 
 echo "Authentication throttle exception regression tests passed.\\n";
