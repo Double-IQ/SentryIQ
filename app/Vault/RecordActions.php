@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/security_bootstrap.php';
+require_once dirname(__DIR__) . '/Security/BoundedLog.php';
 sentryiq_security_bootstrap();
 sentryiq_require_auth();
 sentryiq_require_csrf();
@@ -18,7 +19,7 @@ require_once __DIR__ . '/RecordFieldLimits.php';
 function record_action_diagnostic(string $stage, array $details = []): void
 {
     $directory=defined('SENTRYIQ_DATA_DIR')?SENTRYIQ_DATA_DIR:''; $logFile=defined('SENTRYIQ_DIAGNOSTIC_LOG')?SENTRYIQ_DIAGNOSTIC_LOG:''; if($directory===''||$logFile===''||!is_dir($directory))return;
-    $record=['timestamp'=>date('c'),'stage'=>$stage,'php_version'=>PHP_VERSION,'sapi'=>PHP_SAPI]; foreach($details as $key=>$value)if(is_scalar($value)||$value===null)$record[$key]=$value; $line=json_encode($record,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE); if(is_string($line)){@file_put_contents($logFile,$line.PHP_EOL,FILE_APPEND|LOCK_EX);@chmod($logFile,0600);}
+    $record=['timestamp'=>date('c'),'stage'=>$stage,'php_version'=>PHP_VERSION,'sapi'=>PHP_SAPI]; foreach($details as $key=>$value)if(is_scalar($value)||$value===null)$record[$key]=$value; $line=json_encode($record,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE); if(is_string($line)){try{\SentryIQ\Security\BoundedLog::append($logFile,$line.PHP_EOL);}catch(Throwable){}}
 }
 function record_action_save_passwords(array $records): bool
 {
