@@ -183,7 +183,11 @@ function pk_request_salt(array $store): string
 try {
     $origin=pk_origin(); $store=pk_store(); $action=(string)($_GET['action']??'');
     if ($_SERVER['REQUEST_METHOD']==='GET'&&$action==='register-options') {
-        sentryiq_require_auth(); $user=trim((string)($_SESSION['app_username']??''));
+        sentryiq_require_auth();
+        if (count((array)($store['credentials'] ?? [])) >= \\SentryIQ\\Auth\\PasskeyRegistry::MAX_CREDENTIALS) {
+            throw new RuntimeException('The passkey limit has been reached. Remove an unused passkey before adding another.');
+        }
+        $user=trim((string)($_SESSION['app_username']??''));
         if ($user==='') throw new RuntimeException('Authenticated username is unavailable.');
         pk_require_fresh_auth(); $challenge=random_bytes(32); $challengeEncoded=\SentryIQ\Auth\WebAuthnChallenge::issue($_SESSION,'register',$challenge,time()); $salt=pk_request_salt($store); $_SESSION['pk_register_salt']=pk_b64($salt);
         passkey_auth_json(['status'=>'ok','options'=>['challenge'=>$challengeEncoded,'rp'=>['id'=>$origin['rp_id'],'name'=>'SentryIQ'],'user'=>['id'=>pk_b64(hash('sha256','sentryiq-user|'.$user,true)),'name'=>$user,'displayName'=>'SentryIQ Vault'],'pubKeyCredParams'=>[['type'=>'public-key','alg'=>-7]],'authenticatorSelection'=>['residentKey'=>'required','requireResidentKey'=>true,'userVerification'=>'required'],'timeout'=>60000,'attestation'=>'none','extensions'=>['prf'=>['eval'=>['first'=>pk_b64($salt)]]]]]);
