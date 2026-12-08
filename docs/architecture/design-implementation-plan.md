@@ -417,3 +417,8 @@ Storage path tests now assert the intermediate `documents` directory as well as 
 Added dedicated encrypted download reader regression coverage for exact reads, owner-only mode enforcement, symlink rejection without following the target, and an oversized sparse file rejected before payload read; Gallery Security CI runs it.
 
 Gallery Security workflow review removed duplicate invocations of the encrypted blob writer and download-reader regression tests; each focused test now runs once per CI job.
+
+
+## 2026-12-08 First-run setup input validation and bounds — completed
+
+PR #252 merged after PHP lint, Gallery Security, native integration, policy (8.1–8.5), Android, iOS, TUF, and release-manifest checks passed. The initial setup route now rejects non-string/oversized username, email, master password/confirmation, and owner install token inputs before validation, password hashing, vault initialization, or token comparison; the setup form mirrors the server bounds. This hardens setup only and does not change the approved crypto profile.
