@@ -21,6 +21,8 @@ if (!is_string($masterKey) || strlen($masterKey) !== 32) { http_response_code(40
 
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStore.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentOriginalName.php';
+require_once dirname(__DIR__, 2) . '/app/Security/BoundedLog.php';
+use SentryIQ\\Security\\BoundedLog;
 use SentryIQCloud\Documents\DocumentStore;
 use SentryIQCloud\Documents\DocumentOriginalName;
 
@@ -89,9 +91,18 @@ foreach ($names as $i => $originalName) {
     } catch (Throwable $e) {
         @unlink($path);
         $failed++;
-        $logPath = $dataDir . '/documents_upload.log';
-        @file_put_contents($logPath, '[' . date('c') . '] name=' . basename((string)$originalName) . ' class=' . $e::class . ' message=' . trim($e->getMessage()) . PHP_EOL, FILE_APPEND | LOCK_EX);
-        @chmod($logPath, 0600);
+        try {
+            $event = [
+                'timestamp' => date('c'),
+                'event' => 'DOCUMENT_UPLOAD_FAILED',
+                'name' => substr(DocumentOriginalName::normalize((string)$originalName, 'bin'), 0, 255),
+                'exception' => substr($e::class, 0, 128),
+            ];
+            $line = json_encode($event, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . PHP_EOL;
+            BoundedLog::append($dataDir . '/documents_upload.log', $line, 1048576, 2);
+        } catch (Throwable $logFailure) {
+            error_log('SentryIQ document upload audit log write failed.');
+        }
     }
 }
 
