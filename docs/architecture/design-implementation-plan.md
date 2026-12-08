@@ -379,3 +379,5 @@ Reassembled previously closed/unmerged document-security changes into one main-t
 Document metadata atomic writes now also fail closed when temp/lock/active file permissions cannot be secured, when flush/fsync fails, or when serialized metadata exceeds 16 MiB; write-time mode is verified owner-only to match the reader's policy.
 
 Upload now also rejects malformed `$_FILES` array element types without PHP casts, treating non-integer upload errors and non-string temp paths as failed entries rather than emitting conversion warnings.
+
+DocumentStoragePaths also enforces owner-only permissions on the private data root itself, not just the nested documents/files directory.
