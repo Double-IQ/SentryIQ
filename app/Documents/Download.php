@@ -37,7 +37,7 @@ $disposition = in_array($mime, ['application/pdf', 'text/plain', 'text/csv'], tr
 $encrypted = @file_get_contents($path);
 if (!is_string($encrypted) || $encrypted === '') { http_response_code(404); exit('Document not found.'); }
 $contents = \vault_decrypt_blob_with_key($encrypted, 'document:' . $id, $masterKey);
-if ($contents === false || !\\SentryIQCloud\\Documents\\DocumentDownloadIntegrity::matchesExpectedSize($metadata['size'] ?? null, $contents)) {
+if ($contents === false || !\SentryIQCloud\Documents\DocumentDownloadIntegrity::matchesExpectedSize($metadata['size'] ?? null, $contents)) {
     http_response_code(404);
     exit('Document could not be verified.');
 }
