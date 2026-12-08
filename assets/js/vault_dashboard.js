@@ -81,5 +81,31 @@
             if (fallback) fallback.style.display = 'inline-block';
         }, { once: true });
     });
-    document.addEventListener('DOMContentLoaded',function(){var toggle=getToggle(),menu=getMenu();if(toggle&&menu){toggle.addEventListener('click',window.toggleVaultMobileMenu);menu.querySelectorAll('[data-vault-tab]').forEach(function(button){button.addEventListener('click',function(){var tab=button.getAttribute('data-vault-tab');if(typeof switchVaultTab==='function')switchVaultTab(tab);menu.classList.remove('mobile-open');toggle.setAttribute('aria-expanded','false');});});}setupSystemOptions();var badge=document.getElementById('system-update-badge');if(badge){fetch('update_check.php',{credentials:'same-origin',cache:'no-store',headers:{'Accept':'application/json'}}).then(function(response){return response.json();}).then(function(data){if(data&&data.status==='ok'&&data.update_available){badge.style.display='inline-block';}}).catch(function(){});}});
+    function setupVaultRecordSearch() {
+        var input = document.getElementById('vault-record-search');
+        var status = document.getElementById('vault-record-search-status');
+        var grid = document.getElementById('vault-record-grid');
+        if (!input || !status || !grid) return;
+        var cards = Array.prototype.slice.call(grid.querySelectorAll('[data-vault-record]'));
+        function normalize(value) {
+            var text = String(value || '').toLocaleLowerCase();
+            return typeof text.normalize === 'function' ? text.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : text;
+        }
+        function filter() {
+            var query = normalize(input.value.trim());
+            var visible = 0;
+            cards.forEach(function (card) {
+                var haystack = normalize(card.getAttribute('data-vault-search') || card.textContent);
+                var matches = query === '' || haystack.indexOf(query) !== -1;
+                card.hidden = !matches;
+                if (matches) visible++;
+            });
+            status.textContent = query === ''
+                ? cards.length + (cards.length === 1 ? ' saved record' : ' saved records')
+                : visible + ' of ' + cards.length + ' records found';
+        }
+        input.addEventListener('input', filter);
+        filter();
+    }
+    document.addEventListener('DOMContentLoaded',function(){var toggle=getToggle(),menu=getMenu();if(toggle&&menu){toggle.addEventListener('click',window.toggleVaultMobileMenu);menu.querySelectorAll('[data-vault-tab]').forEach(function(button){button.addEventListener('click',function(){var tab=button.getAttribute('data-vault-tab');if(typeof switchVaultTab==='function')switchVaultTab(tab);menu.classList.remove('mobile-open');toggle.setAttribute('aria-expanded','false');});});}setupSystemOptions();setupVaultRecordSearch();var badge=document.getElementById('system-update-badge');if(badge){fetch('update_check.php',{credentials:'same-origin',cache:'no-store',headers:{'Accept':'application/json'}}).then(function(response){return response.json();}).then(function(data){if(data&&data.status==='ok'&&data.update_available){badge.style.display='inline-block';}}).catch(function(){});}});
 }());
