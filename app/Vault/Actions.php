@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/security_bootstrap.php';
+require_once dirname(__DIR__) . '/Security/BoundedLog.php';
 require_once __DIR__ . '/SettingsInput.php';
 require_once __DIR__ . '/RecordFieldLimits.php';
 sentryiq_security_bootstrap();
@@ -24,7 +25,7 @@ function vault_action_diagnostic(string $stage, array $details = []): void
     $record = ['timestamp'=>date('c'),'stage'=>$stage,'php_version'=>PHP_VERSION,'sapi'=>PHP_SAPI];
     foreach ($details as $key => $value) if (is_scalar($value) || $value === null) $record[$key] = $value;
     $line = json_encode($record, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-    if (is_string($line)) { @file_put_contents($dataFile, $line . PHP_EOL, FILE_APPEND | LOCK_EX); @chmod($dataFile, 0600); }
+    if (is_string($line)) { try { \SentryIQ\Security\BoundedLog::append($dataFile, $line . PHP_EOL); } catch (Throwable) {} }
 }
 
 function save_passwords(array $records): bool
