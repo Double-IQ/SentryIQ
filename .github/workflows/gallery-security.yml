@@ -109,6 +109,12 @@ jobs:
       - name: Test safe document download headers
         run: php tests/document_download_headers.test.php
 
+      - name: Test encrypted document download envelope limits
+        run: php tests/document_encrypted_download_limits.test.php
+
+      - name: Test document download size integrity
+        run: php tests/document_download_integrity.test.php
+
       - name: Test document upload display-name bounds
         run: php tests/document_original_name.test.php
 
