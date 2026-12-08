@@ -65,7 +65,7 @@ function vault_action_folder_for_category(array $passwords, string $category, st
         if (($entry['type'] ?? '') !== 'system_config' || !is_array($entry['folders'] ?? null)) continue;
         foreach ($entry['folders'] as $folderCategory => $folderList) {
             if (!is_string($folderCategory) || !is_array($folderList) || strcasecmp(trim($folderCategory), $category) !== 0) continue;
-            foreach ($folderList as $allowedFolder) if (strcasecmp(trim((string)$allowedFolder), $folder) === 0) return trim((string)$allowedFolder);
+            foreach ($folderList as $allowedFolder) if (\SentryIQ\Vault\NameMatcher::equals(trim((string)$allowedFolder), $folder)) return trim((string)$allowedFolder);
         }
     }
     return '';
