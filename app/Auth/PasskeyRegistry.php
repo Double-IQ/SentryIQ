@@ -37,6 +37,32 @@ final class PasskeyRegistry
         }
     }
 
+    public static function acquireLock(string $path)
+    {
+        if ($path === '' || !str_starts_with($path, '/') || is_link($path)) {
+            throw new \RuntimeException('Passkey registry lock path is invalid.');
+        }
+        $handle = @fopen($path, 'c');
+        if ($handle === false) throw new \RuntimeException('Unable to open passkey registry lock.');
+        try {
+            $opened = fstat($handle);
+            $linked = @lstat($path);
+            if (!is_array($opened) || !is_array($linked)
+                || (($opened['mode'] & 0170000) !== 0100000)
+                || (($linked['mode'] & 0170000) !== 0100000)
+                || $opened['dev'] !== $linked['dev'] || $opened['ino'] !== $linked['ino']) {
+                throw new \RuntimeException('Passkey registry lock path changed unexpectedly.');
+            }
+            if (!@chmod($path, 0600) || !flock($handle, LOCK_EX)) {
+                throw new \RuntimeException('Unable to secure or lock passkey registry.');
+            }
+            return $handle;
+        } catch (\Throwable $exception) {
+            fclose($handle);
+            throw $exception;
+        }
+    }
+
     public static function decode(string $raw): array
     {
         if ($raw === '' || strlen($raw) > self::MAX_FILE_BYTES) {
