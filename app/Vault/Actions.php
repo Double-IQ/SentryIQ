@@ -65,7 +65,7 @@ $passwords = load_passwords();
 if ($passwords === false) { sentryiq_lock_vault(); http_response_code(503); exit('Vault unavailable.'); }
 
 if ($action === 'add_category') {
-    $categoryInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'category', 50);
+    $categoryInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'category', 200);
     $category = $categoryInput === false ? '' : trim($categoryInput);
     if ($category === '' || strlen($category) > 50 || !preg_match('/^[\p{L}\p{N}][\p{L}\p{N} ._&()\-]{0,49}$/u', $category)) {
         http_response_code(422); header('Content-Type: application/json; charset=utf-8'); echo json_encode(['status'=>'error','message'=>'Please enter a valid category name.']); exit;
@@ -94,14 +94,14 @@ if ($action === 'add_category') {
 }
 
 if ($action === 'add') {
-    $labelInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'label', 200);
-    $usernameInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'username', 512);
+    $labelInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'label', 800);
+    $usernameInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'username', 2048);
     $passwordInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'password', 4096);
     $urlInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'url', 2048);
-    $notesInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'notes', 10000);
+    $notesInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'notes', 40000);
     $categoryInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'category', 50);
-    $folderInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'folder', 100);
-    $folderContextInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'vault_folder_context', 100);
+    $folderInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'folder', 400);
+    $folderContextInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'vault_folder_context', 400);
     if ($labelInput === false || $usernameInput === false || $passwordInput === false || $urlInput === false
         || $notesInput === false || $categoryInput === false || $folderInput === false || $folderContextInput === false) {
         header('Location: index.php?status=error&pane=add'); exit;
