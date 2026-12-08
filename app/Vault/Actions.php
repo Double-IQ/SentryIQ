@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/security_bootstrap.php';
+require_once dirname(__DIR__, 2) . '/app/Security/BoundedLog.php';
 sentryiq_security_bootstrap();
 sentryiq_require_auth();
 sentryiq_require_csrf();
@@ -20,9 +21,23 @@ function vault_action_diagnostic(string $stage, array $details = []): void
     $directory = defined('SENTRYIQ_DATA_DIR') ? SENTRYIQ_DATA_DIR : '';
     if ($directory === '' || $dataFile === '' || !is_dir($directory)) return;
     $record = ['timestamp'=>date('c'),'stage'=>$stage,'php_version'=>PHP_VERSION,'sapi'=>PHP_SAPI];
-    foreach ($details as $key => $value) if (is_scalar($value) || $value === null) $record[$key] = $value;
+    foreach (['reason', 'exception_class'] as $key) {
+        $value = $details[$key] ?? null;
+        if (is_string($value) && preg_match('/^[A-Za-z0-9_.:-]{1,96}$/', $value)) $record[$key] = $value;
+    }
+    if (isset($details['record_count']) && is_int($details['record_count']) && $details['record_count'] >= 0 && $details['record_count'] <= 100000) {
+        $record['record_count'] = $details['record_count'];
+    }
+    if (isset($details['line']) && is_int($details['line']) && $details['line'] >= 0 && $details['line'] <= 10000000) {
+        $record['line'] = $details['line'];
+    }
     $line = json_encode($record, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-    if (is_string($line)) { @file_put_contents($dataFile, $line . PHP_EOL, FILE_APPEND | LOCK_EX); @chmod($dataFile, 0600); }
+    if (!is_string($line)) return;
+    try {
+        \SentryIQ\Security\BoundedLog::append($dataFile, $line . PHP_EOL, 1048576, 2);
+    } catch (Throwable) {
+        error_log('SentryIQ vault diagnostic logging unavailable.');
+    }
 }
 
 function save_passwords(array $records): bool
@@ -36,8 +51,8 @@ function save_passwords(array $records): bool
         if (!$saved) { vault_action_diagnostic('VAULT_SAVE_FAILURE', ['reason'=>'vault_write_encrypted_records_returned_false','record_count'=>count($records)]); return false; }
         vault_action_diagnostic('VAULT_SAVE_COMPLETED', ['record_count'=>count($records)]); return true;
     } catch (Throwable $exception) {
-        vault_action_diagnostic('VAULT_SAVE_FAILURE', ['reason'=>'exception','exception_class'=>$exception::class,'exception_message'=>$exception->getMessage(),'line'=>$exception->getLine(),'record_count'=>count($records)]);
-        error_log('SentryIQ vault save failure: ' . $exception::class . ': ' . $exception->getMessage()); return false;
+        vault_action_diagnostic('VAULT_SAVE_FAILURE', ['reason'=>'exception','exception_class'=>$exception::class,'line'=>$exception->getLine(),'record_count'=>count($records)]);
+        error_log('SentryIQ vault save failure: ' . $exception::class); return false;
     }
 }
 
