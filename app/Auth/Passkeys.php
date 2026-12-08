@@ -11,24 +11,10 @@ $dataDir = sentryiq_data_dir();
 $store = [];
 $registryError = false;
 if ($dataDir !== '') {
-    $path = $dataDir . '/passkeys.json';
-    if (is_file($path) || is_link($path)) {
-        if (is_link($path) || !is_file($path)) {
-            $registryError = true;
-        } else {
-            $size = @filesize($path);
-            $raw = is_int($size) && $size > 0 && $size <= \SentryIQ\Auth\PasskeyRegistry::MAX_FILE_BYTES
-                ? @file_get_contents($path) : false;
-            if (!is_string($raw) || strlen($raw) !== $size) {
-                $registryError = true;
-            } else {
-                try {
-                    $store = \SentryIQ\Auth\PasskeyRegistry::decode($raw);
-                } catch (Throwable) {
-                    $registryError = true;
-                }
-            }
-        }
+    try {
+        $store = \SentryIQ\Auth\PasskeyRegistry::readFile($dataDir . '/passkeys.json');
+    } catch (Throwable) {
+        $registryError = true;
     }
 }
 $credentials = is_array($store['credentials'] ?? null) ? $store['credentials'] : [];
