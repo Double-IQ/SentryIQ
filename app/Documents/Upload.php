@@ -111,7 +111,10 @@ foreach ($names as $i => $originalName) {
         @unlink($path);
         $failed++;
         $logPath = $dataDir . '/documents_upload.log';
-        try { \SentryIQ\Security\BoundedLog::append($logPath, '[' . date('c') . '] name=' . basename((string)$originalName) . ' class=' . $e::class . ' message=' . trim($e->getMessage()) . PHP_EOL); } catch (Throwable) {}
+        $logName = is_string($originalName) ? DocumentOriginalName::normalize($originalName, 'txt') : 'invalid';
+        $logMessage = preg_replace('/[\x00-\x1F\x7F]+/', ' ', substr($e->getMessage(), 0, 1024)) ?? '';
+        $logMessage = substr(trim($logMessage), 0, 512);
+        try { \SentryIQ\Security\BoundedLog::append($logPath, '[' . date('c') . '] name=' . $logName . ' class=' . $e::class . ' message=' . $logMessage . PHP_EOL); } catch (Throwable) {}
     }
 }
 
