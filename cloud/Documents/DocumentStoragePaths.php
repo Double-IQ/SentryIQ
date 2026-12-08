@@ -32,7 +32,20 @@ final class DocumentStoragePaths
             throw new RuntimeException('Document storage must be outside the public web root.');
         }
 
-        $files = $realData . '/documents/files';
+        $documentsDirectory = $realData . '/documents';
+        if ($create && !is_dir($documentsDirectory) && !@mkdir($documentsDirectory, 0700, true) && !is_dir($documentsDirectory)) {
+            throw new RuntimeException('Private documents directory could not be created.');
+        }
+        if (!is_dir($documentsDirectory) || is_link($documentsDirectory)) throw new RuntimeException('Private documents directory is unavailable.');
+        $realDocumentsDirectory = realpath($documentsDirectory);
+        if ($realDocumentsDirectory === false || rtrim($realDocumentsDirectory, '/') !== rtrim($documentsDirectory, '/')) {
+            throw new RuntimeException('Private documents directory is not canonical.');
+        }
+        if (!@chmod($realDocumentsDirectory, 0700)) throw new RuntimeException('Private documents directory permissions could not be secured.');
+        $documentsPermissions = @fileperms($realDocumentsDirectory);
+        if (!is_int($documentsPermissions) || ($documentsPermissions & 0077) !== 0) throw new RuntimeException('Private documents directory must be owner-only.');
+
+        $files = $realDocumentsDirectory . '/files';
         if ($create && !is_dir($files) && !@mkdir($files, 0700, true) && !is_dir($files)) {
             throw new RuntimeException('Private document file directory could not be created.');
         }
