@@ -145,7 +145,7 @@ if ($activeVaultView !== 'records') {
             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf ?? '', ENT_QUOTES, 'UTF-8'); ?>">
             <input type="hidden" name="action" value="create_folder">
             <input type="hidden" name="category" value="<?php echo htmlspecialchars($activeVaultView, ENT_QUOTES, 'UTF-8'); ?>">
-            <input type="text" id="new-folder-name" name="folder" class="input-field" placeholder="Folder name" maxlength="50" required class="vault-dashboard-inline-17">
+            <input type="text" id="new-folder-name" name="folder" class="input-field" placeholder="Folder name" maxlength="100" required class="vault-dashboard-inline-17">
             <button type="submit" class="btn btn-primary" class="vault-dashboard-inline-18">Create Folder</button>
             <button type="button" class="btn" data-vault-action="hide-create-folder" class="vault-dashboard-inline-19">Cancel</button>
         </form>
