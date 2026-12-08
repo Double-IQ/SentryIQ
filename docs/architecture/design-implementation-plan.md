@@ -370,3 +370,8 @@ The active record edit/delete form posts to `record_actions.php`, whose edit han
 ## 2026-12-07 Document upload metadata name bounds
 
 The document upload path previously stored `basename()` of the client-provided filename without a length bound or control-character cleanup. Added `DocumentOriginalName::normalize()` to strip path components and ASCII control bytes, normalize blank names to a safe extension-based fallback, and cap stored display names at 255 bytes (UTF-8-safe truncation when mbstring is present). Upload metadata now uses this helper. Added regression coverage for traversal-style names, controls, blank names, and oversize input; wired it into Gallery Security CI. This is display metadata hygiene only and does not change document encryption/storage format.
+
+
+## 2026-12-08 Client-side cryptographic Vault password generator
+
+Added a browser-side password generator for both Vault create and edit forms. It uses Web Crypto getRandomValues, rejection-sampled index selection to avoid modulo bias, guarantees uppercase/lowercase/digit/symbol classes, and shuffles with secure random selection. Generated passwords are filled into the existing masked password input and remain client-side until the user submits the form; no generator API or server-generated secret was introduced. Length is 24 by default and the generator supports 16–64. Added Node tests for output shape and length boundaries and wired syntax/tests into Gallery Security CI. This is a UX feature; it does not migrate Vault encryption/decryption off PHP.
