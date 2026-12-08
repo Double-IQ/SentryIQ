@@ -31,6 +31,26 @@
     document.addEventListener('click', function (event) {
         const nav = event.target.closest('[data-sentryiq-nav]');
         if (nav) { const target = nav.getAttribute('data-sentryiq-nav'); if (target) window.location.assign(target); return; }
+        var generatorButton = event.target.closest('[data-vault-password-generator]');
+        if (generatorButton) {
+            var generatorForm = generatorButton.closest('form');
+            var passwordInput = generatorForm ? generatorForm.querySelector('input[name="password"]') : null;
+            var lengthInput = generatorForm ? generatorForm.querySelector('[data-vault-password-length]') : null;
+            var requestedLength = lengthInput ? Number(lengthInput.value) : 24;
+            if (!passwordInput || typeof window.generateVaultPassword !== 'function') return;
+            try {
+                passwordInput.value = window.generateVaultPassword(requestedLength);
+                passwordInput.dispatchEvent(new Event('input', { bubbles: true }));
+                passwordInput.focus();
+                generatorButton.textContent = 'Generated secure password';
+                generatorButton.setAttribute('aria-live', 'polite');
+            } catch (error) {
+                generatorButton.textContent = 'Secure generator unavailable';
+                generatorButton.setAttribute('aria-live', 'polite');
+                console.error('Secure password generation failed.');
+            }
+            return;
+        }
         const action = event.target.closest('[data-vault-action]');
         if (action && action.getAttribute('data-vault-action') === 'toggle-password-visibility') {
             const password = document.getElementById('det-password');
