@@ -382,3 +382,5 @@ The master-password login helper now rejects password inputs over 4 KiB before c
 The bounded password/recovery-key changes from PR #248 are now extended with a shared POST string extractor, rejecting array/object-shaped values without PHP conversion warnings, plus strict six-digit numeric 2FA normalization before comparison. Existing failed-attempt throttling remains intact. Regression coverage exercises valid strings, array values, byte caps, and malformed/oversized verification codes. This combined follow-on is stacked on PR #248 to avoid overlapping AuthFlow changes from separate main-based PRs.
 
 Auth regression coverage also confirms the recovery helper rejects an unwrap result that is not exactly a 32-byte Vault Master Key, rather than accepting malformed crypto output as authenticated state.
+
+The vault login/recovery form now mirrors the 4 KiB master password and 256-byte recovery key server caps with maxlength attributes; server-side bounds remain authoritative.
