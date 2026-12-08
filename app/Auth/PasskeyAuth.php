@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 2) . '/security_bootstrap.php';
 require_once __DIR__ . '/WebAuthnCose.php';
 require_once __DIR__ . '/WebAuthnChallenge.php';
+require_once __DIR__ . '/PasskeyRegistry.php';
 sentryiq_security_bootstrap();
 header('Content-Type: application/json; charset=utf-8');
 
@@ -43,42 +44,6 @@ function pk_path(): string
     if ($dataDir === '') throw new RuntimeException('SentryIQ secure data directory is unavailable.');
     return $dataDir . '/passkeys.json';
 }
-function pk_validate_store(array $data): array
-{
-    if (($data['version'] ?? null) !== 1 || !is_string($data['prf_salt'] ?? null)
-        || !is_array($data['credentials'] ?? null) || count($data['credentials']) > 50) {
-        throw new RuntimeException('Passkey registry schema or credential count is invalid.');
-    }
-    $salt = pk_unb64($data['prf_salt']);
-    if ($salt === false || strlen($salt) !== 32) throw new RuntimeException('Passkey registry PRF salt is invalid.');
-    $seen = [];
-    foreach ($data['credentials'] as $record) {
-        if (!is_array($record) || !is_string($record['credential_id'] ?? null)
-            || !is_string($record['public_key'] ?? null) || !is_string($record['username'] ?? null)
-            || !is_array($record['wrap'] ?? null) || !is_int($record['sign_count'] ?? null)
-            || !is_int($record['created_at'] ?? null)) {
-            throw new RuntimeException('Passkey registry credential entry is invalid.');
-        }
-        $credentialId = pk_unb64($record['credential_id']);
-        $publicKey = pk_unb64($record['public_key']);
-        if ($credentialId === false || strlen($credentialId) < 16 || $publicKey === false
-            || strlen($publicKey) > 4096 || strlen($record['username']) > 256
-            || $record['sign_count'] < 0 || $record['created_at'] < 1
-            || isset($seen[$record['credential_id']])) {
-            throw new RuntimeException('Passkey registry credential values are invalid.');
-        }
-        $seen[$record['credential_id']] = true;
-        $wrapNonce = pk_unb64((string)($record['wrap']['nonce'] ?? ''));
-        $wrapTag = pk_unb64((string)($record['wrap']['tag'] ?? ''));
-        $wrapCiphertext = pk_unb64((string)($record['wrap']['ciphertext'] ?? ''));
-        if ($wrapNonce === false || strlen($wrapNonce) !== SENTRYIQ_PASSKEY_GCM_NONCE_BYTES
-            || $wrapTag === false || strlen($wrapTag) !== SENTRYIQ_PASSKEY_GCM_TAG_BYTES
-            || $wrapCiphertext === false || strlen($wrapCiphertext) !== 32) {
-            throw new RuntimeException('Passkey registry key envelope is invalid.');
-        }
-    }
-    return $data;
-}
 function pk_store(): array
 {
     $path = pk_path();
@@ -90,7 +55,7 @@ function pk_store(): array
     try { $data = json_decode($raw, true, 32, JSON_THROW_ON_ERROR); }
     catch (Throwable) { throw new RuntimeException('Passkey registry is invalid.'); }
     if (!is_array($data)) throw new RuntimeException('Passkey registry is invalid.');
-    return pk_validate_store($data);
+    return \\SentryIQ\\Auth\\PasskeyRegistry::validate($data);
 }
 function pk_lock_store()
 {
@@ -107,7 +72,7 @@ function pk_lock_store()
 }
 function pk_save(array $data): void
 {
-    $data = pk_validate_store($data);
+    $data = \\SentryIQ\\Auth\\PasskeyRegistry::validate($data);
     $path = pk_path();
     $tmp = $path . '.tmp-' . bin2hex(random_bytes(12));
     $json = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
