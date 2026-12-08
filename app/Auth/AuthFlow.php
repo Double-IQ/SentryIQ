@@ -204,9 +204,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login_step_2'])) {
         sentryiq_clear_pending_auth();
         $error_step_2 = 'Too many verification failures. Restart the login process later.';
     } else {
-        $code = trim((string)($_POST['verification_code'] ?? ''));
+        $code = sentryiq_normalize_2fa_code((string)($_POST['verification_code'] ?? ''));
         $expected = (string)($_SESSION['two_fa_code'] ?? '');
-        if ($expected !== '' && hash_equals($expected, $code)) {
+        if ($code !== false && $expected !== '' && hash_equals($expected, $code)) {
             $key = (string)$_SESSION['pending_key'];
             sentryiq_throttle_clear('2fa', $ip);
             sentryiq_mark_authenticated($key, $username);
