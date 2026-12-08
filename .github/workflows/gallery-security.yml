@@ -106,6 +106,9 @@ jobs:
       - name: Test document metadata locking and path security
         run: php tests/document_store.test.php
 
+      - name: Test safe document download headers
+        run: php tests/document_download_headers.test.php
+
       - name: Test document upload display-name bounds
         run: php tests/document_original_name.test.php
 
