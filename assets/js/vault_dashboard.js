@@ -31,7 +31,38 @@
     document.addEventListener('click', function (event) {
         const nav = event.target.closest('[data-sentryiq-nav]');
         if (nav) { const target = nav.getAttribute('data-sentryiq-nav'); if (target) window.location.assign(target); return; }
+        var generatorButton = event.target.closest('[data-vault-password-generator]');
+        if (generatorButton) {
+            var generatorForm = generatorButton.closest('form');
+            var passwordInput = generatorForm ? generatorForm.querySelector('input[name="password"]') : null;
+            var lengthInput = generatorForm ? generatorForm.querySelector('[data-vault-password-length]') : null;
+            var requestedLength = lengthInput ? Number(lengthInput.value) : 24;
+            if (!passwordInput || typeof window.generateVaultPassword !== 'function') return;
+            try {
+                passwordInput.value = window.generateVaultPassword(requestedLength);
+                passwordInput.dispatchEvent(new Event('input', { bubbles: true }));
+                passwordInput.focus();
+                generatorButton.textContent = 'Generated secure password';
+                generatorButton.setAttribute('aria-live', 'polite');
+            } catch (error) {
+                generatorButton.textContent = 'Secure generator unavailable';
+                generatorButton.setAttribute('aria-live', 'polite');
+                console.error('Secure password generation failed.');
+            }
+            return;
+        }
         const action = event.target.closest('[data-vault-action]');
+        if (action && action.getAttribute('data-vault-action') === 'toggle-password-visibility') {
+            const password = document.getElementById('det-password');
+            if (password) {
+                const reveal = password.type === 'password';
+                password.type = reveal ? 'text' : 'password';
+                action.textContent = reveal ? 'Hide' : 'Show';
+                action.setAttribute('aria-pressed', reveal ? 'true' : 'false');
+                password.setAttribute('aria-label', reveal ? 'Stored password, visible; click to copy' : 'Stored password, masked; click to copy');
+            }
+            return;
+        }
         if (action && action.getAttribute('data-vault-action') === 'copy-secret') {
             if (typeof window.copyVaultString === 'function') window.copyVaultString(action, action.value !== undefined ? action.value : action.textContent);
             return;
@@ -81,5 +112,28 @@
             if (fallback) fallback.style.display = 'inline-block';
         }, { once: true });
     });
-    document.addEventListener('DOMContentLoaded',function(){var toggle=getToggle(),menu=getMenu();if(toggle&&menu){toggle.addEventListener('click',window.toggleVaultMobileMenu);menu.querySelectorAll('[data-vault-tab]').forEach(function(button){button.addEventListener('click',function(){var tab=button.getAttribute('data-vault-tab');if(typeof switchVaultTab==='function')switchVaultTab(tab);menu.classList.remove('mobile-open');toggle.setAttribute('aria-expanded','false');});});}setupSystemOptions();var badge=document.getElementById('system-update-badge');if(badge){fetch('update_check.php',{credentials:'same-origin',cache:'no-store',headers:{'Accept':'application/json'}}).then(function(response){return response.json();}).then(function(data){if(data&&data.status==='ok'&&data.update_available){badge.style.display='inline-block';}}).catch(function(){});}});
+    function setupVaultRecordSearch() {
+        var input = document.getElementById('vault-record-search');
+        var status = document.getElementById('vault-record-search-status');
+        var grid = document.getElementById('vault-record-grid');
+        if (!input || !status || !grid) return;
+        var cards = Array.prototype.slice.call(grid.querySelectorAll('[data-vault-record]'));
+        var normalize = window.normalizeVaultSearch;
+        function filter() {
+            var query = normalize(input.value.trim());
+            var visible = 0;
+            cards.forEach(function (card) {
+                var haystack = normalize(card.getAttribute('data-vault-search') || card.textContent);
+                var matches = typeof window.vaultSearchMatches === 'function' ? window.vaultSearchMatches(haystack, query) : query === '' || haystack.indexOf(query) !== -1;
+                card.hidden = !matches;
+                if (matches) visible++;
+            });
+            status.textContent = query === ''
+                ? cards.length + (cards.length === 1 ? ' saved record' : ' saved records')
+                : visible + ' of ' + cards.length + ' records found';
+        }
+        input.addEventListener('input', filter);
+        filter();
+    }
+    document.addEventListener('DOMContentLoaded',function(){var toggle=getToggle(),menu=getMenu();if(toggle&&menu){toggle.addEventListener('click',window.toggleVaultMobileMenu);menu.querySelectorAll('[data-vault-tab]').forEach(function(button){button.addEventListener('click',function(){var tab=button.getAttribute('data-vault-tab');if(typeof switchVaultTab==='function')switchVaultTab(tab);menu.classList.remove('mobile-open');toggle.setAttribute('aria-expanded','false');});});}setupSystemOptions();setupVaultRecordSearch();var badge=document.getElementById('system-update-badge');if(badge){fetch('update_check.php',{credentials:'same-origin',cache:'no-store',headers:{'Accept':'application/json'}}).then(function(response){return response.json();}).then(function(data){if(data&&data.status==='ok'&&data.update_available){badge.style.display='inline-block';}}).catch(function(){});}});
 }());
