@@ -72,7 +72,7 @@ final class DocumentStore
         $this->withLock(LOCK_EX, function () use ($callback): void {
             $data = $this->readUnlocked();
             $callback($data);
-            $this->writeUnlocked($data);
+            $this->writeUnlocked($this->validateRegistry($data));
         });
     }
 
@@ -104,6 +104,49 @@ final class DocumentStore
             @flock($lock, LOCK_UN);
             fclose($lock);
         }
+    }
+
+    private const MAX_ENTRIES = 10000;
+    private const MAX_FILE_BYTES = 16 * 1024 * 1024;
+    private const MAX_DOCUMENT_BYTES = 100 * 1024 * 1024;
+    private const MIME_EXTENSIONS = [
+        'application/pdf' => 'pdf', 'text/plain' => 'txt', 'text/csv' => 'csv',
+        'application/rtf' => 'rtf', 'application/msword' => 'doc',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
+        'application/vnd.ms-excel' => 'xls',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+        'application/vnd.ms-powerpoint' => 'ppt',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation' => 'pptx',
+        'application/vnd.oasis.opendocument.text' => 'odt',
+        'application/vnd.oasis.opendocument.spreadsheet' => 'ods',
+        'application/vnd.oasis.opendocument.presentation' => 'odp',
+    ];
+
+    private function validateRegistry(array $data): array
+    {
+        if (count($data) > self::MAX_ENTRIES) throw new RuntimeException('Document metadata registry exceeds its entry limit.');
+        foreach ($data as $id => $metadata) {
+            if (!is_string($id) || !preg_match('/^[a-f0-9]{32}$/', $id) || !is_array($metadata)) {
+                throw new RuntimeException('Document metadata registry contains an invalid entry.');
+            }
+            $keys = array_keys($metadata);
+            sort($keys);
+            $expected = ['created_at', 'extension', 'filename', 'mime', 'original_name', 'size'];
+            if ($keys !== $expected) throw new RuntimeException('Document metadata schema is invalid.');
+            $extension = $metadata['extension'];
+            $mime = $metadata['mime'];
+            $name = $metadata['original_name'];
+            if (!is_string($extension) || !preg_match('/^[a-z0-9]{1,8}$/', $extension)
+                || !is_string($mime) || (self::MIME_EXTENSIONS[$mime] ?? null) !== $extension
+                || !is_string($metadata['filename']) || $metadata['filename'] !== $id . '.' . $extension
+                || !is_string($name) || $name === '' || strlen($name) > 255
+                || preg_match('/[\\\\\/\x00-\x1F\x7F]/', $name)
+                || !is_int($metadata['size']) || $metadata['size'] < 1 || $metadata['size'] > self::MAX_DOCUMENT_BYTES
+                || !is_int($metadata['created_at']) || $metadata['created_at'] < 1) {
+                throw new RuntimeException('Document metadata fields are invalid.');
+            }
+        }
+        return $data;
     }
 
     private function readUnlocked(): array
@@ -145,7 +188,7 @@ final class DocumentStore
             throw new RuntimeException('Document metadata file is invalid.');
         }
         if (!is_array($data)) throw new RuntimeException('Document metadata file is invalid.');
-        return $data;
+        return $this->validateRegistry($data);
     }
 
     private function writeUnlocked(array $data): void
@@ -155,7 +198,7 @@ final class DocumentStore
         $handle = @fopen($temporary, 'xb');
         if ($handle === false) throw new RuntimeException('Document metadata could not be saved.');
         try {
-            @chmod($temporary, 0600);
+            if (!@chmod($temporary, 0600)) throw new RuntimeException('Document metadata permissions could not be secured.');
             $length = strlen($json);
             $written = 0;
             while ($written < $length) {
@@ -166,7 +209,11 @@ final class DocumentStore
                 $written += $count;
             }
             if (!fflush($handle)) throw new RuntimeException('Document metadata could not be flushed.');
-            if (function_exists('fsync')) @fsync($handle);
+            if (function_exists('fsync') && !@fsync($handle)) throw new RuntimeException('Document metadata could not be synced.');
+            $opened = fstat($handle);
+            if (!is_array($opened) || $opened['size'] !== $length || (($opened['mode'] & 0077) !== 0)) {
+                throw new RuntimeException('Temporary document metadata failed integrity checks.');
+            }
         } catch (Throwable $exception) {
             fclose($handle);
             @unlink($temporary);
@@ -178,6 +225,11 @@ final class DocumentStore
             @unlink($temporary);
             throw new RuntimeException('Document metadata could not be committed.');
         }
-        @chmod($this->path, 0600);
+        if (!@chmod($this->path, 0600)) throw new RuntimeException('Document metadata permissions could not be secured.');
+        $final = @lstat($this->path);
+        if (!is_array($final) || (($final['mode'] & 0170000) !== 0100000)
+            || $final['size'] !== strlen($json) || (($final['mode'] & 0077) !== 0)) {
+            throw new RuntimeException('Committed document metadata failed integrity checks.');
+        }
     }
 }
