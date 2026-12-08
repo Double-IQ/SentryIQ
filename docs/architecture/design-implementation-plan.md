@@ -394,3 +394,5 @@ The dedicated record edit route now also avoids calling the icon cache with an e
 Vault record field tests now explicitly exercise accepted maximum lengths for label, username, password, URL, notes, category, and folder, alongside over-limit rejection cases.
 
 Text-field POST byte caps now allow up to four UTF-8 bytes per configured character bound (label 800 bytes/200 chars, username 2048/512, notes 40,000/10,000, category 200/50, folder 400/100), while password/URL remain 4096/2048 bytes. Character-count validation remains in the shared field policy, avoiding unnecessary rejection of multilingual labels, usernames, notes, and folder names.
+
+Regression tests explicitly cover 200 two-byte UTF-8 label characters fitting the 800-byte input cap while still passing the 200-character policy.
