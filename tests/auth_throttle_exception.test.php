@@ -3,6 +3,12 @@
 declare(strict_types=1);
 
 $GLOBALS['vaultUnlockCalls'] = 0;
+$GLOBALS['recoveryUnwrapCalls'] = 0;
+function vault_unwrap_vmk_with_recovery_key(array $envelope, string $recoveryKey): string|false
+{
+    $GLOBALS['recoveryUnwrapCalls']++;
+    return $recoveryKey === 'valid-recovery' ? str_repeat('v', 32) : false;
+}
 function vault_unlock(string $password): array|false
 {
     $GLOBALS['vaultUnlockCalls']++;
@@ -44,6 +50,19 @@ $valid = sentryiq_safe_vault_unlock('valid');
 authThrottleCheck(
     is_array($valid) && isset($valid['key']),
     'A valid vault unlock result must be preserved.'
+);
+$recoveryCallsBeforeOversized = $GLOBALS['recoveryUnwrapCalls'];
+authThrottleCheck(
+    sentryiq_safe_recovery_unlock([], str_repeat('A', 257)) === false,
+    'Recovery keys exceeding the input bound must be rejected.'
+);
+authThrottleCheck(
+    $GLOBALS['recoveryUnwrapCalls'] === $recoveryCallsBeforeOversized,
+    'Oversized recovery keys must be rejected before recovery KDF processing.'
+);
+authThrottleCheck(
+    sentryiq_safe_recovery_unlock([], 'valid-recovery') === str_repeat('v', 32),
+    'A valid recovery unwrap result must be preserved.'
 );
 
 echo "Authentication throttle exception regression tests passed.\\n";
