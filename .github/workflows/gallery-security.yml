@@ -44,6 +44,10 @@ jobs:
           node --check assets/js/vault_page_init.js
           node --check assets/js/vault_dashboard.js
           node --check assets/js/vault_dashboard_actions.js
+          node --check assets/js/vault_record_search.js
+          node --check assets/js/vault_password_generator.js
+          node --check tests/vault_password_generator.test.js
+          node --check tests/vault_record_search.test.js
           node --check assets/js/sentryiq_navigation.js
           node --check assets/js/gallery_b2_diagnostic.js
           node --check assets/js/self_test.js
@@ -154,11 +158,23 @@ jobs:
       - name: Test authenticated session expiry
         run: php tests/authenticated_session_expiry.test.php
 
+      - name: Test bounded vault record fields
+        run: php tests/vault_record_field_limits.test.php
+
       - name: Test vault Argon2id resource policy
         run: php tests/vault_kdf_policy.test.php
 
       - name: Test record action category and folder validation
         run: php tests/record_action_names.test.php
+
+      - name: Test dedicated record edit field limits
+        run: php tests/record_action_field_limits.test.php
+
+      - name: Test Vault action input type and size bounds
+        run: php tests/record_action_input.test.php
+
+      - name: Test canonical Vault name matching
+        run: php tests/vault_name_matcher.test.php
 
       - name: Test bounded security log rotation
         run: php tests/security_log_rotation.test.php
