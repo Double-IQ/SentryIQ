@@ -10,6 +10,8 @@ require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStore.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStoragePaths.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentFileDeletion.php';
 use SentryIQCloud\Documents\DocumentStore;
+use SentryIQCloud\Documents\DocumentStoragePaths;
+use SentryIQCloud\Documents\DocumentFileDeletion;
 
 $configFile = dirname(__DIR__, 2) . '/sentryiq_config.php';
 $config = is_file($configFile) ? require $configFile : null;
