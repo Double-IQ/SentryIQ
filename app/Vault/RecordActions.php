@@ -24,12 +24,15 @@ function record_action_save_passwords(array $records): bool
     $masterKey=$_SESSION['master_key']??null; if(!is_string($masterKey)||strlen($masterKey)!==32)return false;
     try{$parts=vault_read_envelope();return vault_write_encrypted_records($records,$masterKey,$parts['kdf']);}catch(Throwable $exception){record_action_diagnostic('RECORD_SAVE_FAILURE',['reason'=>'exception','exception_class'=>$exception::class,'exception_message'=>$exception->getMessage()]);error_log('SentryIQ record save failure: '.$exception::class.': '.$exception->getMessage());return false;}
 }
-$action=(string)($_POST['action']??''); $passwords=load_passwords(); if($passwords===false){sentryiq_lock_vault();http_response_code(503);exit('Vault unavailable.');}
+$actionInput = \\SentryIQ\\Vault\\RecordActionInput::boundedString($_POST, 'action', 32); if ($actionInput === false) { http_response_code(400); exit('Invalid record action.'); } $action=$actionInput; $passwords=load_passwords(); if($passwords===false){sentryiq_lock_vault();http_response_code(503);exit('Vault unavailable.');}
 require_once __DIR__ . '/RecordActionNames.php';
+require_once __DIR__ . '/RecordActionInput.php';
 require_once __DIR__ . '/RecordActionFieldLimits.php';
-$entryId=trim((string)($_POST['entry_id']??''));
+$entryIdInput = \\SentryIQ\\Vault\\RecordActionInput::boundedString($_POST, 'entry_id', 32); if ($entryIdInput === false) { header('Location: index.php?status=error&pane=view'); exit; } $entryId=trim($entryIdInput);
 if($action==='edit'){
-    $label=trim((string)($_POST['label']??''));$username=trim((string)($_POST['username']??''));$password=(string)($_POST['password']??'');$rawUrl=trim((string)($_POST['url']??''));$notes=trim((string)($_POST['notes']??''));$category=trim((string)($_POST['category']??''));$folder=trim((string)($_POST['folder']??''));$found=false;
+    $labelInput = \\SentryIQ\\Vault\\RecordActionInput::boundedString($_POST, 'label', 800);$usernameInput = \\SentryIQ\\Vault\\RecordActionInput::boundedString($_POST, 'username', 2048);$passwordInput = \\SentryIQ\\Vault\\RecordActionInput::boundedString($_POST, 'password', 4096);$urlInput = \\SentryIQ\\Vault\\RecordActionInput::boundedString($_POST, 'url', 2048);$notesInput = \\SentryIQ\\Vault\\RecordActionInput::boundedString($_POST, 'notes', 40000);$categoryInput = \\SentryIQ\\Vault\\RecordActionInput::boundedString($_POST, 'category', 200);$folderInput = \\SentryIQ\\Vault\\RecordActionInput::boundedString($_POST, 'folder', 400);
+    if (in_array(false, [$labelInput,$usernameInput,$passwordInput,$urlInput,$notesInput,$categoryInput,$folderInput], true)) { header('Location: index.php?status=error&pane=view'); exit; }
+    $label=trim($labelInput);$username=trim($usernameInput);$password=$passwordInput;$rawUrl=trim($urlInput);$notes=trim($notesInput);$category=trim($categoryInput);$folder=trim($folderInput);$found=false;
     $category = \SentryIQ\Vault\RecordActionNames::category($passwords, $category);
     if ($category === '') { header('Location: index.php?status=error&pane=view'); exit; }
     if ($folder !== '') {
