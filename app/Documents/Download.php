@@ -35,7 +35,7 @@ $downloadName = preg_replace('/[\x00-\x1F\x7F]+/', '', $downloadName) ?: 'Docume
 $disposition = in_array($mime, ['application/pdf', 'text/plain', 'text/csv'], true) ? 'inline' : 'attachment';
 
 try {
-    $encrypted = \\SentryIQCloud\\Documents\\DocumentEncryptedDownloadReader::read($path);
+    $encrypted = \SentryIQCloud\Documents\DocumentEncryptedDownloadReader::read($path);
 } catch (Throwable) {
     http_response_code(404);
     exit('Document not found.');
