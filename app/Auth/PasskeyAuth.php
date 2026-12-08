@@ -268,6 +268,6 @@ try {
     }
     throw new RuntimeException('Unknown passkey operation.');
 } catch (Throwable $exception) {
-    error_log('SentryIQ passkey authentication failure: '.$exception::class.': '.$exception->getMessage());
+    error_log('SentryIQ passkey authentication failure: ' . $exception::class);
     passkey_auth_json(['status'=>'error','message'=>$exception->getMessage()],400);
 }
