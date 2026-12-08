@@ -20,7 +20,9 @@ $masterKey = $_SESSION['master_key'] ?? null;
 if (!is_string($masterKey) || strlen($masterKey) !== 32) { http_response_code(403); exit('Authentication required.'); }
 
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStore.php';
+require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentOriginalName.php';
 use SentryIQCloud\Documents\DocumentStore;
+use SentryIQCloud\Documents\DocumentOriginalName;
 
 $root = $dataDir . '/documents';
 $filesDir = $root . '/files';
@@ -74,8 +76,7 @@ foreach ($names as $i => $originalName) {
         }
         @chmod($path, 0600);
 
-        $safeName = trim(basename((string)$originalName));
-        if ($safeName === '') $safeName = 'Document.' . $extension;
+        $safeName = DocumentOriginalName::normalize((string)$originalName, $extension);
         $store->put($id, [
             'original_name' => $safeName,
             'filename' => $id . '.' . $extension,
