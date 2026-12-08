@@ -62,7 +62,8 @@ $finfo = new finfo(FILEINFO_MIME_TYPE);
 if (count($names) > \SentryIQCloud\Documents\DocumentUploadLimits::MAX_FILES) { header('Location: documents.php?status=error'); exit; }
 $batchSizes = [];
 foreach ($names as $i => $_name) {
-    if ((int)($errors[$i] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) continue;
+    $errorValue = $errors[$i] ?? null;
+    if (!is_int($errorValue) || $errorValue !== UPLOAD_ERR_OK) continue;
     $reported = $sizes[$i] ?? null;
     if (!is_int($reported)) { header('Location: documents.php?status=error'); exit; }
     $batchSizes[] = $reported;
@@ -72,8 +73,10 @@ $success = 0;
 $failed = 0;
 
 foreach ($names as $i => $originalName) {
-    $error = (int)($errors[$i] ?? UPLOAD_ERR_NO_FILE);
-    $tmp = (string)($tmpNames[$i] ?? '');
+    $errorValue = $errors[$i] ?? null;
+    $error = is_int($errorValue) ? $errorValue : UPLOAD_ERR_NO_FILE;
+    $tmpValue = $tmpNames[$i] ?? null;
+    $tmp = is_string($tmpValue) ? $tmpValue : '';
     $size = $sizes[$i] ?? false;
     if ($error !== UPLOAD_ERR_OK || !is_string($originalName) || $tmp === '' || !is_uploaded_file($tmp)
         || !\SentryIQCloud\Documents\DocumentUploadLimits::matchesActualSize(is_int($size) ? $size : 0, @filesize($tmp))) { $failed++; continue; }
