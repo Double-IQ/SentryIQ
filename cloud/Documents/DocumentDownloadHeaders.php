@@ -24,7 +24,7 @@ final class DocumentDownloadHeaders
         if ($fallback === '') $fallback = 'Document';
 
         return $disposition
-            . '; filename="' . addcslashes($fallback, "\\\"") . '"'
+            . '; filename="' . $fallback . '"'
             . "; filename*=UTF-8''" . rawurlencode($filename);
     }
 }
