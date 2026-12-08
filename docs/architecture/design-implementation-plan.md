@@ -370,3 +370,8 @@ The active record edit/delete form posts to `record_actions.php`, whose edit han
 ## 2026-12-07 Document upload metadata name bounds
 
 The document upload path previously stored `basename()` of the client-provided filename without a length bound or control-character cleanup. Added `DocumentOriginalName::normalize()` to strip path components and ASCII control bytes, normalize blank names to a safe extension-based fallback, and cap stored display names at 255 bytes (UTF-8-safe truncation when mbstring is present). Upload metadata now uses this helper. Added regression coverage for traversal-style names, controls, blank names, and oversize input; wired it into Gallery Security CI. This is display metadata hygiene only and does not change document encryption/storage format.
+
+
+## 2026-12-08 Vault record field bounds and URL clearing rebased to current main
+
+The active Vault add/edit handler now validates field sizes before encrypted persistence: label 200 characters, username 512, password 4096 bytes, URL 2048 bytes, notes 10000 characters, category 50, and folder 100. Edit requires the generated 32-character lowercase hexadecimal record ID. A blank URL now clears the stored URL and icon metadata instead of retaining the prior URL. Added shared RecordFieldLimits helper, boundary tests, and Gallery Security CI coverage. This consolidates prior PR #228 onto current main and includes the URL-clear behavior from #222; CI qualification remains pending.
