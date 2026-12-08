@@ -370,3 +370,8 @@ The active record edit/delete form posts to `record_actions.php`, whose edit han
 ## 2026-12-07 Document upload metadata name bounds
 
 The document upload path previously stored `basename()` of the client-provided filename without a length bound or control-character cleanup. Added `DocumentOriginalName::normalize()` to strip path components and ASCII control bytes, normalize blank names to a safe extension-based fallback, and cap stored display names at 255 bytes (UTF-8-safe truncation when mbstring is present). Upload metadata now uses this helper. Added regression coverage for traversal-style names, controls, blank names, and oversize input; wired it into Gallery Security CI. This is display metadata hygiene only and does not change document encryption/storage format.
+
+
+## 2026-12-08 Strict authentication POST value types
+
+AuthFlow now uses a bounded string extractor for master password, recovery key, and 2FA code form values. Array/object-shaped POST fields are rejected without PHP array-to-string warnings; field byte caps are enforced before crypto processing, and malformed 2FA values remain failed attempts. Regression tests cover valid string extraction, array input, over-limit strings, and six-digit code shape. CI qualification is pending on PR #250. This supplements the separate PR #248 KDF input bounds.
