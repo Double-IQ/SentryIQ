@@ -395,3 +395,6 @@ The consolidated Vault PR now also canonicalizes submitted category casing to th
 
 
 Folder assignment in the primary Vault action now uses the same Unicode-normalized name matcher as category canonicalization and navigation, so create/edit validation resolves folder names against canonical encrypted system-config values consistently rather than relying on ASCII-only strcasecmp.
+
+
+Reveal-state follow-up: every record inspection now forcibly resets the detail password field to masked mode and resets the Show button before filling the newly selected record. This prevents a previously revealed password's text input mode from carrying over to the next record.
