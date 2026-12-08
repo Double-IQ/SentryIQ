@@ -234,8 +234,10 @@ if ($action === 'delete_category') {
 
 if ($action !== 'add_category') redirect_category('view');
 
-$category = trim((string)($_POST['category'] ?? ''));
-if (!valid_vault_name($category)) redirect_category('error');
+$categoryInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'category', 50);
+if ($categoryInput === false) redirect_category('error');
+$category = trim($categoryInput);
+if (!valid_vault_name($category, 50)) redirect_category('error');
 $categoryKey = vault_name_key($category);
 $foundConfig = false;
 foreach ($passwords as $index => $entry) {
