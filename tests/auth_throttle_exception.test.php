@@ -34,5 +34,11 @@ authThrottleCheck(
     is_array($valid) && isset($valid['key']),
     'A valid vault unlock result must be preserved.'
 );
+authThrottleCheck(sentryiq_bounded_post_string(['field'=>'abc'], 'field', 3) === 'abc', 'Bounded string POST field should be preserved.');
+authThrottleCheck(sentryiq_bounded_post_string(['field'=>['abc']], 'field', 100) === false, 'Array-valued auth POST fields should be rejected without conversion warnings.');
+authThrottleCheck(sentryiq_bounded_post_string(['field'=>'abcd'], 'field', 3) === false, 'Oversized auth POST fields should be rejected.');
+authThrottleCheck(sentryiq_normalize_2fa_code('123456') === '123456', 'Six-digit numeric verification code should pass.');
+authThrottleCheck(sentryiq_normalize_2fa_code('12a456') === false, 'Nonnumeric verification code should fail.');
+authThrottleCheck(sentryiq_normalize_2fa_code(str_repeat('1', 17)) === false, 'Oversized verification code should fail before trimming.');
 
 echo "Authentication throttle exception regression tests passed.\\n";
