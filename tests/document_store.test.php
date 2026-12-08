@@ -86,6 +86,18 @@ try {
         'Invalid document identifiers must be rejected before mutation.'
     );
 
+    $invalidIdPath = $private . '/invalid-id.json';
+    file_put_contents($invalidIdPath, json_encode(['../escape'=>documentStoreMetadata(str_repeat('6',32),'invalid.txt')]));
+    chmod($invalidIdPath, 0600);
+    $invalidIdStore = new DocumentStore($invalidIdPath);
+    documentStoreReject(fn() => $invalidIdStore->all(), 'Malformed persisted metadata identifiers must fail closed.');
+
+    $invalidSchemaPath = $private . '/invalid-schema.json';
+    file_put_contents($invalidSchemaPath, json_encode([str_repeat('7',32)=>['original_name'=>'bad','filename'=>'bad.txt']]));
+    chmod($invalidSchemaPath, 0600);
+    $invalidSchemaStore = new DocumentStore($invalidSchemaPath);
+    documentStoreReject(fn() => $invalidSchemaStore->all(), 'Malformed persisted metadata schema must fail closed.');
+
     $symlinkParent = $public . '/linked-private';
     if (!symlink($private, $symlinkParent)) throw new RuntimeException('Unable to create parent symlink fixture.');
     documentStoreReject(
