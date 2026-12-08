@@ -58,6 +58,43 @@ function sentryiq_normalize_2fa_code(string $input): string|false
     return preg_match('/^[0-9]{6}$/', $code) === 1 ? $code : false;
 }
 
+function sentryiq_create_private_token_file(string $path, string $contents): bool
+{
+    if ($path === '' || !str_starts_with($path, '/') || $contents === '' || is_link($path) || file_exists($path)) return false;
+    $handle = @fopen($path, 'xb');
+    if ($handle === false) return false;
+    $ok = false;
+    try {
+        if (!@chmod($path, 0600)) throw new RuntimeException('Token file permissions could not be secured.');
+        $length = strlen($contents);
+        $written = 0;
+        while ($written < $length) {
+            $count = fwrite($handle, substr($contents, $written));
+            if (!is_int($count) || $count <= 0) throw new RuntimeException('Token file write was incomplete.');
+            $written += $count;
+        }
+        if (!fflush($handle)) throw new RuntimeException('Token file flush failed.');
+        if (function_exists('fsync') && !@fsync($handle)) throw new RuntimeException('Token file sync failed.');
+        $opened = fstat($handle);
+        $linked = @lstat($path);
+        if (!is_array($opened) || !is_array($linked)
+            || (($opened['mode'] & 0170000) !== 0100000)
+            || (($linked['mode'] & 0170000) !== 0100000)
+            || $opened['dev'] !== $linked['dev'] || $opened['ino'] !== $linked['ino']
+            || $opened['size'] !== $length || (($opened['mode'] & 0077) !== 0)
+            || (($linked['mode'] & 0077) !== 0)) {
+            throw new RuntimeException('Token file failed integrity or permission checks.');
+        }
+        $ok = true;
+    } catch (Throwable) {
+        $ok = false;
+    } finally {
+        fclose($handle);
+        if (!$ok) @unlink($path);
+    }
+    return $ok;
+}
+
 function sentryiq_safe_recovery_unlock(array $envelope, string $recoveryKey): string|false
 {
     if ($recoveryKey === '' || strlen($recoveryKey) > 256) return false;
@@ -167,20 +204,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login_step_1'])) {
                 $tokenPath = SENTRYIQ_DATA_DIR . '/token_' . $copyToken . '.json';
                 $tokenJson = json_encode(['code'=>$twoFaCode,'expires'=>$expires], JSON_UNESCAPED_SLASHES);
 
-                $handle = @fopen($tokenPath, 'xb');
-                if ($handle === false) {
+                if (!is_string($tokenJson) || !sentryiq_create_private_token_file($tokenPath, $tokenJson)) {
                     $decryption_failed = true;
                 } else {
-                    @chmod($tokenPath, 0600);
-                    $ok = fwrite($handle, $tokenJson) === strlen($tokenJson);
-                    if (function_exists('fflush')) fflush($handle);
-                    if (function_exists('fsync')) @fsync($handle);
-                    fclose($handle);
-
-                    if (!$ok) {
-                        @unlink($tokenPath);
-                        $decryption_failed = true;
-                    } else {
                         $_SESSION['pending_key'] = $unlocked['key'];
                         $_SESSION['pending_username'] = $username;
                         $_SESSION['two_fa_code'] = $twoFaCode;
@@ -208,7 +234,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login_step_1'])) {
                         } else {
                             log_security_event('2FA_CHALLENGE_SENT', $ip, $username, ['stage'=>'master_password']);
                         }
-                    }
                 }
             }
         }
