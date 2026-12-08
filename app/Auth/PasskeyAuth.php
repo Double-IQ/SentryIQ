@@ -59,28 +59,50 @@ function pk_save(array $data): void
 {
     $data = \SentryIQ\Auth\PasskeyRegistry::validate($data);
     $path = pk_path();
+    if (is_link($path) || (file_exists($path) && !is_file($path))) {
+        throw new RuntimeException('Passkey registry destination is invalid.');
+    }
     $tmp = $path . '.tmp-' . bin2hex(random_bytes(12));
     $json = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-    if (strlen($json) > \SentryIQ\Auth\PasskeyRegistry::MAX_FILE_BYTES) {
+    $length = strlen($json);
+    if ($length < 1 || $length > \SentryIQ\Auth\PasskeyRegistry::MAX_FILE_BYTES) {
         throw new RuntimeException('Passkey registry exceeds its storage limit.');
     }
     $handle = @fopen($tmp, 'xb');
     if ($handle === false) throw new RuntimeException('Unable to create secure passkey storage.');
+    $committed = false;
     try {
         if (!@chmod($tmp, 0600)) throw new RuntimeException('Unable to secure temporary passkey storage permissions.');
-        if (fwrite($handle, $json) !== strlen($json)) throw new RuntimeException('Unable to write secure passkey storage.');
+        $written = 0;
+        while ($written < $length) {
+            $count = fwrite($handle, substr($json, $written));
+            if (!is_int($count) || $count <= 0) throw new RuntimeException('Unable to write secure passkey storage.');
+            $written += $count;
+        }
         if (!fflush($handle)) throw new RuntimeException('Unable to flush secure passkey storage.');
         if (function_exists('fsync') && !@fsync($handle)) throw new RuntimeException('Unable to sync secure passkey storage.');
-    } catch (Throwable $exception) {
-        @unlink($tmp);
-        throw $exception;
-    } finally {
+        $opened = fstat($handle);
+        if (!is_array($opened) || $opened['size'] !== $length || (($opened['mode'] & 0077) !== 0)) {
+            throw new RuntimeException('Temporary passkey registry integrity check failed.');
+        }
         fclose($handle);
+        $handle = null;
+        if (is_link($path) || !@rename($tmp, $path)) throw new RuntimeException('Unable to activate secure passkey storage.');
+        $committed = true;
+        if (!@chmod($path, 0600)) throw new RuntimeException('Unable to secure active passkey storage permissions.');
+        $final = @lstat($path);
+        if (!is_array($final) || (($final['mode'] & 0170000) !== 0100000)
+            || $final['size'] !== $length || (($final['mode'] & 0077) !== 0)) {
+            throw new RuntimeException('Active passkey storage failed integrity checks.');
+        }
+    } catch (Throwable $exception) {
+        if (is_resource($handle)) fclose($handle);
+        @unlink($tmp);
+        if ($committed) @unlink($path);
+        throw $exception;
     }
-    if (!@rename($tmp, $path)) { @unlink($tmp); throw new RuntimeException('Unable to activate secure passkey storage.'); }
-    if (!@chmod($path, 0600)) throw new RuntimeException('Unable to secure active passkey storage permissions.');
-    $permissions = @fileperms($path);
-    if (!is_int($permissions) || ($permissions & 0077) !== 0) throw new RuntimeException('Active passkey storage permissions are not owner-only.');
+    if (is_resource($handle)) fclose($handle);
+    @unlink($tmp);
 }
 
 function pk_require_fresh_auth(): void
