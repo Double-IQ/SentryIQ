@@ -216,4 +216,5 @@ if ($activeVaultView !== 'records') {
 </div>
 <?php endif; ?>
 
+<script src="assets/js/vault_record_search.js" defer></script>
 <script src="assets/js/vault_dashboard.js" defer></script>
