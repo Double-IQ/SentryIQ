@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace SentryIQCloud\Documents;
 
-require_once __DIR__ . '/DocumentEncryptedDownloadLimits.php';
-
 use RuntimeException;
+
+require_once __DIR__ . '/DocumentEncryptedDownloadLimits.php';
 
 final class DocumentEncryptedDownloadReader
 {
