@@ -198,10 +198,11 @@ final class DocumentStore
     {
         $temporary = $this->path . '.tmp-' . bin2hex(random_bytes(12));
         $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        if (strlen($json) > 16 * 1024 * 1024) throw new RuntimeException('Document metadata exceeds the storage size limit.');
         $handle = @fopen($temporary, 'xb');
         if ($handle === false) throw new RuntimeException('Document metadata could not be saved.');
         try {
-            @chmod($temporary, 0600);
+            if (!@chmod($temporary, 0600)) throw new RuntimeException('Document metadata temporary file permissions could not be secured.');
             $length = strlen($json);
             $written = 0;
             while ($written < $length) {
@@ -212,7 +213,7 @@ final class DocumentStore
                 $written += $count;
             }
             if (!fflush($handle)) throw new RuntimeException('Document metadata could not be flushed.');
-            if (function_exists('fsync')) @fsync($handle);
+            if (function_exists('fsync') && !@fsync($handle)) throw new RuntimeException('Document metadata could not be synced.');
         } catch (Throwable $exception) {
             fclose($handle);
             @unlink($temporary);
@@ -224,6 +225,8 @@ final class DocumentStore
             @unlink($temporary);
             throw new RuntimeException('Document metadata could not be committed.');
         }
-        @chmod($this->path, 0600);
+        if (!@chmod($this->path, 0600)) throw new RuntimeException('Document metadata permissions could not be secured.');
+        $permissions = @fileperms($this->path);
+        if (!is_int($permissions) || ($permissions & 0077) !== 0) throw new RuntimeException('Document metadata permissions are not owner-only.');
     }
 }
