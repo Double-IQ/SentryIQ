@@ -44,8 +44,13 @@ final class PasskeyRegistry
             $id = $record['credential_id'];
             $key = self::decodeBase64Url($record['public_key']);
             $rawId = self::decodeBase64Url($id);
+            $publicKeyHandle = $key === false ? false : @openssl_pkey_get_public($key);
+            $publicKeyDetails = $publicKeyHandle === false ? false : @openssl_pkey_get_details($publicKeyHandle);
             if ($rawId === false || strlen($rawId) < 16 || strlen($rawId) > 1024
-                || $key === false || strlen($key) > 4096 || strlen($record['username']) > 256
+                || $key === false || strlen($key) > 4096 || $record['username'] === '' || strlen($record['username']) > 256
+                || preg_match('/[\\x00-\\x1F\\x7F]/', $record['username'])
+                || !is_array($publicKeyDetails) || ($publicKeyDetails['type'] ?? null) !== OPENSSL_KEYTYPE_EC
+                || ($publicKeyDetails['ec']['curve_name'] ?? '') !== 'prime256v1'
                 || $record['sign_count'] < 0 || $record['created_at'] < 1
                 || isset($seen[$id])) {
                 throw new \RuntimeException('Passkey registry credential values are invalid.');
