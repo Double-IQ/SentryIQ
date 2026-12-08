@@ -392,3 +392,5 @@ The document listing route now uses the same canonical private storage path help
 
 
 Encrypted document blob persistence in the consolidated Documents PR now uses `DocumentEncryptedBlobWriter`: exclusive owner-only temporary creation, full-write loop, flush/fsync and inode-size verification, then same-directory hard-link commit that refuses to replace an existing destination. The final blob's type, size, and owner-only permissions are checked; failure removes temporary/partial artifacts. Gallery Security CI includes duplicate-destination and symlink regression coverage. This closes the prior partial-write/overwrite gap in the upload endpoint; it does not change the PHP-side encryption boundary.
+
+The browser upload limit feedback now uses an aria-live region for accessible announcement when file selection exceeds the configured limits.
