@@ -1,8 +1,7 @@
 # Phase 1.0 — Repository Dependency Map
 
-**Status:** In progress; initial architecture and high-risk dependency map recorded.  
-**Branch:** `docs/device-rooted-security-baseline`  
-**Scope:** Repository source, tests, workflows, and configuration only. The owner confirmed no independent nodes were ever provisioned.
+**Status:** Historical baseline, refreshed after PR #278; current verifier disposition is in Section 11.  
+**Scope:** Repository source, tests, workflows, and configuration only. The owner confirmed no independent nodes were ever provisioned. The original audit sections below are retained as historical evidence; Section 11 supersedes stale topology and workflow references.
 
 ## 1. Runtime entrypoint boundary
 
@@ -221,3 +220,53 @@ The matrix below records tracked non-test callers and direct test coverage. Work
 
 ### Updated Phase 1.0 status
 The tracked PHP include/dynamic-dispatch sweep (132 non-test PHP files), legacy integrity symbol-to-caller/test/workflow matrix, workflow classification, tracked private-config inventory, and CI evidence reconciliation are complete. All five relevant PR workflow runs and all reported jobs passed on the audited source commit; subsequent commits changed only these documentation files. Phase 1.0 is complete. No application source, production configuration, keys, baselines, or deployments were changed.
+
+
+## 11. Post-cleanup single-verifier dependency refresh — 2026-12-08
+
+**Repository baseline:** `main` at merge commit `5b9de724d36cbe7524b713db472f1495fe726b10` (PR #278, “Retire obsolete multi-node integrity topology”).  
+**Target:** The SentryIQ application host, one independent HelioHost measurement verifier, and the owner's phone as the sole normal authority for device approval and revocation.  
+**Scope of this refresh:** Source-level dependency disposition only. No production endpoint, HelioHost account/service, credential, signing key, trust pin, schedule, or deployment was provisioned or changed.
+
+### 11.1 Current implementation findings
+
+| Existing component | Actual current coupling | Decision for the single-verifier design |
+|---|---|---|
+| `app/Updates/IntegrityNodeC.php` | Requires signer identity `integrity-c`; accepts a locally supplied 64-hex nonce; verifies the old release attestation/format-2 manifest path; measures selected public static assets and origin headers; emits the legacy Node C report. It does not implement the Phase 2.7 phone challenge/report contract. | **Reuse as a measurement reference, not as a deployable service.** Extract/review the safe HTTPS, manifest inventory, digest and header-measurement behaviour. Replace Node C identity, local nonce assumptions, manifest/release binding and report emission under the new contract. Do not simply rename the class. |
+| `app/Updates/IntegrityReportSigner.php` | Signs Ed25519 JSON envelopes with `node_id`, legacy schema versions, release fields and optional Node C event evidence. Key identity is a free-form node ID; no report key ID, verifier policy/build digest or Phase 2.7 challenge object. | **Retain only the detached-signature primitive as a reference.** Implement the exact versioned verifier report and detached signature envelope from Phase 2.7, with immutable verifier ID/key ID and explicit domain separation. Do not accept the old payload as a phone-verifiable production report. |
+| `app/Updates/IntegrityReportVerifier.php` | Constructor requires exactly two trusted node keys; `assertTwoNodeApproval()` requires two distinct reports and two approvals. | **Legacy-only.** It is categorically incompatible with one verifier and must not be weakened by changing “two” to “one”. Build a separate phone-side single-verifier report verifier against Phase 2.7 and the pinned verifier key lifecycle in Phase 2.3. |
+| `app/Updates/IntegrityNodeScheduledRunner.php` | Allows A/B/C; requires Node 4 event exchange for A/B and a Node C evidence store for C. | **Do not deploy unchanged.** Reuse only reviewed lock/anti-rollback and bounded-run patterns. A new worker must have one fixed verifier identity, no Node 4 dependency, a bounded queue/worker lifecycle, and isolated signing-key access. |
+| `app/Updates/IntegrityNodeVerifierBinding.php` and `IntegrityNodeKeyGenerator.php` | Bind/allowlist legacy node identities. | **Redesign.** Use one immutable verifier service identity and one dedicated report-signing key role. Production key generation remains blocked until Phase 4 host isolation qualification and explicit provisioning approval. |
+| `app/Updates/IntegrityNodeEvidenceStore.php` and `IntegrityNodeReleaseStateStore.php` | Evidence and release-state logic is coupled to the former Node C identity and legacy evidence schema. | **Selective pattern reuse only.** Review atomic writes, locking, bounded retention and monotonic release state; create a verifier-specific schema and state boundary. Never carry forward Node C labels or trust assumptions. |
+| `app/Updates/PrivateHostAttestationCollector.php` | Reads files on the host where the collector is installed, uses a local Ed25519 key and signs a collector-specific inventory report. | **Not the independent HelioHost verifier.** It is an application-host-side collector pattern and cannot independently establish private runtime integrity against a privileged application-host attacker. |
+| `PrivateHostAttestationRequestHandler.php`, `Client.php`, `Gate.php`, `NonceStore.php`, `Verifier.php` | Request handler requires exactly two A/B bearer credentials; gate/client accept A/B identities; protocol signs the old private-host envelope. | **Do not adapt into the HelioHost public challenge service.** Preserve only individually reviewed generic defensive techniques (bounded bodies, duplicate-header/key rejection, nonce replay protection, path safety). The Phase 2.4 HelioHost worker must not rely on an application-host-generated hash as independent private-file evidence. |
+| `IntegrityReleaseArtifactFetcher.php`, `NativeSigstoreReleaseVerifier.php`, TUF/Sigstore and manifest components | Shared release acquisition/provenance building blocks; they do not alone implement owner release authorisation or phone acceptance. | **Candidate dependencies.** Trace and pin exact interfaces, trust roots, repository/workflow identity, manifest format, release sequence and rollback rules before wiring into the worker. |
+| `IntegrityPublicAssetPolicy.php`, `IntegrityOriginSecurityHeaderVerifier.php`, `IntegrityReleaseArtifactFetcher.php` | Provide bounded policy and public-origin/release measurement functions used by the old runner. | **Candidate measurement primitives.** Review redirects, canonical origin, encoding/size limits, exact manifest binding and error taxonomy against Phases 2.4–2.6 before reuse. |
+
+### 11.2 Authority boundary — must remain explicit
+
+- **HelioHost:** independently measures the fixed SentryIQ origin and signs a bounded report. It does not approve/revoke devices, replace the master, authorise releases, change trust roots, deploy code, or remediate the application host.
+- **Master phone:** creates the fresh challenge; independently verifies the verifier key, report signature, challenge binding, target, release identity, policy, freshness, report sequence and evidence assurance; persists anti-replay/high-water state; and makes the final decision.
+- **Application host:** may transport public release/report evidence and display a status summary. Its PHP response, database state, PWA boolean or unsigned status is never the final trust decision.
+- **Private runtime evidence:** is a separate assurance level. It is pass-eligible only if HelioHost can obtain it through a qualified, independently controlled read-only channel. If that cannot be proven, the report must say unavailable/insufficient evidence; it must not claim a full pass where policy requires private inspection.
+- **Device enrolment and revocation:** remain master-phone operations. The verifier report is evidence for the phone, not a device-authority token.
+
+### 11.3 Implementation sequence — one PR per task
+
+1. **Verifier protocol core:** implement a new single-verifier report schema, canonical encoding, detached signature envelope, key ID/domain separation, bounded result taxonomy and strict verifier-side validation fixtures from Phase 2.7. Keep the old two-node verifier isolated; do not mutate its semantics.
+2. **Phone acceptance:** implement the matching report verifier and durable challenge/report replay and sequence state in the trusted native master boundary. The PWA may transport/display evidence only. Respect the Phase 2.8 requirement for a trusted native companion; do not represent PWA-only verification as high assurance.
+3. **HelioHost worker boundary:** implement fixed challenge intake, one-use queue, isolated measurement worker, private report store and read-only retrieval only after Phase 4 confirms provider permissions, process isolation, cron/runtime limits and signing-key custody.
+4. **Measurement integration:** reuse only qualified release/provenance/public-measurement primitives. Keep private-runtime inspection explicitly unavailable until a genuinely independent read-only channel passes qualification.
+5. **Acceptance and retirement:** add adversarial protocol, isolation, replay, rollback, failure and phone hardware tests. Only then remove the superseded Node C/legacy attestation code and its tests/workflows after a fresh caller inventory.
+
+Each item is a separate, reviewable PR against `main`. Do not create parallel implementation branches or start later items before the current PR is reviewed and merged.
+
+### 11.4 Explicit non-actions and gates
+
+- No production verifier key may be generated, pinned or trusted before HelioHost qualification and the owner's explicit provisioning approval.
+- No A/B/C/Node 4 topology, pairwise approval, application-host collector-as-verifier, or second SentryIQ installation may be reintroduced.
+- No private-file inspection claim may be made from an application-host-supplied digest.
+- No source deletion is included in this dependency refresh; legacy code remains isolated until replacement coverage exists.
+- This documentation update does not complete Phase 3.1, Phase 4, Phase 5, production bootstrap, phone acceptance, or host qualification.
+
+**Current conclusion:** the repository contains useful cryptographic, release, measurement and state-management building blocks, but it does not yet contain a production-ready single HelioHost verifier or the matching master-phone report acceptance path. The first implementation PR should be the protocol core, not a rename or deployment of Node C.
