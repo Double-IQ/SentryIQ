@@ -8,6 +8,7 @@ sentryiq_require_auth();
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStore.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentDownloadHeaders.php';
 use SentryIQCloud\Documents\DocumentStore;
+use SentryIQCloud\Documents\DocumentDownloadHeaders;
 
 $configFile = dirname(__DIR__, 2) . '/sentryiq_config.php';
 $config = is_file($configFile) ? require $configFile : null;
