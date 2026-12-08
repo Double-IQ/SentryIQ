@@ -375,3 +375,5 @@ The document upload path previously stored `basename()` of the client-provided f
 ## 2026-12-08 Vault add/edit form bounds aligned to backend limits
 
 The password-vault create and dedicated edit forms now declare maxlength values matching the server's established limits: label 200, username 512, password 4096, URL 2048, and notes 10000. This improves input UX while retaining the PHP validation as the security boundary. Both add and edit controls are covered by the change; CI qualification is pending on PR #253.
+
+The category/folder creation controls also mirror the server's limits: category 50 and folder 100. The pre-existing folder form's maxlength was 50 despite the backend allowing 100, so it now permits the full validated range.
