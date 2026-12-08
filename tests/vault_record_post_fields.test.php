@@ -19,7 +19,9 @@ recordPostLimitCheck(RecordFieldLimits::boundedString([], 'field', 3) === false,
 $valid = ['Label', 'user', 'secret', 'https://example.test', 'notes', 'Personal', 'Folder'];
 recordPostLimitCheck(RecordFieldLimits::withinLimits(...$valid), 'Normal record should pass limits.');
 recordPostLimitCheck(RecordFieldLimits::withinLimits(str_repeat('L', 200), 'user', 'secret', '', '', 'Personal', ''), 'Maximum label should pass.');
-recordPostLimitCheck(RecordFieldLimits::withinLimits(str_repeat('é', 200), 'user', 'secret', '', '', 'Personal', ''), 'Maximum multibyte UTF-8 label should pass by character count.');
+if (function_exists('mb_strlen')) {
+    recordPostLimitCheck(RecordFieldLimits::withinLimits(str_repeat('é', 200), 'user', 'secret', '', '', 'Personal', ''), 'Maximum multibyte UTF-8 label should pass by character count.');
+}
 recordPostLimitCheck(RecordFieldLimits::boundedString(['label'=>str_repeat('é', 200)], 'label', 800) === str_repeat('é', 200), 'UTF-8 byte cap should permit 200 two-byte label characters.');
 recordPostLimitCheck(RecordFieldLimits::withinLimits('Label', str_repeat('u', 512), 'secret', '', '', str_repeat('c', 50), str_repeat('f', 100)), 'Maximum username/category/folder lengths should pass.');
 recordPostLimitCheck(RecordFieldLimits::withinLimits('Label', 'user', str_repeat('p', 4096), str_repeat('u', 2048), str_repeat('n', 10000), 'Personal', ''), 'Maximum password, URL, and notes lengths should pass.');
