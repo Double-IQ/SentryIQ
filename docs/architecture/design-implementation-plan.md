@@ -370,3 +370,8 @@ The active record edit/delete form posts to `record_actions.php`, whose edit han
 ## 2026-12-07 Document upload metadata name bounds
 
 The document upload path previously stored `basename()` of the client-provided filename without a length bound or control-character cleanup. Added `DocumentOriginalName::normalize()` to strip path components and ASCII control bytes, normalize blank names to a safe extension-based fallback, and cap stored display names at 255 bytes (UTF-8-safe truncation when mbstring is present). Upload metadata now uses this helper. Added regression coverage for traversal-style names, controls, blank names, and oversize input; wired it into Gallery Security CI. This is display metadata hygiene only and does not change document encryption/storage format.
+
+
+## 2026-12-08 Dedicated record edit field and ID validation rebased to current main
+
+The dedicated record_actions.php endpoint now applies bounded edit fields (label 200, username 512, password 4096 bytes, URL 2048 bytes, notes 10000, category 50, folder 100) and accepts only generated 32-character lowercase hex record IDs for edit/delete. Blank URL explicitly clears the URL and removes/reset icon metadata rather than retaining the previous URL. Added RecordActionFieldLimits and boundary/ID regression tests in Gallery Security CI. This is a current-main rebased consolidation of the prior conflicted PR #230; CI qualification remains pending on the replacement PR.
