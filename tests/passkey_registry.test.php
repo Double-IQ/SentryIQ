@@ -43,6 +43,22 @@ $registry = [
     ]],
 ];
 passkeyRegistryAssert(PasskeyRegistry::validate($registry) === $registry, 'Valid registry must pass.');
+$lockPath = sys_get_temp_dir() . '/sentryiq-passkey-lock-' . bin2hex(random_bytes(8));
+$lockHandle = PasskeyRegistry::acquireLock($lockPath);
+passkeyRegistryAssert(is_resource($lockHandle), 'Registry lock should return a locked file handle.');
+passkeyRegistryAssert(((int)fileperms($lockPath) & 0077) === 0, 'Registry lock must be owner-only.');
+flock($lockHandle, LOCK_UN);
+fclose($lockHandle);
+$lockTarget = $lockPath . '.target';
+file_put_contents($lockTarget, 'outside');
+if (symlink($lockTarget, $lockPath)) {
+    $lockSymlinkRejected = false;
+    try { PasskeyRegistry::acquireLock($lockPath); } catch (RuntimeException) { $lockSymlinkRejected = true; }
+    passkeyRegistryAssert($lockSymlinkRejected, 'Symlinked registry lock must fail closed.');
+    unlink($lockPath);
+}
+if (is_file($lockPath)) unlink($lockPath);
+if (is_file($lockTarget)) unlink($lockTarget);
 PasskeyRegistry::assertRegistrationSalt(false, str_repeat('s', 32), false);
 PasskeyRegistry::assertRegistrationSalt(str_repeat('s', 32), str_repeat('s', 32), true);
 $staleSaltRejected = false;
