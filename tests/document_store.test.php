@@ -6,6 +6,11 @@ require_once __DIR__ . '/../cloud/Documents/DocumentStore.php';
 
 use SentryIQCloud\Documents\DocumentStore;
 
+function documentStoreMetadata(string $id, string $name): array
+{
+    return ['original_name'=>$name,'filename'=>$id.'.txt','mime'=>'text/plain','extension'=>'txt','size'=>1,'created_at'=>time()];
+}
+
 function documentStoreCheck(bool $condition, string $message): void
 {
     if (!$condition) throw new RuntimeException($message);
@@ -55,8 +60,12 @@ try {
     $store = new DocumentStore($path);
     $idOne = str_repeat('1', 32);
     $idTwo = str_repeat('2', 32);
-    $store->put($idOne, ['name' => 'one']);
-    $store->put($idTwo, ['name' => 'two']);
+    $store->put($idOne, documentStoreMetadata($idOne, 'one.txt'));
+    $store->put($idTwo, documentStoreMetadata($idTwo, 'two.txt'));
+    documentStoreReject(fn() => $store->put(str_repeat('3', 32), ['name'=>'malformed']), 'Malformed document metadata must be rejected.');
+    $mismatch = documentStoreMetadata(str_repeat('4', 32), 'wrong.txt');
+    $mismatch['filename'] = str_repeat('5', 32) . '.txt';
+    documentStoreReject(fn() => $store->put(str_repeat('4', 32), $mismatch), 'Metadata filename must match its document ID.');
     documentStoreCheck(count($store->all()) === 2, 'Document metadata writes should be visible.');
 
     $store->remove($idOne);
@@ -105,7 +114,7 @@ try {
     $concurrentPath = $private . '/concurrent.json';
     $childCode = 'require ' . var_export(dirname(__DIR__) . '/cloud/Documents/DocumentStore.php', true) . ';'
         . '$s=new \\SentryIQCloud\\Documents\\DocumentStore($argv[1]);'
-        . 'for($i=0;$i<20;$i++){ $id=sprintf("%032x", ((int)$argv[2])*100+$i+1); $s->put($id,["worker"=>(int)$argv[2],"index"=>$i]); }';
+        . 'for($i=0;$i<20;$i++){ $id=sprintf("%032x", ((int)$argv[2])*100+$i+1); $s->put($id,["original_name"=>"worker.txt","filename"=>$id.".txt","mime"=>"text/plain","extension"=>"txt","size"=>1,"created_at"=>time()]); }';
     $processes = [];
     foreach ([1, 2] as $worker) {
         $pipes = [];
