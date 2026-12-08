@@ -85,9 +85,14 @@ $csrf = sentryiq_csrf_token();
             <?php if ($registryError): ?><div class="passkey-empty">Passkey registry unavailable.</div><?php elseif (empty($credentials)): ?><div class="passkey-empty">No passkeys are registered yet.</div>
             <?php else: ?><?php foreach ($credentials as $index => $credential): $created=(int)($credential['created_at']??0);$label='Passkey '.($index+1);$id=(string)($credential['credential_id']??''); ?><div class="passkey-row"><div class="passkey-identity"><strong><?php echo htmlspecialchars($label,ENT_QUOTES,'UTF-8'); ?></strong><div class="passkey-added">Added <?php echo $created>0?htmlspecialchars(date('j M Y, H:i',$created),ENT_QUOTES,'UTF-8'):'date unavailable'; ?></div><div class="passkey-credential">Credential: <?php echo htmlspecialchars(substr($id,0,18).(strlen($id)>18?'…':''),ENT_QUOTES,'UTF-8'); ?></div></div><button type="button" class="btn btn-primary remove-passkey" data-credential="<?php echo htmlspecialchars($id,ENT_QUOTES,'UTF-8'); ?>" <?php echo count($credentials)<=1?'disabled title="Keep at least one passkey registered"':''; ?>>Remove</button></div><?php endforeach; ?><?php endif; ?>
         </div>
-        <?php if (!$registryError && count($credentials) < \SentryIQ\Auth\PasskeyRegistry::MAX_CREDENTIALS): ?><div class="passkey-add-box"><h3>Add another device</h3><p>Register another passkey on your phone, Mac, tablet, or another trusted device. Each passkey gets its own protected copy of your existing vault key.</p><a href="passkey_setup.php?add=1" class="btn btn-primary">＋ Add Another Passkey</a></div>
-        <?php if (!$registryError && count($credentials) >= \SentryIQ\Auth\PasskeyRegistry::MAX_CREDENTIALS): ?><p class="passkey-note">The maximum of 50 passkeys is registered. Remove an unused passkey before adding another.</p><?php endif; ?>
-        <p class="passkey-note">SentryIQ will not let you remove the last registered passkey. If you lose access to a device, use the password recovery route to regain access and register a replacement passkey.</p><?php endif; ?>
+        <?php if (!$registryError): ?>
+            <?php if (count($credentials) < \SentryIQ\Auth\PasskeyRegistry::MAX_CREDENTIALS): ?>
+                <div class="passkey-add-box"><h3>Add another device</h3><p>Register another passkey on your phone, Mac, tablet, or another trusted device. Each passkey gets its own protected copy of your existing vault key.</p><a href="passkey_setup.php?add=1" class="btn btn-primary">＋ Add Another Passkey</a></div>
+            <?php else: ?>
+                <p class="passkey-note">The maximum of 50 passkeys is registered. Remove an unused passkey before adding another.</p>
+            <?php endif; ?>
+            <p class="passkey-note">SentryIQ will not let you remove the last registered passkey. If you lose access to a device, use the password recovery route to regain access and register a replacement passkey.</p>
+        <?php endif; ?>
     </div>
 </div>
 <script src="assets/js/sentryiq_navigation.js" defer></script>
