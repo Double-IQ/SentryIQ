@@ -25,7 +25,7 @@ $filename = (string)($metadata['filename'] ?? '');
 if (!preg_match('/^[a-f0-9]{32}\.[a-z0-9]+$/', $filename)) { header('Location: documents.php?status=error'); exit; }
 $path = $dataDir . '/documents/files/' . $filename;
 try {
-    \\SentryIQCloud\\Documents\\DocumentFileDeletion::delete($path);
+    \SentryIQCloud\Documents\DocumentFileDeletion::delete($path);
     $store->remove($id);
 } catch (Throwable) {
     header('Location: documents.php?status=error');
