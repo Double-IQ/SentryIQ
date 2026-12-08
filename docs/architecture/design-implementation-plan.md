@@ -370,3 +370,8 @@ The active record edit/delete form posts to `record_actions.php`, whose edit han
 ## 2026-12-07 Document upload metadata name bounds
 
 The document upload path previously stored `basename()` of the client-provided filename without a length bound or control-character cleanup. Added `DocumentOriginalName::normalize()` to strip path components and ASCII control bytes, normalize blank names to a safe extension-based fallback, and cap stored display names at 255 bytes (UTF-8-safe truncation when mbstring is present). Upload metadata now uses this helper. Added regression coverage for traversal-style names, controls, blank names, and oversize input; wired it into Gallery Security CI. This is display metadata hygiene only and does not change document encryption/storage format.
+
+
+## 2026-12-08 Passkey registry resource and schema hardening
+
+app/Auth/PasskeyAuth.php now rejects passkey registry files above 512 KiB before reading, verifies file-size/read consistency, and validates the versioned registry shape, 32-byte PRF salt, at most 50 unique credential records, bounded public key and username fields, positive creation timestamps, nonnegative counters, and exact 12-byte nonce / 16-byte tag / 32-byte wrapped master-key ciphertext. Validation runs on reads and before writes, and registration fails closed at the credential cap. PHP lint and the passkey/WebAuthn regression suite will qualify this in PR #240. This protects the current server-side passkey registry; it does not alter the fact that the master key is currently held in PHP session state.
