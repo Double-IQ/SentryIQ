@@ -247,11 +247,11 @@ $csrf = sentryiq_csrf_token();
     <?php if ($error !== ''): ?><p class="error"><?php echo htmlspecialchars($error, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
     <form method="POST" autocomplete="off">
         <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8'); ?>">
-        <div class="form-group"><label>Owner Installation Token:</label><input type="password" name="setup_install_token" class="input-field" autocomplete="off" required></div>
-        <div class="form-group"><label>Administrator Username:</label><input type="text" name="setup_username" class="input-field" required></div>
-        <div class="form-group"><label>2FA Email Address:</label><input type="email" name="setup_email" class="input-field" required></div>
-        <div class="form-group"><label>Master Vault Password:</label><input type="password" name="setup_password" class="input-field" autocomplete="new-password" minlength="12" required></div>
-        <div class="form-group"><label>Confirm Master Vault Password:</label><input type="password" name="setup_password_confirm" class="input-field" autocomplete="new-password" minlength="12" required></div>
+        <div class="form-group"><label>Owner Installation Token:</label><input type="password" name="setup_install_token" maxlength="128" class="input-field" autocomplete="off" required></div>
+        <div class="form-group"><label>Administrator Username:</label><input type="text" name="setup_username" maxlength="64" class="input-field" required></div>
+        <div class="form-group"><label>2FA Email Address:</label><input type="email" name="setup_email" maxlength="254" class="input-field" required></div>
+        <div class="form-group"><label>Master Vault Password:</label><input type="password" name="setup_password" maxlength="4096" class="input-field" autocomplete="new-password" minlength="12" required></div>
+        <div class="form-group"><label>Confirm Master Vault Password:</label><input type="password" name="setup_password_confirm" maxlength="4096" class="input-field" autocomplete="new-password" minlength="12" required></div>
         <p class="first-run-note">SentryIQ securely stores its encrypted vault outside the public web root.</p>
         <button type="submit" name="complete_first_run" class="btn btn-primary">Complete Secure Installation</button>
     </form>
