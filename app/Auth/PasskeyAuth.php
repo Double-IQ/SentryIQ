@@ -47,14 +47,9 @@ function pk_path(): string
 }
 function pk_store(): array
 {
-    $path = pk_path();
-    if (!is_file($path) || is_link($path)) return [];
-    $size = @filesize($path);
-    if (!is_int($size) || $size < 1 || $size > 512 * 1024) throw new RuntimeException('Passkey registry exceeds its size limit.');
-    $raw = @file_get_contents($path);
-    if (!is_string($raw) || strlen($raw) !== $size) throw new RuntimeException('Passkey registry could not be read safely.');
-    return \SentryIQ\Auth\PasskeyRegistry::decode($raw);
+    return \SentryIQ\Auth\PasskeyRegistry::readFile(pk_path());
 }
+
 function pk_lock_store()
 {
     $lockPath = pk_path() . '.lock';
