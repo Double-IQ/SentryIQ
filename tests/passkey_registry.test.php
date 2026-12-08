@@ -49,6 +49,7 @@ passkeyRegistryAssert(is_resource($lockHandle), 'Registry lock should return a l
 passkeyRegistryAssert(((int)fileperms($lockPath) & 0077) === 0, 'Registry lock must be owner-only.');
 flock($lockHandle, LOCK_UN);
 fclose($lockHandle);
+unlink($lockPath);
 $lockTarget = $lockPath . '.target';
 file_put_contents($lockTarget, 'outside');
 if (symlink($lockTarget, $lockPath)) {
