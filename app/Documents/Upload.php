@@ -23,6 +23,7 @@ require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStore.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentOriginalName.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStoragePaths.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentUploadLimits.php';
+require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentFileDeletion.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentEncryptedBlobWriter.php';
 require_once dirname(__DIR__, 2) . '/app/Security/BoundedLog.php';
 use SentryIQCloud\Documents\DocumentStore;
@@ -104,7 +105,9 @@ foreach ($names as $i => $originalName) {
         ]);
         $success++;
     } catch (Throwable $e) {
-        @unlink($path);
+        if (!\SentryIQCloud\Documents\DocumentFileDeletion::delete($path)) {
+            error_log('SentryIQ document upload cleanup failed for generated blob.');
+        }
         $failed++;
         $logPath = $dataDir . '/documents_upload.log';
         $logName = is_string($originalName) ? DocumentOriginalName::normalize($originalName, 'txt') : 'invalid';
