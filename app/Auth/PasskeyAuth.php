@@ -52,17 +52,9 @@ function pk_store(): array
 
 function pk_lock_store()
 {
-    $lockPath = pk_path() . '.lock';
-    if (is_link($lockPath)) throw new RuntimeException('Secure passkey storage lock is invalid.');
-    $handle = @fopen($lockPath, 'c');
-    if ($handle === false) throw new RuntimeException('Unable to lock secure passkey storage.');
-    @chmod($lockPath, 0600);
-    if (!flock($handle, LOCK_EX)) {
-        fclose($handle);
-        throw new RuntimeException('Unable to lock secure passkey storage.');
-    }
-    return $handle;
+    return \SentryIQ\Auth\PasskeyRegistry::acquireLock(pk_path() . '.lock');
 }
+
 function pk_save(array $data): void
 {
     $data = \SentryIQ\Auth\PasskeyRegistry::validate($data);
