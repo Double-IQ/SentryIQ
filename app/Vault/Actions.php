@@ -12,6 +12,9 @@ $config = is_file($configFile) ? require $configFile : [];
 $dataDir = is_array($config) ? rtrim((string)($config['data_dir'] ?? ''), '/') : '';
 if ($dataDir === '' || !is_file($dataDir . '/vault_engine.php')) { http_response_code(503); exit('SentryIQ secure runtime is unavailable.'); }
 require_once $dataDir . '/vault_engine.php';
+require_once __DIR__ . '/RecordFieldLimits.php';
+require_once __DIR__ . '/RecordActionInput.php';
+require_once __DIR__ . '/NameMatcher.php';
 require_once $dataDir . '/vault_icon_cache.php';
 
 function vault_action_diagnostic(string $stage, array $details = []): void
@@ -41,6 +44,19 @@ function save_passwords(array $records): bool
     }
 }
 
+function vault_action_canonical_category(array $records, string $category): string
+{
+    $key = \SentryIQ\Vault\NameMatcher::key(trim($category));
+    foreach ($records as $entry) {
+        if (($entry['type'] ?? '') !== 'system_config' || !is_array($entry['categories'] ?? null)) continue;
+        foreach ($entry['categories'] as $stored) {
+            $stored = trim((string)$stored);
+            if ($stored !== '' && \SentryIQ\Vault\NameMatcher::key($stored) === $key) return $stored;
+        }
+    }
+    return '';
+}
+
 function vault_action_folder_for_category(array $passwords, string $category, string $folder): string
 {
     $category = trim($category);
@@ -50,18 +66,22 @@ function vault_action_folder_for_category(array $passwords, string $category, st
         if (($entry['type'] ?? '') !== 'system_config' || !is_array($entry['folders'] ?? null)) continue;
         foreach ($entry['folders'] as $folderCategory => $folderList) {
             if (!is_string($folderCategory) || !is_array($folderList) || strcasecmp(trim($folderCategory), $category) !== 0) continue;
-            foreach ($folderList as $allowedFolder) if (strcasecmp(trim((string)$allowedFolder), $folder) === 0) return trim((string)$allowedFolder);
+            foreach ($folderList as $allowedFolder) if (\SentryIQ\Vault\NameMatcher::equals(trim((string)$allowedFolder), $folder)) return trim((string)$allowedFolder);
         }
     }
     return '';
 }
 
-$action = (string)($_POST['action'] ?? '');
+$actionInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'action', 32);
+if ($actionInput === false) { http_response_code(400); exit('Invalid Vault action.'); }
+$action = $actionInput;
 $passwords = load_passwords();
 if ($passwords === false) { sentryiq_lock_vault(); http_response_code(503); exit('Vault unavailable.'); }
 
 if ($action === 'add_category') {
-    $category = trim((string)($_POST['category'] ?? ''));
+    $categoryInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'category', 200);
+    if ($categoryInput === false) { http_response_code(422); exit('Invalid category input.'); }
+    $category = trim($categoryInput);
     if ($category === '' || strlen($category) > 50 || !preg_match('/^[\p{L}\p{N}][\p{L}\p{N} ._&()\-]{0,49}$/u', $category)) {
         http_response_code(422); header('Content-Type: application/json; charset=utf-8'); echo json_encode(['status'=>'error','message'=>'Please enter a valid category name.']); exit;
     }
@@ -89,20 +109,28 @@ if ($action === 'add_category') {
 }
 
 if ($action === 'add') {
-    $label = trim((string)($_POST['label'] ?? ''));
-    $username = trim((string)($_POST['username'] ?? ''));
-    $password = (string)($_POST['password'] ?? '');
-    $rawUrl = trim((string)($_POST['url'] ?? ''));
-    $notes = trim((string)($_POST['notes'] ?? ''));
-    $category = trim((string)($_POST['category'] ?? ''));
-    $folder = trim((string)($_POST['folder'] ?? '')); $folderContext = trim((string)($_POST['vault_folder_context'] ?? '')); if ($folder === '' && $folderContext !== '') $folder = $folderContext;
-    $validCategories = [];
-    foreach ($passwords as $entry) if (($entry['type'] ?? '') === 'system_config' && is_array($entry['categories'] ?? null)) $validCategories = array_values(array_filter(array_map('strval', $entry['categories'])));
-    if ($category === '' || !in_array($category, $validCategories, true)) { header('Location: index.php?status=error&pane=add'); exit; }
+    $labelInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'label', 800);
+    $usernameInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'username', 2048);
+    $passwordInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'password', 4096);
+    $urlInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'url', 2048);
+    $notesInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'notes', 40000);
+    $categoryInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'category', 200);
+    $folderInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'folder', 400);
+    $folderContextInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'vault_folder_context', 400);
+    if (in_array(false, [$labelInput, $usernameInput, $passwordInput, $urlInput, $notesInput, $categoryInput, $folderInput, $folderContextInput], true)) { header('Location: index.php?status=error&pane=add'); exit; }
+    $label = trim($labelInput);
+    $username = trim($usernameInput);
+    $password = $passwordInput;
+    $rawUrl = trim($urlInput);
+    $notes = trim($notesInput);
+    $category = trim($categoryInput);
+    $folder = trim($folderInput); $folderContext = trim($folderContextInput); if ($folder === '' && $folderContext !== '') $folder = $folderContext;
+    $category = vault_action_canonical_category($passwords, $category);
+    if ($category === '') { header('Location: index.php?status=error&pane=add'); exit; }
     if ($folder !== '') { $folder = vault_action_folder_for_category($passwords, $category, $folder); if ($folder === '') { header('Location: index.php?status=error&pane=add'); exit; } }
 
     $url = $rawUrl === '' ? '' : vault_validate_url($rawUrl);
-    if ($label === '' || $password === '' || $url === false) { header('Location: index.php?status=error&pane=add'); exit; }
+    if ($url === false || !vault_action_record_fields_within_limits($label, $username, $password, $url, $notes, $category, $folder)) { header('Location: index.php?status=error&pane=add'); exit; }
 
     $entryId = bin2hex(random_bytes(16));
     $icon = ['icon_type'=>null,'icon_path'=>null,'icon_source'=>null,'icon_fetched_at'=>null];
@@ -116,12 +144,28 @@ if ($action === 'add') {
 }
 
 if ($action === 'edit') {
-    $entryId = trim((string)($_POST['entry_id'] ?? '')); $label = trim((string)($_POST['label'] ?? '')); $username = trim((string)($_POST['username'] ?? '')); $password = (string)($_POST['password'] ?? ''); $rawUrl = trim((string)($_POST['url'] ?? '')); $notes = trim((string)($_POST['notes'] ?? '')); $category = trim((string)($_POST['category'] ?? '')); $folder = trim((string)($_POST['folder'] ?? '')); $found = false;
-    if ($entryId !== '' && $label !== '' && $password !== '') {
+    $entryIdInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'entry_id', 32);
+    $labelInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'label', 800);
+    $usernameInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'username', 2048);
+    $passwordInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'password', 4096);
+    $urlInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'url', 2048);
+    $notesInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'notes', 40000);
+    $categoryInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'category', 200);
+    $folderInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'folder', 400);
+    if (in_array(false, [$entryIdInput, $labelInput, $usernameInput, $passwordInput, $urlInput, $notesInput, $categoryInput, $folderInput], true)) { header('Location: index.php?status=error&pane=view'); exit; }
+    $entryId = trim($entryIdInput); $label = trim($labelInput); $username = trim($usernameInput); $password = $passwordInput; $rawUrl = trim($urlInput); $notes = trim($notesInput); $category = trim($categoryInput); $folder = trim($folderInput); $found = false;
+    if (preg_match('/^[a-f0-9]{32}$/', $entryId) && vault_action_record_fields_within_limits($label, $username, $password, $rawUrl, $notes, $category, $folder)) {
         foreach ($passwords as $index => $item) {
-            if (($item['id'] ?? '') !== $entryId) continue; $found = true; $oldUrl = (string)($item['url'] ?? ''); $newUrl = $rawUrl === '' ? $oldUrl : vault_validate_url($rawUrl); if ($newUrl === false) { header('Location: index.php?status=error&pane=view'); exit; }
-            $validCategories=[]; foreach ($passwords as $entry) if (($entry['type'] ?? '') === 'system_config' && is_array($entry['categories'] ?? null)) $validCategories=array_values(array_filter(array_map('strval',$entry['categories']))); if ($category !== '' && !in_array($category,$validCategories,true)) $category='';
-            if ($category === '') $folder = ''; elseif ($folder !== '') { $folder = vault_action_folder_for_category($passwords, $category, $folder); if ($folder === '') $folder = ''; }
+            if (($item['id'] ?? '') !== $entryId) continue; $found = true; $oldUrl = (string)($item['url'] ?? ''); $newUrl = $rawUrl === '' ? '' : vault_validate_url($rawUrl); if ($newUrl === false) { header('Location: index.php?status=error&pane=view'); exit; }
+            if ($category !== '') {
+                $category = vault_action_canonical_category($passwords, $category);
+                if ($category === '') { header('Location: index.php?status=error&pane=view'); exit; }
+            }
+            if ($category === '') $folder = '';
+            elseif ($folder !== '') {
+                $folder = vault_action_folder_for_category($passwords, $category, $folder);
+                if ($folder === '') { header('Location: index.php?status=error&pane=view'); exit; }
+            }
             $passwords[$index]['label']=$label; $passwords[$index]['category']=$category; $passwords[$index]['folder']=$folder; $passwords[$index]['username']=$username; $passwords[$index]['password']=$password; $passwords[$index]['url']=$newUrl; $passwords[$index]['notes']=$notes;
             if ($newUrl !== $oldUrl) { $oldIcon=(string)($item['icon_path'] ?? ''); if ($oldIcon!=='' && is_file($oldIcon) && str_starts_with($oldIcon,SENTRYIQ_DATA_DIR.'/vault_icons/')) @unlink($oldIcon); $icon=['icon_type'=>null,'icon_path'=>null,'icon_source'=>null,'icon_fetched_at'=>null]; if ($newUrl!=='') $icon=cache_vault_icon($newUrl,$entryId); $passwords[$index]['icon_type']=$icon['icon_type']; $passwords[$index]['icon_path']=$icon['icon_path']; $passwords[$index]['icon_source']=$icon['icon_source']; $passwords[$index]['icon_fetched_at']=$icon['icon_fetched_at']; }
             $passwords[$index]['updated_at']=date('c'); break;
@@ -132,7 +176,7 @@ if ($action === 'edit') {
 }
 
 if ($action === 'delete') {
-    $entryId=trim((string)($_POST['entry_id'] ?? '')); if ($entryId==='') { header('Location: index.php?status=error&pane=view'); exit; }
+    $entryIdInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'entry_id', 32); if ($entryIdInput === false) { header('Location: index.php?status=error&pane=view'); exit; } $entryId = trim($entryIdInput); if ($entryId === '') { header('Location: index.php?status=error&pane=view'); exit; }
     $found=false; foreach ($passwords as $index=>$item) { if (($item['id'] ?? '') !== $entryId) continue; $found=true; $icon=(string)($item['icon_path'] ?? ''); if ($icon!=='' && is_file($icon) && str_starts_with($icon,SENTRYIQ_DATA_DIR.'/vault_icons/')) @unlink($icon); unset($passwords[$index]); break; }
     if (!$found || !save_passwords(array_values($passwords))) { header('Location: index.php?status=error&pane=view'); exit; }
     log_security_event('VAULT_RECORD_DELETED',get_visitor_ip(),$_SESSION['app_username'] ?? 'unknown',['entry_id'=>$entryId]); header('Location: index.php?status=deleted&pane=view'); exit;
@@ -141,11 +185,20 @@ if ($action === 'delete') {
 if ($action === 'save_settings') {
     sentryiq_require_fresh_auth();
 
-    $username = trim((string)($_POST['app_username'] ?? ''));
-    $email = filter_var(trim((string)($_POST['two_fa_email_field'] ?? '')), FILTER_VALIDATE_EMAIL);
-    $imapPassword = (string)($_POST['imap_password_field'] ?? '');
-    $requestedBaseUrl = rtrim(trim((string)($_POST['base_url_field'] ?? '')), '/');
-    $requestedDirectory = rtrim(trim((string)($_POST['data_directory'] ?? '')), '/');
+    $usernameInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'app_username', 256);
+    $emailInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'two_fa_email_field', 254);
+    $imapPasswordInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'imap_password_field', 4096);
+    $baseUrlInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'base_url_field', 2048);
+    $directoryInput = \SentryIQ\Vault\RecordActionInput::boundedString($_POST, 'data_directory', 4096);
+    if (in_array(false, [$usernameInput, $emailInput, $imapPasswordInput, $baseUrlInput, $directoryInput], true)) {
+        header('Location: index.php?status=error&pane=settings');
+        exit;
+    }
+    $username = trim($usernameInput);
+    $email = filter_var(trim($emailInput), FILTER_VALIDATE_EMAIL);
+    $imapPassword = $imapPasswordInput;
+    $requestedBaseUrl = rtrim(trim($baseUrlInput), '/');
+    $requestedDirectory = rtrim(trim($directoryInput), '/');
     $baseParts = parse_url($requestedBaseUrl);
 
     if (!preg_match('/^[A-Za-z0-9._-]{2,64}$/', $username) || !$email) {
