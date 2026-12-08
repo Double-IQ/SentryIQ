@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 2) . '/security_bootstrap.php';
 require_once __DIR__ . '/FirstRunPath.php';
 require_once __DIR__ . '/BoundedLog.php';
+require_once __DIR__ . '/FirstRunInput.php';
 sentryiq_security_bootstrap();
 
 $pointerConfigFile = dirname(__DIR__, 2) . '/sentryiq_config.php';
@@ -142,14 +143,22 @@ first_run_log('FIRST_RUN_PAGE_LOADED', ['data_dir_configured' => $directory !== 
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['complete_first_run'])) {
     sentryiq_require_csrf();
-    $username = trim((string)($_POST['setup_username'] ?? ''));
-    $email = trim((string)($_POST['setup_email'] ?? ''));
-    $password = (string)($_POST['setup_password'] ?? '');
-    $confirm = (string)($_POST['setup_password_confirm'] ?? '');
-    $providedInstallToken = (string)($_POST['setup_install_token'] ?? '');
+    $usernameInput = \SentryIQ\Security\FirstRunInput::boundedString($_POST, 'setup_username', 64);
+    $emailInput = \SentryIQ\Security\FirstRunInput::boundedString($_POST, 'setup_email', 254);
+    $passwordInput = \SentryIQ\Security\FirstRunInput::boundedString($_POST, 'setup_password', 4096);
+    $confirmInput = \SentryIQ\Security\FirstRunInput::boundedString($_POST, 'setup_password_confirm', 4096);
+    $tokenInput = \SentryIQ\Security\FirstRunInput::boundedString($_POST, 'setup_install_token', 128);
+    $inputFieldsValid = $usernameInput !== false && $emailInput !== false
+        && $passwordInput !== false && $confirmInput !== false && $tokenInput !== false;
+    $username = $usernameInput === false ? '' : trim($usernameInput);
+    $email = $emailInput === false ? '' : trim($emailInput);
+    $password = $passwordInput === false ? '' : $passwordInput;
+    $confirm = $confirmInput === false ? '' : $confirmInput;
+    $providedInstallToken = $tokenInput === false ? '' : $tokenInput;
 
     $sourcePrivateDir = dirname(__DIR__, 2) . '/runtime';
-    if ($installToken === '') $error = 'SentryIQ owner installation token is not configured by the hosting environment.';
+    if (!$inputFieldsValid) $error = 'Setup fields must be plain text and within their size limits.';
+    elseif ($installToken === '') $error = 'SentryIQ owner installation token is not configured by the hosting environment.';
     elseif (!sentryiq_first_run_install_token_is_valid($providedInstallToken, $installToken)) $error = 'The owner installation token is invalid.';
     elseif ($directory === '') $error = 'SentryIQ secure storage is not configured by the hosting environment.';
     elseif (!preg_match('/^[A-Za-z0-9._-]{2,64}$/', $username)) $error = 'Please enter a valid administrator username.';
