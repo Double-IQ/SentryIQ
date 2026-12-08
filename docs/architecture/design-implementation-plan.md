@@ -391,3 +391,6 @@ The current-main download hardening PR has been expanded to consolidate the rela
 - fail-closed blob deletion that preserves metadata on unlink failure;
 - safe RFC 6266 download headers, 140 MiB encrypted envelope cap before PHP reads, read-size consistency, and decrypted payload length verification within the 100 MiB plaintext limit.
 Focused path, metadata, upload, deletion, header, envelope and plaintext integrity tests are wired into Gallery Security CI. This remains server-side encrypted storage; it does not establish zero-knowledge handling.
+
+
+Path guard follow-up: public-web-root containment is now checked before any document directory creation, so a rejected misconfiguration does not create even a private-mode documents/files tree beneath the public document root.
