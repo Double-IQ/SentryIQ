@@ -365,3 +365,8 @@ The runtime example intentionally throws until the owner provisions the continui
 ## 2026-12-07 Record edit category and folder validation
 
 The active record edit/delete form posts to `record_actions.php`, whose edit handler previously accepted arbitrary folder strings and required exact category casing. Added `app/Vault/RecordActionNames.php` to resolve submitted categories and folders against the canonical encrypted system-config values using Unicode normalization when available and case-insensitive matching. The edit handler now rejects unknown categories and folders and stores canonical values, preventing records from being assigned to nonexistent folders or mismatched categories. Added regression tests for canonical casing, unknown values, category ownership, and Unicode normalization; wired them into Gallery Security CI.
+
+
+## 2026-12-08 Document metadata schema validation
+
+DocumentStore now validates the six-field metadata contract (original display name, identifier-bound filename, MIME type, extension, bounded positive byte size, and positive creation timestamp) on writes and reads, rejecting unknown/missing fields, path/control characters in names, mismatched filenames, invalid types, and oversized objects. Regression tests now use realistic metadata fixtures and cover malformed writes and identifier/filename binding. This prevents malformed or attacker-corrupted metadata from flowing into document listing/download path construction. PHP/Gallery Security CI qualification remains pending on PR #236.
