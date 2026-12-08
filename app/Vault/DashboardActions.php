@@ -27,11 +27,11 @@
             <h3 class="vault-actions-inline-16">⚙️ Application Settings</h3>
         </div>
         <form method="POST">
-            <div class="form-group"><label>Application Username:</label><input type="text" name="app_username" class="input-field" value="<?php echo htmlspecialchars($sys_user); ?>" required></div>
-            <div class="form-group"><label>2FA Target Email Delivery Address:</label><input type="email" name="two_fa_email_field" class="input-field" value="<?php echo htmlspecialchars($sys_email); ?>" required></div>
-            <div class="form-group"><label>IMAP Password (Optional Update):</label><input type="password" name="imap_password_field" class="input-field" placeholder="Leave blank to preserve current settings"></div>
-            <div class="form-group"><label>Application HTTPS URL:</label><input type="url" name="base_url_field" class="input-field" value="<?php echo htmlspecialchars((string)($config['base_url'] ?? '')); ?>" required><small class="vault-actions-inline-11">Trusted HTTPS URL used for security-sensitive 2FA links.</small></div>
-            <div class="form-group"><label>Vault Data Directory:</label><input type="text" name="data_directory" class="input-field" value="<?php echo htmlspecialchars(SENTRYIQ_DATA_DIR); ?>" required><small class="vault-actions-inline-11">Must be an absolute directory outside the public web root. Existing vault data is copied before the new location is activated.</small></div>
+            <div class="form-group"><label>Application Username:</label><input type="text" name="app_username" maxlength="64" class="input-field" value="<?php echo htmlspecialchars($sys_user); ?>" required></div>
+            <div class="form-group"><label>2FA Target Email Delivery Address:</label><input type="email" name="two_fa_email_field" maxlength="254" class="input-field" value="<?php echo htmlspecialchars($sys_email); ?>" required></div>
+            <div class="form-group"><label>IMAP Password (Optional Update):</label><input type="password" name="imap_password_field" maxlength="4096" class="input-field" placeholder="Leave blank to preserve current settings"></div>
+            <div class="form-group"><label>Application HTTPS URL:</label><input type="url" name="base_url_field" maxlength="2048" class="input-field" value="<?php echo htmlspecialchars((string)($config['base_url'] ?? '')); ?>" required><small class="vault-actions-inline-11">Trusted HTTPS URL used for security-sensitive 2FA links.</small></div>
+            <div class="form-group"><label>Vault Data Directory:</label><input type="text" name="data_directory" maxlength="4096" class="input-field" value="<?php echo htmlspecialchars(SENTRYIQ_DATA_DIR); ?>" required><small class="vault-actions-inline-11">Must be an absolute directory outside the public web root. Existing vault data is copied before the new location is activated.</small></div>
             <button type="submit" name="save_vault_settings" class="btn btn-primary" class="vault-actions-inline-12">🔄 Save System Settings</button>
         </form>
     </div>
