@@ -380,3 +380,6 @@ Rebased the case-insensitive category/folder navigation changes from PR #220 and
 ## 2026-12-08 Vault record search and password reveal UX
 
 Consolidated case-insensitive Vault category/folder navigation with two usability features: local live record search by label, username, or URL (explicitly excludes password and notes from the search index), and an accessible Show/Hide control on the read-only password detail field. Revealed passwords are remasked and the toggle reset when leaving the details panel; password field values are cleared when leaving inactive panels/pagehide. Search normalizes case and diacritics and announces result counts. Added a reusable search matcher and Node regression test, plus Gallery Security CI coverage. This remains client-side UI over the existing PHP-decrypted Vault model; no zero-knowledge claim.
+
+
+The same Vault UX PR now includes the secure browser-side password generator in create/edit forms: Web Crypto randomness with unbiased index selection, mandatory upper/lower/digit/symbol classes, secure shuffle, and an adjustable 16–64 character length (24 default). Generated values are filled only into the masked browser input and are not sent anywhere until the user submits the normal form. Generator boundaries and character-class requirements are covered by Node tests in Gallery Security CI.
