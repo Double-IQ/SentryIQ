@@ -19,7 +19,6 @@ final class DocumentStoragePaths
         }
 
         $documents = $base . '/documents';
-        self::ensureDirectory($documents, $create);
         $documentRootValue = trim((string)($_SERVER['DOCUMENT_ROOT'] ?? ''));
         $documentRoot = $documentRootValue !== '' ? realpath($documentRootValue) : false;
         if ($documentRootValue !== '' && ($documentRoot === false || !is_dir($documentRoot))) {
@@ -31,6 +30,7 @@ final class DocumentStoragePaths
             throw new RuntimeException('Private documents must remain outside the public web root.');
         }
 
+        self::ensureDirectory($documents, $create);
         $files = $documents . '/files';
         self::ensureDirectory($files, $create);
         return $files;
