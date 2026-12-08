@@ -377,3 +377,24 @@ The document upload path previously stored `basename()` of the client-provided f
 The initial installation/setup route now uses a shared bounded string extractor for username (64 bytes), 2FA email (254), master password and confirmation (4 KiB each), and owner install token (128). Array/object inputs and oversized values are rejected before setup validation, password hashing, vault initialization, or token comparison; no PHP array-to-string warnings. `tests/first_run_input.test.php` covers valid, missing, array, oversized, and invalid-bound inputs and is wired into Gallery Security CI. CI qualification remains pending on PR #252. This hardens setup only and does not change the approved crypto profile.
 
 The first-run HTML form now mirrors the server-side byte bounds with maxlength attributes for owner token, username, email, and password/confirmation, improving UX without relying on client validation for security.
+
+Bounded password and recovery-key inputs
+
+The master-password login helper now rejects password inputs over 4 KiB before calling vault_unlock/Argon2id, and recovery login rejects recovery-key inputs over 256 bytes before normalization and recovery KDF. Both oversized values still flow as ordinary failed-auth results so the existing throttle behavior remains consistent. `tests/auth_throttle_exception.test.php` verifies oversized values do not invoke either expensive crypto operation and that valid helper results are preserved. CI qualification is pending on PR #241. This is input/resource hardening and does not change the cryptographic profile.
+
+
+## 2026-12-08 Combined authentication input type and 2FA validation
+
+The bounded password/recovery-key changes from PR #248 are now extended with a shared POST string extractor, rejecting array/object-shaped values without PHP conversion warnings, plus strict six-digit numeric 2FA normalization before comparison. Existing failed-attempt throttling remains intact. Regression coverage exercises valid strings, array values, byte caps, and malformed/oversized verification codes. This combined follow-on is stacked on PR #248 to avoid overlapping AuthFlow changes from separate main-based PRs.
+
+Auth regression coverage also confirms the recovery helper rejects an unwrap result that is not exactly a 32-byte Vault Master Key, rather than accepting malformed crypto output as authenticated state.
+
+The vault login/recovery form now mirrors the 4 KiB master password and 256-byte recovery key server caps with maxlength attributes; server-side bounds remain authoritative.
+
+
+The 2FA challenge-code file now uses exclusive owner-only creation with a full-write loop, required flush/fsync checks, and opened-inode/path identity, type, size, and permission verification. Failed writes remove the partial token file; an existing token destination or symlink is never overwritten. Regression coverage verifies exact contents, 0600 permissions, duplicate refusal, and symlink-target preservation. This hardens the transient 2FA token store without changing authentication semantics.
+
+
+## 2026-12-08 First-run setup input validation and bounds — completed
+
+PR #252 merged after PHP lint, Gallery Security, native integration, policy (8.1–8.5), Android, iOS, TUF, and release-manifest checks passed. The initial setup route now rejects non-string/oversized username, email, master password/confirmation, and owner install token inputs before validation, password hashing, vault initialization, or token comparison; the setup form mirrors the server bounds. This hardens setup only and does not change the approved crypto profile.
