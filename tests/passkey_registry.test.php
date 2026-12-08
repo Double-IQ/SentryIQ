@@ -22,7 +22,10 @@ function passkeyRegistryReject(array $data, string $message): void
 }
 
 $id = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-$publicKey = rtrim(strtr(base64_encode(random_bytes(91)), '+/', '-_'), '=');
+$keyPair = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+$keyDetails = openssl_pkey_get_details($keyPair);
+if (!is_array($keyDetails) || !is_string($keyDetails['key'] ?? null)) throw new RuntimeException('Unable to prepare valid P-256 public key fixture.');
+$publicKey = rtrim(strtr(base64_encode($keyDetails['key']), '+/', '-_'), '=');
 $registry = [
     'version' => 1,
     'prf_salt' => rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '='),
@@ -48,6 +51,9 @@ passkeyRegistryReject($duplicate, 'Duplicate credential IDs must be rejected.');
 $badEnvelope = $registry;
 $badEnvelope['credentials'][0]['wrap']['nonce'] = 'short';
 passkeyRegistryReject($badEnvelope, 'Invalid AES-GCM nonce length must be rejected.');
+$badKey = $registry;
+$badKey['credentials'][0]['public_key'] = rtrim(strtr(base64_encode(random_bytes(91)), '+/', '-_'), '=');
+passkeyRegistryReject($badKey, 'Malformed public keys must be rejected.');
 $badSchema = $registry;
 $badSchema['unexpected'] = true;
 passkeyRegistryReject($badSchema, 'Unknown registry fields must be rejected.');
