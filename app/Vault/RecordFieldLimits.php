@@ -13,6 +13,11 @@ final class RecordFieldLimits
         return $value;
     }
 
+    public static function optionalUrlInput(string $value): string|false
+    {
+        return strlen($value) <= 2048 ? $value : false;
+    }
+
     public static function validId(string $id): bool
     {
         return preg_match('/^[a-f0-9]{32}$/', $id) === 1;
