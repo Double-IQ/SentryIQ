@@ -108,6 +108,23 @@ jobs:
 
       - name: Test document upload display-name bounds
         run: php tests/document_original_name.test.php
+      - name: Test canonical private document storage paths
+        run: php tests/document_storage_paths.test.php
+
+      - name: Test bounded document upload batches
+        run: php tests/document_upload_limits.test.php
+
+      - name: Test decrypted document download integrity
+        run: php tests/document_download_integrity.test.php
+
+      - name: Test encrypted document envelope bounds
+        run: php tests/document_encrypted_download_limits.test.php
+
+      - name: Test safe document download headers
+        run: php tests/document_download_headers.test.php
+
+      - name: Test fail-closed document blob deletion
+        run: php tests/document_file_deletion.test.php
 
       - name: Test canonical trust bundle validation
         run: php tests/trust_bundle_validator.test.php
