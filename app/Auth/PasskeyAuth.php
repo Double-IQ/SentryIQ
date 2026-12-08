@@ -20,6 +20,12 @@ function passkey_auth_json(array $payload, int $status = 200): never
     exit;
 }
 
+function pk_request_string(array $request, string $key, int $maxBytes): string|false
+{
+    $value = $request[$key] ?? null;
+    if (!is_string($value) || $maxBytes < 1 || strlen($value) > $maxBytes) return false;
+    return $value;
+}
 function pk_b64(string $value): string { return rtrim(strtr(base64_encode($value), '+/', '-_'), '='); }
 function pk_unb64(string $value): string|false
 {
@@ -229,7 +235,7 @@ try {
     }
     $request = json_decode($raw, true, 32, JSON_THROW_ON_ERROR);
     if (!is_array($request)) throw new RuntimeException('Invalid passkey request.');
-    $action=(string)($request['action']??'');
+    $action=pk_request_string($request, 'action', 32); if ($action===false) throw new RuntimeException('Passkey operation name is invalid.');
     // Serialize every passkey-store read/modify/write operation with Gallery's
     // signature-counter updates. Reload only after acquiring the shared lock.
     $passkeyStoreLock = null;
@@ -238,11 +244,11 @@ try {
         $store = pk_store();
     }
     if ($action==='register') {
-        pk_require_fresh_auth(); $providedCsrf=(string)($request['csrf_token']??''); $expectedCsrf=(string)($_SESSION['csrf_token']??'');
+        pk_require_fresh_auth(); $providedCsrf=pk_request_string($request, 'csrf_token', 128); $providedCsrf=$providedCsrf===false?'':$providedCsrf; $expectedCsrf=(string)($_SESSION['csrf_token']??'');
         if ($expectedCsrf===''||$providedCsrf===''||!hash_equals($expectedCsrf,$providedCsrf)) throw new RuntimeException('Security validation failed.');
         $challenge=\SentryIQ\Auth\WebAuthnChallenge::consume($_SESSION,'register',time()); $salt=pk_unb64((string)($_SESSION['pk_register_salt']??'')); unset($_SESSION['pk_register_salt']); if ($salt===false||strlen($salt)!==32) throw new RuntimeException('Passkey registration session expired.');
         \SentryIQ\Auth\PasskeyRegistry::assertRegistrationSalt(pk_unb64((string)($store['prf_salt'] ?? '')), $salt, !empty($store['credentials']));
-        $rawId=pk_unb64((string)($request['rawId']??'')); $clientData=pk_unb64((string)($request['clientDataJSON']??'')); $authData=pk_unb64((string)($request['authenticatorData']??'')); $publicKey=pk_unb64((string)($request['publicKey']??'')); $prf=pk_unb64((string)($request['prf']??''));
+        $rawIdInput=pk_request_string($request, 'rawId', 2048); $clientDataInput=pk_request_string($request, 'clientDataJSON', 8192); $authDataInput=pk_request_string($request, 'authenticatorData', 16384); $publicKeyInput=pk_request_string($request, 'publicKey', 8192); $prfInput=pk_request_string($request, 'prf', 128); $rawId=$rawIdInput===false?false:pk_unb64($rawIdInput); $clientData=$clientDataInput===false?false:pk_unb64($clientDataInput); $authData=$authDataInput===false?false:pk_unb64($authDataInput); $publicKey=$publicKeyInput===false?false:pk_unb64($publicKeyInput); $prf=$prfInput===false?false:pk_unb64($prfInput);
         if ($rawId===false||$clientData===false||$authData===false||$publicKey===false||$prf===false||strlen($rawId)<16||strlen($prf)!==32) throw new RuntimeException('Incomplete passkey registration response.');
         pk_validate_client($clientData,'webauthn.create',$challenge,$origin['origin']); $auth=pk_auth_data($authData,$origin['rp_id'],true); if (!hash_equals($rawId,$auth['credential_id'])) throw new RuntimeException('Passkey credential identifier mismatch.');
         $key=@openssl_pkey_get_public($publicKey); if ($key===false) throw new RuntimeException('Invalid passkey public key.'); $details=openssl_pkey_get_details($key); if (!is_array($details)||(int)($details['type']??-1)!==OPENSSL_KEYTYPE_EC||($details['ec']['curve_name']??'')!=='prime256v1') throw new RuntimeException('SentryIQ requires an ES256 passkey.');
@@ -261,7 +267,7 @@ try {
     if ($action==='delete') {
         sentryiq_require_auth(); $providedCsrf=(string)($request['csrf_token']??''); $expectedCsrf=(string)($_SESSION['csrf_token']??'');
         if ($expectedCsrf===''||$providedCsrf===''||!hash_equals($expectedCsrf,$providedCsrf)) throw new RuntimeException('Security validation failed.');
-        $credentialId=(string)($request['credential_id']??''); if (pk_unb64($credentialId)===false) throw new RuntimeException('Invalid passkey identifier.');
+        $credentialIdInput=pk_request_string($request, 'credential_id', 2048); $credentialId=$credentialIdInput===false?'':$credentialIdInput; if (pk_unb64($credentialId)===false) throw new RuntimeException('Invalid passkey identifier.');
         $credentials=is_array($store['credentials']??null)?$store['credentials']:[]; if (count($credentials)<=1) throw new RuntimeException('The last passkey cannot be removed. Keep at least one passkey registered, or use password recovery.');
         $removed=false; $remaining=[];
         foreach ($credentials as $record) { if (is_array($record)&&hash_equals((string)($record['credential_id']??''),$credentialId)) { $removed=true; continue; } $remaining[]=$record; }
@@ -282,7 +288,7 @@ try {
     }
     if ($action==='login') {
         $challenge=\SentryIQ\Auth\WebAuthnChallenge::consume($_SESSION,'login',time()); $salt=pk_unb64((string)($store['prf_salt']??'')); if ($challenge===false||strlen($challenge)!==32||$salt===false||strlen($salt)!==32) throw new RuntimeException('Passkey login session expired.');
-        $rawId=pk_unb64((string)($request['rawId']??'')); $clientData=pk_unb64((string)($request['clientDataJSON']??'')); $authData=pk_unb64((string)($request['authenticatorData']??'')); $signature=pk_unb64((string)($request['signature']??'')); $prf=pk_unb64((string)($request['prf']??'')); if ($rawId===false||$clientData===false||$authData===false||$signature===false||$prf===false||strlen($prf)!==32) throw new RuntimeException('Incomplete passkey authentication response.');
+        $rawIdInput=pk_request_string($request, 'rawId', 2048); $clientDataInput=pk_request_string($request, 'clientDataJSON', 8192); $authDataInput=pk_request_string($request, 'authenticatorData', 16384); $signatureInput=pk_request_string($request, 'signature', 8192); $prfInput=pk_request_string($request, 'prf', 128); $rawId=$rawIdInput===false?false:pk_unb64($rawIdInput); $clientData=$clientDataInput===false?false:pk_unb64($clientDataInput); $authData=$authDataInput===false?false:pk_unb64($authDataInput); $signature=$signatureInput===false?false:pk_unb64($signatureInput); $prf=$prfInput===false?false:pk_unb64($prfInput); if ($rawId===false||$clientData===false||$authData===false||$signature===false||$prf===false||strlen($prf)!==32) throw new RuntimeException('Incomplete passkey authentication response.');
         pk_validate_client($clientData,'webauthn.get',$challenge,$origin['origin']); $auth=pk_auth_data($authData,$origin['rp_id'],false); $id=pk_b64($rawId); $found=null; foreach ((array)($store['credentials']??[]) as $index=>$record) if (is_array($record)&&hash_equals((string)($record['credential_id']??''),$id)) {$found=[$index,$record];break;}
         if ($found===null) throw new RuntimeException('Unknown passkey.'); [$index,$record]=$found; $publicKey=pk_unb64((string)($record['public_key']??'')); if ($publicKey===false) throw new RuntimeException('Stored passkey public key is invalid.'); $key=@openssl_pkey_get_public($publicKey); if ($key===false) throw new RuntimeException('Stored passkey public key is invalid.');
         $clientHash=hash('sha256',$clientData,true); if (openssl_verify($authData.$clientHash,$signature,$key,OPENSSL_ALGO_SHA256)!==1) throw new RuntimeException('Passkey signature verification failed.'); $previous=(int)($record['sign_count']??0); if ($auth['counter']!==0&&$previous!==0&&$auth['counter']<=$previous) throw new RuntimeException('Passkey signature counter validation failed.');
