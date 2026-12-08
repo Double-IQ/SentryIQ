@@ -7,6 +7,8 @@ namespace SentryIQCloud\Documents;
 use RuntimeException;
 use Throwable;
 
+require_once __DIR__ . '/DocumentUploadLimits.php';
+
 final class DocumentStore
 {
     private const MAX_RECORDS = 10000;
