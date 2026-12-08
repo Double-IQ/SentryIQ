@@ -375,3 +375,8 @@ The document upload path previously stored `basename()` of the client-provided f
 ## 2026-12-08 Canonical Vault category/folder navigation rebased to current main
 
 Rebased the case-insensitive category/folder navigation changes from PR #220 and selector restoration changes from PR #223 onto current main. Category URL values resolve to canonical stored category names, stale folders return to category root, record filtering matches casing consistently, and add/edit selectors restore categories/folders using NFC-normalized matching. Added a shared PHP NameMatcher with focused case/Unicode regression tests and wired it into Gallery Security CI. This consolidation also captures the closure comparator correctly inside the record filter callback. CI qualification remains pending.
+
+
+## 2026-12-08 Vault record search and password reveal UX
+
+Consolidated case-insensitive Vault category/folder navigation with two usability features: local live record search by label, username, or URL (explicitly excludes password and notes from the search index), and an accessible Show/Hide control on the read-only password detail field. Revealed passwords are remasked and the toggle reset when leaving the details panel; password field values are cleared when leaving inactive panels/pagehide. Search normalizes case and diacritics and announces result counts. Added a reusable search matcher and Node regression test, plus Gallery Security CI coverage. This remains client-side UI over the existing PHP-decrypted Vault model; no zero-knowledge claim.
