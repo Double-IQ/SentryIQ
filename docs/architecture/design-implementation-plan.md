@@ -365,3 +365,7 @@ The runtime example intentionally throws until the owner provisions the continui
 ## 2026-12-07 Record edit category and folder validation
 
 The active record edit/delete form posts to `record_actions.php`, whose edit handler previously accepted arbitrary folder strings and required exact category casing. Added `app/Vault/RecordActionNames.php` to resolve submitted categories and folders against the canonical encrypted system-config values using Unicode normalization when available and case-insensitive matching. The edit handler now rejects unknown categories and folders and stores canonical values, preventing records from being assigned to nonexistent folders or mismatched categories. Added regression tests for canonical casing, unknown values, category ownership, and Unicode normalization; wired them into Gallery Security CI.
+
+
+## 2026-12-08 Document download integrity
+The authenticated document download endpoint now validates metadata's expected plaintext size as a positive integer within the 100 MiB upload limit and checks the authenticated decrypted payload length against it before sending headers or bytes. Corrupt, inconsistent, or out-of-range metadata fails closed with a not-found response. Added focused regression tests and Gallery Security CI coverage. This is an integrity consistency check, not a claim of zero-knowledge document handling.
