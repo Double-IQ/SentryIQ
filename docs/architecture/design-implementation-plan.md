@@ -375,3 +375,8 @@ The document upload path previously stored `basename()` of the client-provided f
 ## 2026-12-08 Safe document download filenames rebased to current main
 
 Rebased the previously green but conflicting PR #225 onto current main. Added cloud/Documents/DocumentDownloadHeaders.php for RFC 6266-safe Content-Disposition values: control characters stripped, path separators replaced, ASCII fallback plus UTF-8 filename* emitted, and inline/attachment restricted. app/Documents/Download.php uses the helper; focused regression tests are wired into Gallery Security CI. This is a clean integration replacement for PR #225; CI qualification remains pending.
+
+
+## 2026-12-08 Combined document download bounds and integrity
+
+The current-main safe download filename PR now also includes both document download size controls from PRs #233 and #237: reject encrypted JSON envelopes over 140 MiB or failed/empty stats before reading into PHP memory, verify the actual read length against the preflight stat, then require decrypted content length to match the bounded metadata plaintext size (maximum 100 MiB) before emitting headers/body. Focused envelope and plaintext integrity tests are wired into Gallery Security CI. This consolidates overlapping Download.php changes into one branch to avoid merge conflicts and remains a server-side encryption architecture.
