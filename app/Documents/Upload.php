@@ -21,12 +21,21 @@ if (!is_string($masterKey) || strlen($masterKey) !== 32) { http_response_code(40
 
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStore.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentOriginalName.php';
+require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStoragePaths.php';
+require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentUploadLimits.php';
+require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentFileDeletion.php';
+require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentEncryptedBlobWriter.php';
+require_once dirname(__DIR__, 2) . '/app/Security/BoundedLog.php';
 use SentryIQCloud\Documents\DocumentStore;
 use SentryIQCloud\Documents\DocumentOriginalName;
 
-$root = $dataDir . '/documents';
-$filesDir = $root . '/files';
-if (!is_dir($filesDir) && !mkdir($filesDir, 0700, true) && !is_dir($filesDir)) { http_response_code(503); exit('Document storage is unavailable.'); }
+try {
+    $filesDir = \SentryIQCloud\Documents\DocumentStoragePaths::filesDirectory($dataDir, true);
+} catch (Throwable) {
+    http_response_code(503);
+    exit('Document storage is unavailable.');
+}
+$root = dirname($filesDir);
 $store = new DocumentStore($root . '/metadata.json');
 
 $allowed = [
@@ -52,14 +61,27 @@ $tmpNames = is_array($uploaded['tmp_name']) ? $uploaded['tmp_name'] : [$uploaded
 $errors = is_array($uploaded['error']) ? $uploaded['error'] : [$uploaded['error']];
 $sizes = is_array($uploaded['size']) ? $uploaded['size'] : [$uploaded['size']];
 $finfo = new finfo(FILEINFO_MIME_TYPE);
+if (count($names) > \SentryIQCloud\Documents\DocumentUploadLimits::MAX_FILES) { header('Location: documents.php?status=error'); exit; }
+$batchSizes = [];
+foreach ($names as $i => $_name) {
+    $errorValue = $errors[$i] ?? null;
+    if (!is_int($errorValue) || $errorValue !== UPLOAD_ERR_OK) continue;
+    $reported = $sizes[$i] ?? null;
+    if (!is_int($reported)) { header('Location: documents.php?status=error'); exit; }
+    $batchSizes[] = $reported;
+}
+if (!\SentryIQCloud\Documents\DocumentUploadLimits::validBatch($batchSizes)) { header('Location: documents.php?status=error'); exit; }
 $success = 0;
 $failed = 0;
 
 foreach ($names as $i => $originalName) {
-    $error = (int)($errors[$i] ?? UPLOAD_ERR_NO_FILE);
-    $tmp = (string)($tmpNames[$i] ?? '');
-    $size = (int)($sizes[$i] ?? 0);
-    if ($error !== UPLOAD_ERR_OK || $tmp === '' || !is_uploaded_file($tmp) || $size <= 0 || $size > 100 * 1024 * 1024) { $failed++; continue; }
+    $errorValue = $errors[$i] ?? null;
+    $error = is_int($errorValue) ? $errorValue : UPLOAD_ERR_NO_FILE;
+    $tmpValue = $tmpNames[$i] ?? null;
+    $tmp = is_string($tmpValue) ? $tmpValue : '';
+    $size = $sizes[$i] ?? false;
+    if ($error !== UPLOAD_ERR_OK || !is_string($originalName) || $tmp === '' || !is_uploaded_file($tmp)
+        || !\SentryIQCloud\Documents\DocumentUploadLimits::matchesActualSize(is_int($size) ? $size : 0, @filesize($tmp))) { $failed++; continue; }
     $mime = (string)($finfo->file($tmp) ?: '');
     if (!isset($allowed[$mime])) { $failed++; continue; }
     $extension = $allowed[$mime];
@@ -69,12 +91,8 @@ foreach ($names as $i => $originalName) {
     if (!is_string($raw) || strlen($raw) !== $size) { $failed++; continue; }
     try {
         $encrypted = \vault_encrypt_blob_with_key($raw, 'document:' . $id, $masterKey);
-        $temporary = $path . '.tmp-' . bin2hex(random_bytes(8));
-        if (@file_put_contents($temporary, $encrypted, LOCK_EX) === false || !@rename($temporary, $path)) {
-            @unlink($temporary);
-            throw new RuntimeException('Unable to store encrypted document.');
-        }
-        @chmod($path, 0600);
+        if (!is_string($encrypted) || $encrypted === '') throw new RuntimeException('Document encryption failed.');
+        \SentryIQCloud\Documents\DocumentEncryptedBlobWriter::write($path, $encrypted);
 
         $safeName = DocumentOriginalName::normalize((string)$originalName, $extension);
         $store->put($id, [
@@ -87,11 +105,15 @@ foreach ($names as $i => $originalName) {
         ]);
         $success++;
     } catch (Throwable $e) {
-        @unlink($path);
+        if (!\SentryIQCloud\Documents\DocumentFileDeletion::delete($path)) {
+            error_log('SentryIQ document upload cleanup failed for generated blob.');
+        }
         $failed++;
         $logPath = $dataDir . '/documents_upload.log';
-        @file_put_contents($logPath, '[' . date('c') . '] name=' . basename((string)$originalName) . ' class=' . $e::class . ' message=' . trim($e->getMessage()) . PHP_EOL, FILE_APPEND | LOCK_EX);
-        @chmod($logPath, 0600);
+        $logName = is_string($originalName) ? DocumentOriginalName::normalize($originalName, 'txt') : 'invalid';
+        $logMessage = preg_replace('/[\x00-\x1F\x7F]+/', ' ', substr($e->getMessage(), 0, 1024)) ?? '';
+        $logMessage = substr(trim($logMessage), 0, 512);
+        try { \SentryIQ\Security\BoundedLog::append($logPath, '[' . date('c') . '] name=' . $logName . ' class=' . $e::class . ' message=' . $logMessage . PHP_EOL); } catch (Throwable) {}
     }
 }
 
