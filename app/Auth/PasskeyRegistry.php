@@ -9,6 +9,21 @@ final class PasskeyRegistry
     public const MAX_FILE_BYTES = 524288;
     public const MAX_CREDENTIALS = 50;
 
+    public static function readFile(string $path): array
+    {
+        if ($path === '' || !str_starts_with($path, '/')) throw new \InvalidArgumentException('Passkey registry path is invalid.');
+        if (is_link($path)) throw new \RuntimeException('Passkey registry path must not be a symbolic link.');
+        if (!file_exists($path)) return [];
+        if (!is_file($path)) throw new \RuntimeException('Passkey registry path is not a regular file.');
+        $size = @filesize($path);
+        if (!is_int($size) || $size < 1 || $size > self::MAX_FILE_BYTES) {
+            throw new \RuntimeException('Passkey registry exceeds its size limit.');
+        }
+        $raw = @file_get_contents($path);
+        if (!is_string($raw) || strlen($raw) !== $size) throw new \RuntimeException('Passkey registry could not be read safely.');
+        return self::decode($raw);
+    }
+
     public static function decode(string $raw): array
     {
         if ($raw === '' || strlen($raw) > self::MAX_FILE_BYTES) {
