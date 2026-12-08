@@ -52,10 +52,7 @@ function pk_store(): array
     if (!is_int($size) || $size < 1 || $size > 512 * 1024) throw new RuntimeException('Passkey registry exceeds its size limit.');
     $raw = @file_get_contents($path);
     if (!is_string($raw) || strlen($raw) !== $size) throw new RuntimeException('Passkey registry could not be read safely.');
-    try { $data = json_decode($raw, true, 32, JSON_THROW_ON_ERROR); }
-    catch (Throwable) { throw new RuntimeException('Passkey registry is invalid.'); }
-    if (!is_array($data)) throw new RuntimeException('Passkey registry is invalid.');
-    return \SentryIQ\Auth\PasskeyRegistry::validate($data);
+    return \SentryIQ\Auth\PasskeyRegistry::decode($raw);
 }
 function pk_lock_store()
 {
