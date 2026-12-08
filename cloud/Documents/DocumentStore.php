@@ -68,6 +68,29 @@ final class DocumentStore
         }
     }
 
+    private function validateMetadata(string $id, array $metadata): void
+    {
+        $required = ['original_name', 'filename', 'mime', 'extension', 'size', 'created_at'];
+        if (array_diff($required, array_keys($metadata)) !== [] || array_diff(array_keys($metadata), $required) !== []) {
+            throw new \\InvalidArgumentException('Document metadata schema is invalid.');
+        }
+        $name = $metadata['original_name'];
+        $extension = $metadata['extension'];
+        $mime = $metadata['mime'];
+        $filename = $metadata['filename'];
+        $size = $metadata['size'];
+        $createdAt = $metadata['created_at'];
+        if (!is_string($name) || $name === '' || strlen($name) > 255
+            || preg_match('/[\\\\\\/\\x00-\\x1F\\x7F]/', $name)
+            || !is_string($extension) || !preg_match('/^[a-z0-9]{1,10}$/', $extension)
+            || !is_string($mime) || !preg_match('/^[a-z0-9.+-]+\\/[a-z0-9.+-]+$/i', $mime)
+            || $filename !== $id . '.' . $extension
+            || !is_int($size) || $size < 1 || $size > 100 * 1024 * 1024
+            || !is_int($createdAt) || $createdAt < 1) {
+            throw new \\InvalidArgumentException('Document metadata values are invalid.');
+        }
+    }
+
     private function mutate(callable $callback): void
     {
         $this->withLock(LOCK_EX, function () use ($callback): void {
@@ -146,6 +169,16 @@ final class DocumentStore
             throw new RuntimeException('Document metadata file is invalid.');
         }
         if (!is_array($data)) throw new RuntimeException('Document metadata file is invalid.');
+        foreach ($data as $id => $metadata) {
+            if (!is_string($id) || !preg_match('/^[a-f0-9]{32}$/', $id) || !is_array($metadata)) {
+                throw new RuntimeException('Document metadata contains an invalid entry.');
+            }
+            try {
+                $this->validateMetadata($id, $metadata);
+            } catch (\\InvalidArgumentException) {
+                throw new RuntimeException('Document metadata entry is invalid.');
+            }
+        }
         return $data;
     }
 
