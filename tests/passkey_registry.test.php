@@ -45,14 +45,13 @@ $registry = [
 passkeyRegistryAssert(PasskeyRegistry::validate($registry) === $registry, 'Valid registry must pass.');
 PasskeyRegistry::assertRegistrationSalt(false, str_repeat('s', 32), false);
 PasskeyRegistry::assertRegistrationSalt(str_repeat('s', 32), str_repeat('s', 32), true);
+$staleSaltRejected = false;
 try {
     PasskeyRegistry::assertRegistrationSalt(str_repeat('a', 32), str_repeat('b', 32), true);
 } catch (RuntimeException) {
-    // A stale browser registration ceremony must not rotate the salt wrapping existing vault keys.
-    goto staleSaltRejected;
+    $staleSaltRejected = true;
 }
-throw new RuntimeException('Stale passkey registration salt must be rejected.');
-staleSaltRejected:
+passkeyRegistryAssert($staleSaltRejected, 'A stale registration ceremony must not rotate the salt wrapping existing vault keys.');
 passkeyRegistryAssert(PasskeyRegistry::decode(json_encode($registry, JSON_THROW_ON_ERROR)) === $registry, 'Valid JSON registry must decode.');
 passkeyRegistryReject(['version'=>1,'prf_salt'=>$registry['prf_salt'],'credentials'=>array_fill(0,51,$registry['credentials'][0])], 'More than 50 passkeys must be rejected.');
 $duplicate = $registry;
