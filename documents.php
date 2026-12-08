@@ -8,6 +8,7 @@ sentryiq_require_auth();
 require_once __DIR__ . '/cloud/Documents/DocumentStore.php';
 require_once __DIR__ . '/cloud/Documents/DocumentStoragePaths.php';
 use SentryIQCloud\Documents\DocumentStore;
+use SentryIQCloud\Documents\DocumentStoragePaths;
 
 $config = is_file(__DIR__ . '/sentryiq_config.php') ? require __DIR__ . '/sentryiq_config.php' : null;
 if (!is_array($config)) { http_response_code(503); exit('SentryIQ configuration is unavailable.'); }
