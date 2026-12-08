@@ -1,4 +1,6 @@
 <?php
+
+require_once __DIR__ . '/NameMatcher.php';
 // Categories and folders live in the encrypted system_config record. Read the vault once
 // before normalizing records, because normalization removes system_config rows.
 $vaultCategories = [];
@@ -69,16 +71,28 @@ foreach ($passwords as $normalizedIndex => $normalizedRow) {
 $passwords = array_values(array_filter($passwords, static fn(array $row): bool => ($row['type'] ?? '') !== 'system_config'));
 $activeVaultView = trim((string)($_GET['vault_view'] ?? 'records'));
 $activeVaultFolder = trim((string)($_GET['vault_folder'] ?? ''));
-if ($activeVaultView !== 'records' && !in_array($activeVaultView, $vaultCategories, true)) $activeVaultView = 'records';
+$nameKey = static fn(string $value): string => \SentryIQ\Vault\NameMatcher::key($value);
+if ($activeVaultView !== 'records') {
+    $canonicalCategory = null;
+    foreach ($vaultCategories as $storedCategory) {
+        if ($nameKey($storedCategory) === $nameKey($activeVaultView)) { $canonicalCategory = $storedCategory; break; }
+    }
+    $activeVaultView = $canonicalCategory ?? 'records';
+}
 $activeCategoryFolders = [];
 if ($activeVaultView !== 'records') {
     foreach ($vaultFolders as $folderCategory => $folderList) {
-        $folderCategoryKey = function_exists('mb_strtolower') ? mb_strtolower($folderCategory, 'UTF-8') : strtolower($folderCategory);
-        $activeCategoryKey = function_exists('mb_strtolower') ? mb_strtolower($activeVaultView, 'UTF-8') : strtolower($activeVaultView);
-        if ($folderCategoryKey === $activeCategoryKey) {
+        if ($nameKey($folderCategory) === $nameKey($activeVaultView)) {
             $activeCategoryFolders = $folderList;
             break;
         }
+    }
+    if ($activeVaultFolder !== '') {
+        $canonicalFolder = null;
+        foreach ($activeCategoryFolders as $storedFolder) {
+            if ($nameKey($storedFolder) === $nameKey($activeVaultFolder)) { $canonicalFolder = $storedFolder; break; }
+        }
+        $activeVaultFolder = $canonicalFolder ?? '';
     }
 }
 ?>
@@ -157,17 +171,26 @@ if ($activeVaultView !== 'records') {
             </div>
         <?php endif; ?>
     <?php endif; ?>
-    <?php $visiblePasswords = $activeVaultView === 'records' ? [] : array_values(array_filter($passwords, static function (array $row) use ($activeVaultView, $activeVaultFolder): bool {
-        if (trim((string)($row['category'] ?? '')) !== $activeVaultView) return false;
+    <?php $visiblePasswords = $activeVaultView === 'records' ? [] : array_values(array_filter($passwords, static function (array $row) use ($activeVaultView, $activeVaultFolder, $nameKey): bool {
+        if ($nameKey(trim((string)($row['category'] ?? ''))) !== $nameKey($activeVaultView)) return false;
         $rowFolder = trim((string)($row['folder'] ?? ''));
         if ($activeVaultFolder !== '') {
-            if ($rowFolder !== $activeVaultFolder) return false;
+            if ($nameKey($rowFolder) !== $nameKey($activeVaultFolder)) return false;
         } elseif ($rowFolder !== '') {
             // Folder records belong to their folder view, not the category-level record list.
             return false;
         }
         return true;
     })); ?>
+    <?php if (!empty($visiblePasswords)): ?>
+    <?php if ($activeVaultView !== 'records'): ?>
+    <div class="vault-record-search">
+        <label for="vault-record-search">Search saved records</label>
+        <input type="search" id="vault-record-search" class="input-field" placeholder="Search by website, account or username" autocomplete="off" spellcheck="false">
+        <span id="vault-record-search-status" role="status" aria-live="polite"></span>
+    </div>
+    <?php endif; ?>
+    <?php endif; ?>
     <?php if (empty($visiblePasswords)): ?>
         <p id="vault-empty-message" class="vault-dashboard-inline-24"><?php echo $activeVaultView === 'records' ? 'Select a category from the Vault.' : 'No records in this category yet.'; ?></p>
     <?php else: ?>
@@ -183,7 +206,7 @@ if ($activeVaultView !== 'records') {
                 $inspectArgs = [$label,$row['username'] ?? '',$row['password'] ?? '',$row['url'] ?? '',$row['notes'] ?? '',(string)($row['id'] ?? ''),$category,trim((string)($row['folder'] ?? ''))];
                 $inspectJson = htmlspecialchars(json_encode($inspectArgs, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT), ENT_QUOTES, 'UTF-8');
             ?>
-                <div class="entry-card vault-record-card" data-vault-category="<?php echo htmlspecialchars($category, ENT_QUOTES, 'UTF-8'); ?>" tabindex="0" role="button" aria-label="Inspect <?php echo htmlspecialchars($label); ?>" data-vault-record="<?php echo $inspectJson; ?>" class="vault-dashboard-inline-26">
+                <div class="entry-card vault-record-card" data-vault-category="<?php echo htmlspecialchars($category, ENT_QUOTES, 'UTF-8'); ?>" data-vault-search="<?php echo htmlspecialchars(implode(' ', [$label, (string)($row['username'] ?? ''), (string)($row['url'] ?? '')]), ENT_QUOTES, 'UTF-8'); ?>" tabindex="0" role="button" aria-label="Inspect <?php echo htmlspecialchars($label); ?>" data-vault-record="<?php echo $inspectJson; ?>" class="vault-dashboard-inline-26">
                     <div class="og-preview-holder" class="vault-dashboard-card-preview">
                         <?php if ($hasStoredIcon): ?><img src="vault-icon.php?id=<?php echo rawurlencode((string)$row['id']); ?>" class="vault-dashboard-inline-27" alt="Stored website icon" data-icon-fallback="1"><span class="vault-dashboard-inline-28" aria-hidden="true"><?php echo htmlspecialchars($initials); ?></span>
                         <?php else: ?><span class="vault-dashboard-inline-29" aria-hidden="true"><?php echo htmlspecialchars($initials); ?></span><?php endif; ?>
@@ -197,4 +220,6 @@ if ($activeVaultView !== 'records') {
 </div>
 <?php endif; ?>
 
+<script src="assets/js/vault_record_search.js" defer></script>
+<script src="assets/js/vault_password_generator.js" defer></script>
 <script src="assets/js/vault_dashboard.js" defer></script>
