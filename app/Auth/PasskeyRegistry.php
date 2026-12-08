@@ -37,6 +37,13 @@ final class PasskeyRegistry
         }
     }
 
+    public static function boundedString(array $fields, string $key, int $maxBytes): string|false
+    {
+        $value = $fields[$key] ?? null;
+        if (!is_string($value) || $maxBytes < 1 || strlen($value) > $maxBytes) return false;
+        return $value;
+    }
+
     public static function acquireLock(string $path)
     {
         if ($path === '' || !str_starts_with($path, '/') || is_link($path)) {
