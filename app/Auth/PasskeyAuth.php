@@ -184,7 +184,7 @@ try {
     $origin=pk_origin(); $store=pk_store(); $action=(string)($_GET['action']??'');
     if ($_SERVER['REQUEST_METHOD']==='GET'&&$action==='register-options') {
         sentryiq_require_auth();
-        if (count((array)($store['credentials'] ?? [])) >= \\SentryIQ\\Auth\\PasskeyRegistry::MAX_CREDENTIALS) {
+        if (count((array)($store['credentials'] ?? [])) >= \SentryIQ\Auth\PasskeyRegistry::MAX_CREDENTIALS) {
             throw new RuntimeException('The passkey limit has been reached. Remove an unused passkey before adding another.');
         }
         $user=trim((string)($_SESSION['app_username']??''));
