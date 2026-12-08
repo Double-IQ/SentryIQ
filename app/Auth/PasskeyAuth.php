@@ -68,10 +68,13 @@ function pk_validate_store(array $data): array
             throw new RuntimeException('Passkey registry credential values are invalid.');
         }
         $seen[$record['credential_id']] = true;
-        foreach (['nonce', 'tag', 'ciphertext'] as $field) {
-            if (!is_string($record['wrap'][$field] ?? null) || pk_unb64($record['wrap'][$field]) === false) {
-                throw new RuntimeException('Passkey registry key envelope is invalid.');
-            }
+        $wrapNonce = pk_unb64((string)($record['wrap']['nonce'] ?? ''));
+        $wrapTag = pk_unb64((string)($record['wrap']['tag'] ?? ''));
+        $wrapCiphertext = pk_unb64((string)($record['wrap']['ciphertext'] ?? ''));
+        if ($wrapNonce === false || strlen($wrapNonce) !== SENTRYIQ_PASSKEY_GCM_NONCE_BYTES
+            || $wrapTag === false || strlen($wrapTag) !== SENTRYIQ_PASSKEY_GCM_TAG_BYTES
+            || $wrapCiphertext === false || strlen($wrapCiphertext) !== 32) {
+            throw new RuntimeException('Passkey registry key envelope is invalid.');
         }
     }
     return $data;
