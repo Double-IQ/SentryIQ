@@ -270,3 +270,10 @@ Each item is a separate, reviewable PR against `main`. Do not create parallel im
 - This documentation update does not complete Phase 3.1, Phase 4, Phase 5, production bootstrap, phone acceptance, or host qualification.
 
 **Current conclusion:** the repository contains useful cryptographic, release, measurement and state-management building blocks, but it does not yet contain a production-ready single HelioHost verifier or the matching master-phone report acceptance path. The first implementation PR should be the protocol core, not a rename or deployment of Node C.
+
+
+## 12. Workflow cleanup follow-up — 2026-12-08
+
+- Removed `.github/workflows/php-jcs-candidate.yml`. Its temporary candidate-comparison task is complete: `onematrix/tracing-sdk` 1.2.0 was selected, the production dependency is pinned, and the accepted canonicalization path is covered by the trust-bundle and bootstrap regression suites. The isolated candidate harness and assessment remain available as historical/reproducible diagnostic material; they no longer need a dedicated CI workflow.
+- Retained `.github/workflows/tuf-patch-validation.yml`. It validates the pinned upstream TUF patch, runs upstream tests and static analysis across PHP 8.1–8.5, and exercises durable root persistence. Its push trigger currently names a historical security branch; that trigger should be reconciled separately with the current mainline policy rather than deleting unique validation coverage.
+- The other active workflows each retain distinct current coverage: Gallery/application security, PHP lint/bootstrap regression, Android master core, iOS master core, shared native TUF core, release attestation/updater regressions, release manifest/package validation, and release publication. None was deleted in this change.
