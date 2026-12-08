@@ -22,7 +22,7 @@ if (!is_string($masterKey) || strlen($masterKey) !== 32) { http_response_code(40
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStore.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentOriginalName.php';
 require_once dirname(__DIR__, 2) . '/app/Security/BoundedLog.php';
-use SentryIQ\\Security\\BoundedLog;
+use SentryIQ\Security\BoundedLog;
 use SentryIQCloud\Documents\DocumentStore;
 use SentryIQCloud\Documents\DocumentOriginalName;
 
