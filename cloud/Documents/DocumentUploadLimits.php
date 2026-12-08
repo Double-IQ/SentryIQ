@@ -7,8 +7,8 @@ namespace SentryIQCloud\Documents;
 final class DocumentUploadLimits
 {
     public const MAX_FILES = 10;
-    public const MAX_FILE_BYTES = 104857600;
-    public const MAX_BATCH_BYTES = 209715200;
+    public const MAX_FILE_BYTES = 26214400;
+    public const MAX_BATCH_BYTES = 52428800;
 
     public static function validBatch(array $sizes): bool
     {
