@@ -3,7 +3,7 @@ name: Validate pinned TUF patch
 on:
   push:
     branches:
-      - security/tuf-root-store-current-main
+      - main
     paths:
       - 'patches/k2gl-tuf-1.2.1-root-404.patch'
       - 'docs/security/k2gl-tuf-1.2.1-root-rotation.md'
