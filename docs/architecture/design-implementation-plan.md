@@ -392,3 +392,5 @@ The same combined PR now includes the vault add/edit UI maxlength bounds and cat
 The dedicated record edit route now also avoids calling the icon cache with an empty URL when a user clears the address; it removes the old icon and stores null icon metadata. This closes the blank-URL edge case without an unnecessary/invalid icon fetch.
 
 Vault record field tests now explicitly exercise accepted maximum lengths for label, username, password, URL, notes, category, and folder, alongside over-limit rejection cases.
+
+Text-field POST byte caps now allow up to four UTF-8 bytes per configured character bound (label 800 bytes/200 chars, username 2048/512, notes 40,000/10,000, category 200/50, folder 400/100), while password/URL remain 4096/2048 bytes. Character-count validation remains in the shared field policy, avoiding unnecessary rejection of multilingual labels, usernames, notes, and folder names.
