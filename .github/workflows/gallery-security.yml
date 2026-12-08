@@ -164,6 +164,9 @@ jobs:
       - name: Test record action category and folder validation
         run: php tests/record_action_names.test.php
 
+      - name: Test dedicated record edit field limits
+        run: php tests/record_action_field_limits.test.php
+
       - name: Test canonical Vault name matching
         run: php tests/vault_name_matcher.test.php
 
