@@ -86,6 +86,7 @@ foreach ($names as $i => $originalName) {
     if (!is_string($raw) || strlen($raw) !== $size) { $failed++; continue; }
     try {
         $encrypted = \vault_encrypt_blob_with_key($raw, 'document:' . $id, $masterKey);
+        if (!is_string($encrypted) || $encrypted === '') throw new RuntimeException('Document encryption failed.');
         $temporary = $path . '.tmp-' . bin2hex(random_bytes(8));
         if (@file_put_contents($temporary, $encrypted, LOCK_EX) === false || !@chmod($temporary, 0600) || !@rename($temporary, $path)) {
             @unlink($temporary);
