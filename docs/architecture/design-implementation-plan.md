@@ -390,3 +390,5 @@ A shared optional-URL input policy and regression tests now ensure blank edit UR
 The same combined PR now includes the vault add/edit UI maxlength bounds and category/folder creation bounds formerly isolated in PR #254, so frontend and backend field policy can merge together without overlapping DashboardActions.php changes. Category remains 50; folder creation now permits the backend's 100-character limit.
 
 The dedicated record edit route now also avoids calling the icon cache with an empty URL when a user clears the address; it removes the old icon and stores null icon metadata. This closes the blank-URL edge case without an unnecessary/invalid icon fetch.
+
+Vault record field tests now explicitly exercise accepted maximum lengths for label, username, password, URL, notes, category, and folder, alongside over-limit rejection cases.
