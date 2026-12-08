@@ -6,6 +6,7 @@ require_once dirname(__DIR__, 2) . '/security_bootstrap.php';
 require_once __DIR__ . '/WebAuthnCose.php';
 require_once __DIR__ . '/WebAuthnChallenge.php';
 require_once __DIR__ . '/PasskeyRegistry.php';
+require_once dirname(__DIR__) . '/Security/BoundedLog.php';
 sentryiq_security_bootstrap();
 header('Content-Type: application/json; charset=utf-8');
 
@@ -109,14 +110,26 @@ function pk_log_security_event(string $eventType, string $ipAddress, ?string $us
 {
     try {
         $dataDir = sentryiq_data_dir();
-        if ($dataDir === '') { error_log('SentryIQ security event: ' . $eventType); return; }
-        $path = $dataDir . '/security_audit.log';
-        $event = ['timestamp'=>date('c'),'event'=>$eventType,'username'=>$username ?? ($_SESSION['app_username'] ?? 'unknown'),'ip'=>$ipAddress,'user_agent'=>$_SERVER['HTTP_USER_AGENT'] ?? 'unknown','context'=>$context];
+        if ($dataDir === '') { error_log('SentryIQ security event: ' . substr($eventType, 0, 64)); return; }
+        $event = [
+            'timestamp' => date('c'),
+            'event' => substr($eventType, 0, 64),
+            'username' => substr($username ?? (string)($_SESSION['app_username'] ?? 'unknown'), 0, 256),
+            'ip' => filter_var($ipAddress, FILTER_VALIDATE_IP) ? $ipAddress : '0.0.0.0',
+            'user_agent' => substr((string)($_SERVER['HTTP_USER_AGENT'] ?? 'unknown'), 0, 512),
+            'context' => $context,
+        ];
         $json = json_encode($event, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . PHP_EOL;
-        @file_put_contents($path, $json, FILE_APPEND | LOCK_EX);
-        @chmod($path, 0600);
-    } catch (Throwable $exception) { error_log('SentryIQ security event logging failure: ' . $exception->getMessage()); }
+        if (strlen($json) > 8192) {
+            $event['context'] = ['truncated' => true];
+            $json = json_encode($event, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . PHP_EOL;
+        }
+        \SentryIQ\Security\BoundedLog::append($dataDir . '/security_audit.log', $json, 1048576, 2);
+    } catch (Throwable $exception) {
+        error_log('SentryIQ passkey security event logging failure: ' . $exception->getMessage());
+    }
 }
+
 function pk_validate_client(string $json, string $type, string $challenge, string $origin): void
 {
     try { $data = json_decode($json, true, 16, JSON_THROW_ON_ERROR); } catch (Throwable) { throw new RuntimeException('Invalid WebAuthn client data.'); }
