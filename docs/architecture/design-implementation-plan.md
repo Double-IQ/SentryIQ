@@ -380,3 +380,14 @@ Rebased the previously green but conflicting PR #225 onto current main. Added cl
 ## 2026-12-08 Combined document download bounds and integrity
 
 The current-main safe download filename PR now also includes both document download size controls from PRs #233 and #237: reject encrypted JSON envelopes over 140 MiB or failed/empty stats before reading into PHP memory, verify the actual read length against the preflight stat, then require decrypted content length to match the bounded metadata plaintext size (maximum 100 MiB) before emitting headers/body. Focused envelope and plaintext integrity tests are wired into Gallery Security CI. This consolidates overlapping Download.php changes into one branch to avoid merge conflicts and remains a server-side encryption architecture.
+
+
+## 2026-12-08 Consolidated document storage/upload/delete/download hardening
+
+The current-main download hardening PR has been expanded to consolidate the related document security changes from PRs #224, #232, #234, and #235 (plus download filename/size/integrity work from #225, #233, and #237) into one compatible implementation slice:
+- canonical private storage path guard for the documents/files directories; owner-only permissions, symlink rejection, and public web-root rejection applied to listing, upload, download, and delete;
+- strict six-field metadata schema, canonical 32-hex IDs, filename-ID/extension binding, MIME-extension consistency, size/timestamp bounds, and a 10,000-record registry cap;
+- upload batch cap of 10 files/200 MiB, 100 MiB per file, and actual temp-file size verification before reading;
+- fail-closed blob deletion that preserves metadata on unlink failure;
+- safe RFC 6266 download headers, 140 MiB encrypted envelope cap before PHP reads, read-size consistency, and decrypted payload length verification within the 100 MiB plaintext limit.
+Focused path, metadata, upload, deletion, header, envelope and plaintext integrity tests are wired into Gallery Security CI. This remains server-side encrypted storage; it does not establish zero-knowledge handling.
