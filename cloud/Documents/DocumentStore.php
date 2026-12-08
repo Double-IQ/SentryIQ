@@ -72,7 +72,7 @@ final class DocumentStore
     {
         $required = ['original_name', 'filename', 'mime', 'extension', 'size', 'created_at'];
         if (array_diff($required, array_keys($metadata)) !== [] || array_diff(array_keys($metadata), $required) !== []) {
-            throw new \\InvalidArgumentException('Document metadata schema is invalid.');
+            throw new \InvalidArgumentException('Document metadata schema is invalid.');
         }
         $name = $metadata['original_name'];
         $extension = $metadata['extension'];
@@ -87,7 +87,7 @@ final class DocumentStore
             || $filename !== $id . '.' . $extension
             || !is_int($size) || $size < 1 || $size > 100 * 1024 * 1024
             || !is_int($createdAt) || $createdAt < 1) {
-            throw new \\InvalidArgumentException('Document metadata values are invalid.');
+            throw new \InvalidArgumentException('Document metadata values are invalid.');
         }
     }
 
@@ -175,7 +175,7 @@ final class DocumentStore
             }
             try {
                 $this->validateMetadata($id, $metadata);
-            } catch (\\InvalidArgumentException) {
+            } catch (\InvalidArgumentException) {
                 throw new RuntimeException('Document metadata entry is invalid.');
             }
         }
