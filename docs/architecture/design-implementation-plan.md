@@ -370,3 +370,8 @@ The active record edit/delete form posts to `record_actions.php`, whose edit han
 ## 2026-12-07 Document upload metadata name bounds
 
 The document upload path previously stored `basename()` of the client-provided filename without a length bound or control-character cleanup. Added `DocumentOriginalName::normalize()` to strip path components and ASCII control bytes, normalize blank names to a safe extension-based fallback, and cap stored display names at 255 bytes (UTF-8-safe truncation when mbstring is present). Upload metadata now uses this helper. Added regression coverage for traversal-style names, controls, blank names, and oversize input; wired it into Gallery Security CI. This is display metadata hygiene only and does not change document encryption/storage format.
+
+
+## 2026-12-08 Vault application settings input validation
+
+The authenticated settings-save action now uses a bounded plain-string extractor for username (64 bytes), 2FA email (254), optional IMAP password (4 KiB), HTTPS base URL (2 KiB), and data directory (4 KiB). Array/object and oversized inputs are rejected before path parsing, data-directory migration/copy, config writes, or encrypted vault persistence. The settings UI maxlength attributes match the server bounds; regression tests and Gallery Security CI cover the helper. CI qualification is pending on PR #255.
