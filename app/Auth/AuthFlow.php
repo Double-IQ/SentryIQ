@@ -234,7 +234,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login_step_1'])) {
                         } else {
                             log_security_event('2FA_CHALLENGE_SENT', $ip, $username, ['stage'=>'master_password']);
                         }
-                    }
                 }
             }
         }
