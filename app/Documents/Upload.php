@@ -63,13 +63,13 @@ foreach ($names as $i => $_name) {
     $tmp = (string)($tmpNames[$i] ?? '');
     $reported = $sizes[$i] ?? null;
     $actual = $tmp !== '' && is_uploaded_file($tmp) ? @filesize($tmp) : false;
-    if (!is_int($reported) || !\\SentryIQCloud\\Documents\\DocumentUploadLimits::matchesActualSize($reported, $actual)) {
+    if (!is_int($reported) || !\SentryIQCloud\Documents\DocumentUploadLimits::matchesActualSize($reported, $actual)) {
         header('Location: documents.php?status=error');
         exit;
     }
     $batchSizes[] = $actual;
 }
-if (!\\SentryIQCloud\\Documents\\DocumentUploadLimits::validBatch($batchSizes)) {
+if (!\SentryIQCloud\Documents\DocumentUploadLimits::validBatch($batchSizes)) {
     header('Location: documents.php?status=error');
     exit;
 }
