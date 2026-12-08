@@ -386,3 +386,6 @@ The same Vault UX PR now includes the secure browser-side password generator in 
 
 
 Additional secret exposure cleanup: the detail password input is marked as a revealable secret and pagehide now clears its value, restores password masking, and resets the Show/Hide button state. This covers the case where the revealed input's type had changed to text and therefore would otherwise evade the previous password-input-only pagehide selector.
+
+
+The consolidated Vault UX PR also now includes the active PHP add/edit handler's field bounds and generated-ID validation, plus explicit blank-URL clearing. It applies limits before persistence (label 200, username 512, password 4096 bytes, URL 2048 bytes, notes 10000, category 50, folder 100) and adds boundary tests to Gallery Security CI. This folds the former PR #242 into the same Vault feature slice to keep the plan/workflow/source changes together.
