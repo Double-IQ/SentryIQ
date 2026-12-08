@@ -381,3 +381,5 @@ Document metadata atomic writes now also fail closed when temp/lock/active file 
 Upload now also rejects malformed `$_FILES` array element types without PHP casts, treating non-integer upload errors and non-string temp paths as failed entries rather than emitting conversion warnings.
 
 DocumentStoragePaths also enforces owner-only permissions on the private data root itself, not just the nested documents/files directory.
+
+The Documents upload form now mirrors the server-side 10-file/100 MiB each/200 MiB aggregate limits in browser validation, disables submit when the selection exceeds policy, and shows a concise correction message. Server checks remain authoritative; this reduces avoidable large/invalid upload requests.
