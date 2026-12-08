@@ -106,8 +106,6 @@ jobs:
       - name: Test document metadata locking and path security
         run: php tests/document_store.test.php
 
-      - name: Test document upload display-name bounds
-        run: php tests/document_original_name.test.php
       - name: Test canonical private document storage paths
         run: php tests/document_storage_paths.test.php
 
@@ -131,6 +129,9 @@ jobs:
 
       - name: Test fail-closed document blob deletion
         run: php tests/document_file_deletion.test.php
+
+      - name: Test document upload display-name bounds
+        run: php tests/document_original_name.test.php
 
       - name: Test canonical trust bundle validation
         run: php tests/trust_bundle_validator.test.php
