@@ -102,7 +102,7 @@ final class DocumentStore
             || !is_string($extension) || !preg_match('/^[a-z0-9]{1,10}$/', $extension)
             || !is_string($mime) || ($allowedMimes[$mime] ?? null) !== $extension
             || $filename !== $id . '.' . $extension
-            || !is_int($size) || $size < 1 || $size > 100 * 1024 * 1024
+            || !is_int($size) || $size < 1 || $size > DocumentUploadLimits::MAX_FILE_BYTES
             || !is_int($createdAt) || $createdAt < 1) {
             throw new \InvalidArgumentException('Document metadata values are invalid.');
         }
