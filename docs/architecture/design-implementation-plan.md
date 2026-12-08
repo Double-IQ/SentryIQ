@@ -375,3 +375,8 @@ The document upload path previously stored `basename()` of the client-provided f
 ## 2026-12-08 Bounded password and recovery-key inputs
 
 The master-password login helper now rejects password inputs over 4 KiB before calling vault_unlock/Argon2id, and recovery login rejects recovery-key inputs over 256 bytes before normalization and recovery KDF. Both oversized values still flow as ordinary failed-auth results so the existing throttle behavior remains consistent. `tests/auth_throttle_exception.test.php` verifies oversized values do not invoke either expensive crypto operation and that valid helper results are preserved. CI qualification is pending on PR #241. This is input/resource hardening and does not change the cryptographic profile.
+
+
+## 2026-12-08 Combined authentication input type and 2FA validation
+
+The bounded password/recovery-key changes from PR #248 are now extended with a shared POST string extractor, rejecting array/object-shaped values without PHP conversion warnings, plus strict six-digit numeric 2FA normalization before comparison. Existing failed-attempt throttling remains intact. Regression coverage exercises valid strings, array values, byte caps, and malformed/oversized verification codes. This combined follow-on is stacked on PR #248 to avoid overlapping AuthFlow changes from separate main-based PRs.
