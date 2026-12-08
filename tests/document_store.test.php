@@ -70,6 +70,12 @@ try {
         fn() => $store->put(str_repeat('4', 32), documentStoreMetadata(str_repeat('5', 32), 'mismatch.txt')),
         'Metadata filename must be bound to its document identifier.'
     );
+    $mimeMismatch = documentStoreMetadata(str_repeat('6', 32), 'wrong-type.txt');
+    $mimeMismatch['mime'] = 'application/pdf';
+    documentStoreReject(
+        fn() => $store->put(str_repeat('6', 32), $mimeMismatch),
+        'Metadata MIME and extension must agree.'
+    );
     documentStoreCheck(count($store->all()) === 2, 'Document metadata writes should be visible.');
 
     $store->remove($idOne);
