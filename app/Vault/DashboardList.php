@@ -69,7 +69,14 @@ foreach ($passwords as $normalizedIndex => $normalizedRow) {
 $passwords = array_values(array_filter($passwords, static fn(array $row): bool => ($row['type'] ?? '') !== 'system_config'));
 $activeVaultView = trim((string)($_GET['vault_view'] ?? 'records'));
 $activeVaultFolder = trim((string)($_GET['vault_folder'] ?? ''));
-if ($activeVaultView !== 'records' && !in_array($activeVaultView, $vaultCategories, true)) $activeVaultView = 'records';
+$nameKey = static fn(string $value): string => function_exists('mb_strtolower') ? mb_strtolower($value, 'UTF-8') : strtolower($value);
+if ($activeVaultView !== 'records') {
+    $canonicalCategory = null;
+    foreach ($vaultCategories as $storedCategory) {
+        if ($nameKey($storedCategory) === $nameKey($activeVaultView)) { $canonicalCategory = $storedCategory; break; }
+    }
+    $activeVaultView = $canonicalCategory ?? 'records';
+}
 $activeCategoryFolders = [];
 if ($activeVaultView !== 'records') {
     foreach ($vaultFolders as $folderCategory => $folderList) {
@@ -79,6 +86,13 @@ if ($activeVaultView !== 'records') {
             $activeCategoryFolders = $folderList;
             break;
         }
+    }
+    if ($activeVaultFolder !== '') {
+        $canonicalFolder = null;
+        foreach ($activeCategoryFolders as $storedFolder) {
+            if ($nameKey($storedFolder) === $nameKey($activeVaultFolder)) { $canonicalFolder = $storedFolder; break; }
+        }
+        $activeVaultFolder = $canonicalFolder ?? '';
     }
 }
 ?>
@@ -158,10 +172,10 @@ if ($activeVaultView !== 'records') {
         <?php endif; ?>
     <?php endif; ?>
     <?php $visiblePasswords = $activeVaultView === 'records' ? [] : array_values(array_filter($passwords, static function (array $row) use ($activeVaultView, $activeVaultFolder): bool {
-        if (trim((string)($row['category'] ?? '')) !== $activeVaultView) return false;
+        if ($nameKey(trim((string)($row['category'] ?? ''))) !== $nameKey($activeVaultView)) return false;
         $rowFolder = trim((string)($row['folder'] ?? ''));
         if ($activeVaultFolder !== '') {
-            if ($rowFolder !== $activeVaultFolder) return false;
+            if ($nameKey($rowFolder) !== $nameKey($activeVaultFolder)) return false;
         } elseif ($rowFolder !== '') {
             // Folder records belong to their folder view, not the category-level record list.
             return false;
