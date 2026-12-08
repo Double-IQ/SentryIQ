@@ -1,4 +1,6 @@
 <?php
+
+require_once __DIR__ . '/NameMatcher.php';
 // Categories and folders live in the encrypted system_config record. Read the vault once
 // before normalizing records, because normalization removes system_config rows.
 $vaultCategories = [];
