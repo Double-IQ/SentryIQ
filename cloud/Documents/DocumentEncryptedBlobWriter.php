@@ -44,8 +44,9 @@ final class DocumentEncryptedBlobWriter
             fclose($handle);
             $handle = null;
 
-            if (is_link($path) || !@rename($temporary, $path)) throw new RuntimeException('Unable to commit encrypted document.');
+            if (is_link($path) || file_exists($path) || !@link($temporary, $path)) throw new RuntimeException('Unable to commit encrypted document without replacing an existing file.');
             $committed = true;
+            if (!@unlink($temporary)) throw new RuntimeException('Unable to remove encrypted document temporary link.');
             if (!@chmod($path, 0600)) throw new RuntimeException('Unable to secure committed encrypted document.');
             $final = @lstat($path);
             if (!is_array($final) || (($final['mode'] & 0170000) !== 0100000) || $final['size'] !== $length
