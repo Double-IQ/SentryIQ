@@ -9,9 +9,11 @@ document.addEventListener('click',function(event){
     if(!button)return;
     var form=button.closest('form');
     var input=form?form.querySelector('input[name="password"]'):null;
+    var lengthInput=form?form.querySelector('[data-vault-password-length]'):null;
+    var length=lengthInput?Number(lengthInput.value):24;
     if(!input||typeof window.generateVaultPassword!=='function')return;
     try{
-        input.value=window.generateVaultPassword(24);
+        input.value=window.generateVaultPassword(length);
         input.dispatchEvent(new Event('input',{bubbles:true}));
         input.focus();
         button.textContent='Generated secure password';
