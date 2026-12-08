@@ -384,3 +384,6 @@ The bounded password/recovery-key changes from PR #248 are now extended with a s
 Auth regression coverage also confirms the recovery helper rejects an unwrap result that is not exactly a 32-byte Vault Master Key, rather than accepting malformed crypto output as authenticated state.
 
 The vault login/recovery form now mirrors the 4 KiB master password and 256-byte recovery key server caps with maxlength attributes; server-side bounds remain authoritative.
+
+
+The 2FA challenge-code file now uses exclusive owner-only creation with a full-write loop, required flush/fsync checks, and opened-inode/path identity, type, size, and permission verification. Failed writes remove the partial token file; an existing token destination or symlink is never overwritten. Regression coverage verifies exact contents, 0600 permissions, duplicate refusal, and symlink-target preservation. This hardens the transient 2FA token store without changing authentication semantics.
