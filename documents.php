@@ -14,7 +14,7 @@ if (!is_array($config)) { http_response_code(503); exit('SentryIQ configuration 
 $dataDir = rtrim((string)($config['data_dir'] ?? ''), '/');
 if ($dataDir === '' || !str_starts_with($dataDir, '/') || !is_dir($dataDir) || is_link($dataDir)) { http_response_code(503); exit('SentryIQ secure runtime is unavailable.'); }
 
-try { $filesDir = \SentryIQCloud\Documents\DocumentStoragePaths::filesDirectory($dataDir, false); }
+try { $filesDir = \SentryIQCloud\Documents\DocumentStoragePaths::filesDirectory($dataDir, true); }
 catch (Throwable) { http_response_code(503); exit('SentryIQ document storage is unavailable.'); }
 $store = new DocumentStore($dataDir . '/documents/metadata.json');
 $documents = [];
