@@ -46,7 +46,7 @@ function sentryiq_claim_2fa_email_cooldown(string $ip, ?int $now = null): bool
 
 function sentryiq_safe_vault_unlock(string $password): array|false
 {
-    if ($password === '') return false;
+    if ($password === '' || strlen($password) > 4096) return false;
     try {
         $unlocked = vault_unlock($password);
     } catch (Throwable) {
