@@ -387,3 +387,8 @@ The vault login/recovery form now mirrors the 4 KiB master password and 256-byte
 
 
 The 2FA challenge-code file now uses exclusive owner-only creation with a full-write loop, required flush/fsync checks, and opened-inode/path identity, type, size, and permission verification. Failed writes remove the partial token file; an existing token destination or symlink is never overwritten. Regression coverage verifies exact contents, 0600 permissions, duplicate refusal, and symlink-target preservation. This hardens the transient 2FA token store without changing authentication semantics.
+
+
+## 2026-12-08 First-run setup input validation and bounds — completed
+
+PR #252 merged after PHP lint, Gallery Security, native integration, policy (8.1–8.5), Android, iOS, TUF, and release-manifest checks passed. The initial setup route now rejects non-string/oversized username, email, master password/confirmation, and owner install token inputs before validation, password hashing, vault initialization, or token comparison; the setup form mirrors the server bounds. This hardens setup only and does not change the approved crypto profile.
