@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/security_bootstrap.php';
+require_once __DIR__ . '/RecordActionNames.php';
 sentryiq_security_bootstrap();
 sentryiq_require_auth();
 sentryiq_require_csrf();
@@ -96,10 +97,12 @@ if ($action === 'add') {
     $notes = trim((string)($_POST['notes'] ?? ''));
     $category = trim((string)($_POST['category'] ?? ''));
     $folder = trim((string)($_POST['folder'] ?? '')); $folderContext = trim((string)($_POST['vault_folder_context'] ?? '')); if ($folder === '' && $folderContext !== '') $folder = $folderContext;
-    $validCategories = [];
-    foreach ($passwords as $entry) if (($entry['type'] ?? '') === 'system_config' && is_array($entry['categories'] ?? null)) $validCategories = array_values(array_filter(array_map('strval', $entry['categories'])));
-    if ($category === '' || !in_array($category, $validCategories, true)) { header('Location: index.php?status=error&pane=add'); exit; }
-    if ($folder !== '') { $folder = vault_action_folder_for_category($passwords, $category, $folder); if ($folder === '') { header('Location: index.php?status=error&pane=add'); exit; } }
+    $category = \SentryIQ\Vault\RecordActionNames::category($passwords, $category);
+    if ($category === '') { header('Location: index.php?status=error&pane=add'); exit; }
+    if ($folder !== '') {
+        $folder = \SentryIQ\Vault\RecordActionNames::folder($passwords, $category, $folder);
+        if ($folder === '') { header('Location: index.php?status=error&pane=add'); exit; }
+    }
 
     $url = $rawUrl === '' ? '' : vault_validate_url($rawUrl);
     if ($label === '' || $password === '' || $url === false) { header('Location: index.php?status=error&pane=add'); exit; }
@@ -120,8 +123,17 @@ if ($action === 'edit') {
     if ($entryId !== '' && $label !== '' && $password !== '') {
         foreach ($passwords as $index => $item) {
             if (($item['id'] ?? '') !== $entryId) continue; $found = true; $oldUrl = (string)($item['url'] ?? ''); $newUrl = $rawUrl === '' ? $oldUrl : vault_validate_url($rawUrl); if ($newUrl === false) { header('Location: index.php?status=error&pane=view'); exit; }
-            $validCategories=[]; foreach ($passwords as $entry) if (($entry['type'] ?? '') === 'system_config' && is_array($entry['categories'] ?? null)) $validCategories=array_values(array_filter(array_map('strval',$entry['categories']))); if ($category !== '' && !in_array($category,$validCategories,true)) $category='';
-            if ($category === '') $folder = ''; elseif ($folder !== '') { $folder = vault_action_folder_for_category($passwords, $category, $folder); if ($folder === '') $folder = ''; }
+            if ($category !== '') {
+                $category = \SentryIQ\Vault\RecordActionNames::category($passwords, $category);
+                if ($category === '') { header('Location: index.php?status=error&pane=view'); exit; }
+                if ($folder !== '') {
+                    $folder = \SentryIQ\Vault\RecordActionNames::folder($passwords, $category, $folder);
+                    if ($folder === '') { header('Location: index.php?status=error&pane=view'); exit; }
+                }
+            } elseif ($folder !== '') {
+                header('Location: index.php?status=error&pane=view');
+                exit;
+            }
             $passwords[$index]['label']=$label; $passwords[$index]['category']=$category; $passwords[$index]['folder']=$folder; $passwords[$index]['username']=$username; $passwords[$index]['password']=$password; $passwords[$index]['url']=$newUrl; $passwords[$index]['notes']=$notes;
             if ($newUrl !== $oldUrl) { $oldIcon=(string)($item['icon_path'] ?? ''); if ($oldIcon!=='' && is_file($oldIcon) && str_starts_with($oldIcon,SENTRYIQ_DATA_DIR.'/vault_icons/')) @unlink($oldIcon); $icon=['icon_type'=>null,'icon_path'=>null,'icon_source'=>null,'icon_fetched_at'=>null]; if ($newUrl!=='') $icon=cache_vault_icon($newUrl,$entryId); $passwords[$index]['icon_type']=$icon['icon_type']; $passwords[$index]['icon_path']=$icon['icon_path']; $passwords[$index]['icon_source']=$icon['icon_source']; $passwords[$index]['icon_fetched_at']=$icon['icon_fetched_at']; }
             $passwords[$index]['updated_at']=date('c'); break;
