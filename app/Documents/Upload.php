@@ -52,7 +52,7 @@ $names = is_array($uploaded['name']) ? $uploaded['name'] : [$uploaded['name']];
 $tmpNames = is_array($uploaded['tmp_name']) ? $uploaded['tmp_name'] : [$uploaded['tmp_name']];
 $errors = is_array($uploaded['error']) ? $uploaded['error'] : [$uploaded['error']];
 $sizes = is_array($uploaded['size']) ? $uploaded['size'] : [$uploaded['size']];
-if (count($names) > \\SentryIQCloud\\Documents\\DocumentUploadLimits::MAX_FILES
+if (count($names) > \SentryIQCloud\Documents\DocumentUploadLimits::MAX_FILES
     || count($tmpNames) !== count($names) || count($errors) !== count($names) || count($sizes) !== count($names)) {
     header('Location: documents.php?status=error');
     exit;
