@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/security_bootstrap.php';
+require_once __DIR__ . '/RecordEditUrl.php';
 sentryiq_security_bootstrap();
 sentryiq_require_auth();
 sentryiq_require_csrf();
@@ -119,7 +120,7 @@ if ($action === 'edit') {
     $entryId = trim((string)($_POST['entry_id'] ?? '')); $label = trim((string)($_POST['label'] ?? '')); $username = trim((string)($_POST['username'] ?? '')); $password = (string)($_POST['password'] ?? ''); $rawUrl = trim((string)($_POST['url'] ?? '')); $notes = trim((string)($_POST['notes'] ?? '')); $category = trim((string)($_POST['category'] ?? '')); $folder = trim((string)($_POST['folder'] ?? '')); $found = false;
     if ($entryId !== '' && $label !== '' && $password !== '') {
         foreach ($passwords as $index => $item) {
-            if (($item['id'] ?? '') !== $entryId) continue; $found = true; $oldUrl = (string)($item['url'] ?? ''); $newUrl = $rawUrl === '' ? $oldUrl : vault_validate_url($rawUrl); if ($newUrl === false) { header('Location: index.php?status=error&pane=view'); exit; }
+            if (($item['id'] ?? '') !== $entryId) continue; $found = true; $oldUrl = (string)($item['url'] ?? ''); $newUrl = sentryiq_record_edit_url($rawUrl, 'vault_validate_url'); if ($newUrl === false) { header('Location: index.php?status=error&pane=view'); exit; }
             $validCategories=[]; foreach ($passwords as $entry) if (($entry['type'] ?? '') === 'system_config' && is_array($entry['categories'] ?? null)) $validCategories=array_values(array_filter(array_map('strval',$entry['categories']))); if ($category !== '' && !in_array($category,$validCategories,true)) $category='';
             if ($category === '') $folder = ''; elseif ($folder !== '') { $folder = vault_action_folder_for_category($passwords, $category, $folder); if ($folder === '') $folder = ''; }
             $passwords[$index]['label']=$label; $passwords[$index]['category']=$category; $passwords[$index]['folder']=$folder; $passwords[$index]['username']=$username; $passwords[$index]['password']=$password; $passwords[$index]['url']=$newUrl; $passwords[$index]['notes']=$notes;
