@@ -126,11 +126,27 @@ try {
     // Verify the concrete P-256 reservation proof verifier against a real keypair.
 $store->provisionOwner('owner-proof-001', 3500);
 $proofReservation = $store->reserve('owner-proof-001', 3501);
-$signingKey = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
-$agreementKey = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
-$signingDetails = openssl_pkey_get_details($signingKey);
-$agreementDetails = openssl_pkey_get_details($agreementKey);
-continuityAssert(is_array($signingDetails) && is_array($agreementDetails), 'P-256 test keys must expose public details.');
+$signingKey = null;
+$agreementKey = null;
+$signingDetails = false;
+$agreementDetails = false;
+for ($attempt = 0; $attempt < 5; $attempt++) {
+    $signingKey = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+    $agreementKey = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+    $signingDetails = openssl_pkey_get_details($signingKey);
+    $agreementDetails = openssl_pkey_get_details($agreementKey);
+    if (is_array($signingDetails) && is_array($agreementDetails)
+        && ($signingDetails['ec']['x'] !== $agreementDetails['ec']['x']
+            || $signingDetails['ec']['y'] !== $agreementDetails['ec']['y'])) {
+        break;
+    }
+}
+continuityAssert(
+    is_array($signingDetails) && is_array($agreementDetails)
+        && ($signingDetails['ec']['x'] !== $agreementDetails['ec']['x']
+            || $signingDetails['ec']['y'] !== $agreementDetails['ec']['y']),
+    'P-256 test signing and agreement keys must be distinct and expose public details.'
+);
 $signingPem = $signingDetails['key'];
 $agreementPem = $agreementDetails['key'];
 $challenge = base64_decode(strtr($proofReservation['reservation']['challenge'] . str_repeat('=', (4 - strlen($proofReservation['reservation']['challenge']) % 4) % 4), '-_', '+/'), true);
