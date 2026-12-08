@@ -61,17 +61,28 @@ function pk_save(array $data): void
     $path = pk_path();
     $tmp = $path . '.tmp-' . bin2hex(random_bytes(12));
     $json = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+    if (strlen($json) > \SentryIQ\Auth\PasskeyRegistry::MAX_FILE_BYTES) {
+        throw new RuntimeException('Passkey registry exceeds its storage limit.');
+    }
     $handle = @fopen($tmp, 'xb');
     if ($handle === false) throw new RuntimeException('Unable to create secure passkey storage.');
     try {
-        @chmod($tmp, 0600);
+        if (!@chmod($tmp, 0600)) throw new RuntimeException('Unable to secure temporary passkey storage permissions.');
         if (fwrite($handle, $json) !== strlen($json)) throw new RuntimeException('Unable to write secure passkey storage.');
-        fflush($handle);
-        if (function_exists('fsync')) @fsync($handle);
-    } finally { fclose($handle); }
+        if (!fflush($handle)) throw new RuntimeException('Unable to flush secure passkey storage.');
+        if (function_exists('fsync') && !@fsync($handle)) throw new RuntimeException('Unable to sync secure passkey storage.');
+    } catch (Throwable $exception) {
+        @unlink($tmp);
+        throw $exception;
+    } finally {
+        fclose($handle);
+    }
     if (!@rename($tmp, $path)) { @unlink($tmp); throw new RuntimeException('Unable to activate secure passkey storage.'); }
-    @chmod($path, 0600);
+    if (!@chmod($path, 0600)) throw new RuntimeException('Unable to secure active passkey storage permissions.');
+    $permissions = @fileperms($path);
+    if (!is_int($permissions) || ($permissions & 0077) !== 0) throw new RuntimeException('Active passkey storage permissions are not owner-only.');
 }
+
 function pk_require_fresh_auth(): void
 {
     if (!isset($_SESSION['master_key']) || !is_string($_SESSION['master_key']) || strlen($_SESSION['master_key']) !== 32) {
