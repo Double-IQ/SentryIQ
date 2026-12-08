@@ -6,6 +6,11 @@ require_once __DIR__ . '/../cloud/Documents/DocumentStore.php';
 
 use SentryIQCloud\Documents\DocumentStore;
 
+function documentStoreMetadata(string $id, string $name): array
+{
+    return ['original_name'=>$name,'filename'=>$id.'.txt','mime'=>'text/plain','extension'=>'txt','size'=>1,'created_at'=>time()];
+}
+
 function documentStoreCheck(bool $condition, string $message): void
 {
     if (!$condition) throw new RuntimeException($message);
@@ -55,9 +60,24 @@ try {
     $store = new DocumentStore($path);
     $idOne = str_repeat('1', 32);
     $idTwo = str_repeat('2', 32);
-    $store->put($idOne, ['name' => 'one']);
-    $store->put($idTwo, ['name' => 'two']);
+    $store->put($idOne, documentStoreMetadata($idOne, 'one.txt'));
+    $store->put($idTwo, documentStoreMetadata($idTwo, 'two.txt'));
+    documentStoreReject(fn() => $store->put(str_repeat('3', 32), ['name'=>'malformed']), 'Malformed document metadata must be rejected.');
+    $mismatch = documentStoreMetadata(str_repeat('4', 32), 'wrong.txt');
+    $mismatch['filename'] = str_repeat('5', 32) . '.txt';
+    documentStoreReject(fn() => $store->put(str_repeat('4', 32), $mismatch), 'Metadata filename must match its document ID.');
     documentStoreCheck(count($store->all()) === 2, 'Document metadata writes should be visible.');
+
+    $oversizedPath = $private . '/oversized-metadata.json';
+    $oversizedMetadata = [];
+    for ($i = 1; $i <= 10001; $i++) {
+        $oversizedId = sprintf('%032x', $i);
+        $oversizedMetadata[$oversizedId] = documentStoreMetadata($oversizedId, 'entry.txt');
+    }
+    file_put_contents($oversizedPath, json_encode($oversizedMetadata));
+    chmod($oversizedPath, 0600);
+    $oversizedStore = new DocumentStore($oversizedPath);
+    documentStoreReject(fn() => $oversizedStore->all(), 'Metadata registries over 10,000 entries must fail closed.');
 
     $store->remove($idOne);
     documentStoreCheck(!isset($store->all()[$idOne]), 'Document metadata removal should be committed.');
@@ -65,6 +85,18 @@ try {
         fn() => $store->remove('../invalid'),
         'Invalid document identifiers must be rejected before mutation.'
     );
+
+    $invalidIdPath = $private . '/invalid-id.json';
+    file_put_contents($invalidIdPath, json_encode(['../escape'=>documentStoreMetadata(str_repeat('6',32),'invalid.txt')]));
+    chmod($invalidIdPath, 0600);
+    $invalidIdStore = new DocumentStore($invalidIdPath);
+    documentStoreReject(fn() => $invalidIdStore->all(), 'Malformed persisted metadata identifiers must fail closed.');
+
+    $invalidSchemaPath = $private . '/invalid-schema.json';
+    file_put_contents($invalidSchemaPath, json_encode([str_repeat('7',32)=>['original_name'=>'bad','filename'=>'bad.txt']]));
+    chmod($invalidSchemaPath, 0600);
+    $invalidSchemaStore = new DocumentStore($invalidSchemaPath);
+    documentStoreReject(fn() => $invalidSchemaStore->all(), 'Malformed persisted metadata schema must fail closed.');
 
     $symlinkParent = $public . '/linked-private';
     if (!symlink($private, $symlinkParent)) throw new RuntimeException('Unable to create parent symlink fixture.');
@@ -105,7 +137,7 @@ try {
     $concurrentPath = $private . '/concurrent.json';
     $childCode = 'require ' . var_export(dirname(__DIR__) . '/cloud/Documents/DocumentStore.php', true) . ';'
         . '$s=new \\SentryIQCloud\\Documents\\DocumentStore($argv[1]);'
-        . 'for($i=0;$i<20;$i++){ $id=sprintf("%032x", ((int)$argv[2])*100+$i+1); $s->put($id,["worker"=>(int)$argv[2],"index"=>$i]); }';
+        . 'for($i=0;$i<20;$i++){ $id=sprintf("%032x", ((int)$argv[2])*100+$i+1); $s->put($id,["original_name"=>"worker.txt","filename"=>$id.".txt","mime"=>"text/plain","extension"=>"txt","size"=>1,"created_at"=>time()]); }';
     $processes = [];
     foreach ([1, 2] as $worker) {
         $pipes = [];
