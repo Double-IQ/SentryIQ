@@ -68,6 +68,17 @@ try {
     documentStoreReject(fn() => $store->put(str_repeat('4', 32), $mismatch), 'Metadata filename must match its document ID.');
     documentStoreCheck(count($store->all()) === 2, 'Document metadata writes should be visible.');
 
+    $oversizedPath = $private . '/oversized-metadata.json';
+    $oversizedMetadata = [];
+    for ($i = 1; $i <= 10001; $i++) {
+        $oversizedId = sprintf('%032x', $i);
+        $oversizedMetadata[$oversizedId] = documentStoreMetadata($oversizedId, 'entry.txt');
+    }
+    file_put_contents($oversizedPath, json_encode($oversizedMetadata));
+    chmod($oversizedPath, 0600);
+    $oversizedStore = new DocumentStore($oversizedPath);
+    documentStoreReject(fn() => $oversizedStore->all(), 'Metadata registries over 10,000 entries must fail closed.');
+
     $store->remove($idOne);
     documentStoreCheck(!isset($store->all()[$idOne]), 'Document metadata removal should be committed.');
     documentStoreReject(
