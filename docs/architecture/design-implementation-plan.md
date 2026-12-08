@@ -365,3 +365,8 @@ The runtime example intentionally throws until the owner provisions the continui
 ## 2026-12-07 Record edit category and folder validation
 
 The active record edit/delete form posts to `record_actions.php`, whose edit handler previously accepted arbitrary folder strings and required exact category casing. Added `app/Vault/RecordActionNames.php` to resolve submitted categories and folders against the canonical encrypted system-config values using Unicode normalization when available and case-insensitive matching. The edit handler now rejects unknown categories and folders and stores canonical values, preventing records from being assigned to nonexistent folders or mismatched categories. Added regression tests for canonical casing, unknown values, category ownership, and Unicode normalization; wired them into Gallery Security CI.
+
+
+## 2026-12-08 Encrypted document download envelope memory bound
+
+Document downloads now check the encrypted JSON envelope's filesystem size before reading it into PHP memory, rejecting zero, failed-stat, or larger-than-140-MiB blobs and verifying the read length matches the preflight size. The bound leaves room for base64 JSON overhead around the 100-MiB plaintext upload limit while preventing unbounded corrupted-file allocation. Added a focused boundary test and Gallery Security CI coverage. PR #237 CI qualification remains pending. This is a resource bound, not an end-to-end encryption migration.
