@@ -398,3 +398,6 @@ Folder assignment in the primary Vault action now uses the same Unicode-normaliz
 
 
 Reveal-state follow-up: every record inspection now forcibly resets the detail password field to masked mode and resets the Show button before filling the newly selected record. This prevents a previously revealed password's text input mode from carrying over to the next record.
+
+
+Search control is rendered only when a category/folder record grid is active, avoiding a nonfunctional search field on the Records landing panel where no record cards are rendered.
