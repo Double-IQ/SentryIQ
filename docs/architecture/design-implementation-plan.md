@@ -411,3 +411,5 @@ Encrypted download reading now uses an inode-checked bounded stream reader rathe
 DocumentStore metadata reads now verify the opened file's positive ≤16 MiB size and require the bounded stream read length to match the exact fstat size, failing closed on concurrent file replacement/growth/shrinkage.
 
 DocumentStoragePaths now also canonicalizes and enforces 0700 on the intermediate `documents` directory, not only the private data root and `documents/files` leaf, including existing directory trees.
+
+Storage path tests now assert the intermediate `documents` directory as well as the `files` leaf is owner-only after secure initialization.
