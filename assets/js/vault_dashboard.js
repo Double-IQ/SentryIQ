@@ -32,6 +32,17 @@
         const nav = event.target.closest('[data-sentryiq-nav]');
         if (nav) { const target = nav.getAttribute('data-sentryiq-nav'); if (target) window.location.assign(target); return; }
         const action = event.target.closest('[data-vault-action]');
+        if (action && action.getAttribute('data-vault-action') === 'toggle-password-visibility') {
+            const password = document.getElementById('det-password');
+            if (password) {
+                const reveal = password.type === 'password';
+                password.type = reveal ? 'text' : 'password';
+                action.textContent = reveal ? 'Hide' : 'Show';
+                action.setAttribute('aria-pressed', reveal ? 'true' : 'false');
+                password.setAttribute('aria-label', reveal ? 'Stored password, visible; click to copy' : 'Stored password, masked; click to copy');
+            }
+            return;
+        }
         if (action && action.getAttribute('data-vault-action') === 'copy-secret') {
             if (typeof window.copyVaultString === 'function') window.copyVaultString(action, action.value !== undefined ? action.value : action.textContent);
             return;
