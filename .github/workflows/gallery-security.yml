@@ -106,6 +106,9 @@ jobs:
       - name: Test document metadata locking and path security
         run: php tests/document_store.test.php
 
+      - name: Test fail-closed encrypted document deletion
+        run: php tests/document_file_deletion.test.php
+
       - name: Test fail-closed document file deletion
         run: php tests/document_file_deletion.test.php
 
