@@ -98,16 +98,13 @@
         var grid = document.getElementById('vault-record-grid');
         if (!input || !status || !grid) return;
         var cards = Array.prototype.slice.call(grid.querySelectorAll('[data-vault-record]'));
-        function normalize(value) {
-            var text = String(value || '').toLocaleLowerCase();
-            return typeof text.normalize === 'function' ? text.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : text;
-        }
+        var normalize = window.normalizeVaultSearch;
         function filter() {
             var query = normalize(input.value.trim());
             var visible = 0;
             cards.forEach(function (card) {
                 var haystack = normalize(card.getAttribute('data-vault-search') || card.textContent);
-                var matches = query === '' || haystack.indexOf(query) !== -1;
+                var matches = typeof window.vaultSearchMatches === 'function' ? window.vaultSearchMatches(haystack, query) : query === '' || haystack.indexOf(query) !== -1;
                 card.hidden = !matches;
                 if (matches) visible++;
             });
