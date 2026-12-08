@@ -386,3 +386,5 @@ Vault action and dedicated record-action diagnostics now use the shared bounded,
 The two active record edit routes (`vault_actions.php` and `record_actions.php`) now treat an empty optional URL as a deliberate clear rather than silently restoring the prior URL. Existing URL-change handling removes the cached icon and resets icon metadata; blank values do not trigger icon fetching. This recovers the behavior from previously closed, unmerged PR #222 in the same combined record-action hardening change.
 
 A shared optional-URL input policy and regression tests now ensure blank edit URLs are interpreted as an intentional clear, valid-sized URL input passes through, and oversized values fail before URL validation/icon work. This testable helper is used by both active edit routes.
+
+The same combined PR now includes the vault add/edit UI maxlength bounds and category/folder creation bounds formerly isolated in PR #254, so frontend and backend field policy can merge together without overlapping DashboardActions.php changes. Category remains 50; folder creation now permits the backend's 100-character limit.
