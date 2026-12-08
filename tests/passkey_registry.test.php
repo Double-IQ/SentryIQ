@@ -59,6 +59,7 @@ file_put_contents($outsidePath, json_encode($registry, JSON_THROW_ON_ERROR));
 try {
     passkeyRegistryAssert(PasskeyRegistry::readFile($registryPath) === [], 'Missing registry should be treated as uninitialized.');
     file_put_contents($registryPath, json_encode($registry, JSON_THROW_ON_ERROR));
+    chmod($registryPath, 0600);
     passkeyRegistryAssert(PasskeyRegistry::readFile($registryPath) === $registry, 'Valid registry file should load safely.');
     chmod($registryPath, 0644);
     $permsRejected = false;
