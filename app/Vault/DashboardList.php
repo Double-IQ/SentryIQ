@@ -171,13 +171,6 @@ if ($activeVaultView !== 'records') {
             </div>
         <?php endif; ?>
     <?php endif; ?>
-    <?php if ($activeVaultView !== 'records'): ?>
-    <div class="vault-record-search">
-        <label for="vault-record-search">Search saved records</label>
-        <input type="search" id="vault-record-search" class="input-field" placeholder="Search by website, account or username" autocomplete="off" spellcheck="false">
-        <span id="vault-record-search-status" role="status" aria-live="polite"></span>
-    </div>
-    <?php endif; ?>
     <?php $visiblePasswords = $activeVaultView === 'records' ? [] : array_values(array_filter($passwords, static function (array $row) use ($activeVaultView, $activeVaultFolder, $nameKey): bool {
         if ($nameKey(trim((string)($row['category'] ?? ''))) !== $nameKey($activeVaultView)) return false;
         $rowFolder = trim((string)($row['folder'] ?? ''));
@@ -189,6 +182,15 @@ if ($activeVaultView !== 'records') {
         }
         return true;
     })); ?>
+    <?php if (!empty($visiblePasswords)): ?>
+    <?php if ($activeVaultView !== 'records'): ?>
+    <div class="vault-record-search">
+        <label for="vault-record-search">Search saved records</label>
+        <input type="search" id="vault-record-search" class="input-field" placeholder="Search by website, account or username" autocomplete="off" spellcheck="false">
+        <span id="vault-record-search-status" role="status" aria-live="polite"></span>
+    </div>
+    <?php endif; ?>
+    <?php endif; ?>
     <?php if (empty($visiblePasswords)): ?>
         <p id="vault-empty-message" class="vault-dashboard-inline-24"><?php echo $activeVaultView === 'records' ? 'Select a category from the Vault.' : 'No records in this category yet.'; ?></p>
     <?php else: ?>
