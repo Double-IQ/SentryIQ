@@ -60,6 +60,11 @@ try {
     passkeyRegistryAssert(PasskeyRegistry::readFile($registryPath) === [], 'Missing registry should be treated as uninitialized.');
     file_put_contents($registryPath, json_encode($registry, JSON_THROW_ON_ERROR));
     passkeyRegistryAssert(PasskeyRegistry::readFile($registryPath) === $registry, 'Valid registry file should load safely.');
+    chmod($registryPath, 0644);
+    $permsRejected = false;
+    try { PasskeyRegistry::readFile($registryPath); } catch (RuntimeException) { $permsRejected = true; }
+    passkeyRegistryAssert($permsRejected, 'Group/world-readable passkey registry must fail closed.');
+    chmod($registryPath, 0600);
     unlink($registryPath);
     if (symlink($outsidePath, $registryPath)) {
         $symlinkRejected = false;
