@@ -20,14 +20,21 @@ $masterKey = $_SESSION['master_key'] ?? null;
 if (!is_string($masterKey) || strlen($masterKey) !== 32) { http_response_code(403); exit('Authentication required.'); }
 
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStore.php';
+require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStoragePaths.php';
+require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentUploadLimits.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentOriginalName.php';
 use SentryIQCloud\Documents\DocumentStore;
+use SentryIQCloud\Documents\DocumentStoragePaths;
+use SentryIQCloud\Documents\DocumentUploadLimits;
 use SentryIQCloud\Documents\DocumentOriginalName;
 
-$root = $dataDir . '/documents';
-$filesDir = $root . '/files';
-if (!is_dir($filesDir) && !mkdir($filesDir, 0700, true) && !is_dir($filesDir)) { http_response_code(503); exit('Document storage is unavailable.'); }
-$store = new DocumentStore($root . '/metadata.json');
+try {
+    $filesDir = DocumentStoragePaths::filesDirectory($dataDir, true);
+    $store = new DocumentStore(dirname($filesDir) . '/metadata.json');
+} catch (Throwable) {
+    http_response_code(503);
+    exit('Document storage is unavailable.');
+}
 
 $allowed = [
     'application/pdf' => 'pdf',
@@ -52,6 +59,12 @@ $tmpNames = is_array($uploaded['tmp_name']) ? $uploaded['tmp_name'] : [$uploaded
 $errors = is_array($uploaded['error']) ? $uploaded['error'] : [$uploaded['error']];
 $sizes = is_array($uploaded['size']) ? $uploaded['size'] : [$uploaded['size']];
 $finfo = new finfo(FILEINFO_MIME_TYPE);
+if (count($names) > DocumentUploadLimits::MAX_FILES) { header('Location: documents.php?status=error'); exit; }
+$reportedSizes = [];
+foreach ($errors as $index => $uploadError) {
+    if ((int)$uploadError === UPLOAD_ERR_OK) $reportedSizes[] = (int)($sizes[$index] ?? 0);
+}
+if (!DocumentUploadLimits::validBatch($reportedSizes)) { header('Location: documents.php?status=error'); exit; }
 $success = 0;
 $failed = 0;
 
@@ -59,7 +72,7 @@ foreach ($names as $i => $originalName) {
     $error = (int)($errors[$i] ?? UPLOAD_ERR_NO_FILE);
     $tmp = (string)($tmpNames[$i] ?? '');
     $size = (int)($sizes[$i] ?? 0);
-    if ($error !== UPLOAD_ERR_OK || $tmp === '' || !is_uploaded_file($tmp) || $size <= 0 || $size > 100 * 1024 * 1024) { $failed++; continue; }
+    if ($error !== UPLOAD_ERR_OK || $tmp === '' || !is_uploaded_file($tmp) || !DocumentUploadLimits::matchesActualSize($size, @filesize($tmp))) { $failed++; continue; }
     $mime = (string)($finfo->file($tmp) ?: '');
     if (!isset($allowed[$mime])) { $failed++; continue; }
     $extension = $allowed[$mime];
