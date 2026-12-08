@@ -171,6 +171,11 @@ if ($activeVaultView !== 'records') {
             </div>
         <?php endif; ?>
     <?php endif; ?>
+    <div class="vault-record-search">
+        <label for="vault-record-search">Search saved records</label>
+        <input type="search" id="vault-record-search" class="input-field" placeholder="Search by website, account or username" autocomplete="off" spellcheck="false">
+        <span id="vault-record-search-status" role="status" aria-live="polite"></span>
+    </div>
     <?php $visiblePasswords = $activeVaultView === 'records' ? [] : array_values(array_filter($passwords, static function (array $row) use ($activeVaultView, $activeVaultFolder, $nameKey): bool {
         if ($nameKey(trim((string)($row['category'] ?? ''))) !== $nameKey($activeVaultView)) return false;
         $rowFolder = trim((string)($row['folder'] ?? ''));
@@ -197,7 +202,7 @@ if ($activeVaultView !== 'records') {
                 $inspectArgs = [$label,$row['username'] ?? '',$row['password'] ?? '',$row['url'] ?? '',$row['notes'] ?? '',(string)($row['id'] ?? ''),$category,trim((string)($row['folder'] ?? ''))];
                 $inspectJson = htmlspecialchars(json_encode($inspectArgs, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT), ENT_QUOTES, 'UTF-8');
             ?>
-                <div class="entry-card vault-record-card" data-vault-category="<?php echo htmlspecialchars($category, ENT_QUOTES, 'UTF-8'); ?>" tabindex="0" role="button" aria-label="Inspect <?php echo htmlspecialchars($label); ?>" data-vault-record="<?php echo $inspectJson; ?>" class="vault-dashboard-inline-26">
+                <div class="entry-card vault-record-card" data-vault-category="<?php echo htmlspecialchars($category, ENT_QUOTES, 'UTF-8'); ?>" data-vault-search="<?php echo htmlspecialchars(implode(' ', [$label, (string)($row['username'] ?? ''), (string)($row['url'] ?? '')]), ENT_QUOTES, 'UTF-8'); ?>" tabindex="0" role="button" aria-label="Inspect <?php echo htmlspecialchars($label); ?>" data-vault-record="<?php echo $inspectJson; ?>" class="vault-dashboard-inline-26">
                     <div class="og-preview-holder" class="vault-dashboard-card-preview">
                         <?php if ($hasStoredIcon): ?><img src="vault-icon.php?id=<?php echo rawurlencode((string)$row['id']); ?>" class="vault-dashboard-inline-27" alt="Stored website icon" data-icon-fallback="1"><span class="vault-dashboard-inline-28" aria-hidden="true"><?php echo htmlspecialchars($initials); ?></span>
                         <?php else: ?><span class="vault-dashboard-inline-29" aria-hidden="true"><?php echo htmlspecialchars($initials); ?></span><?php endif; ?>
