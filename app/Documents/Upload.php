@@ -21,13 +21,17 @@ if (!is_string($masterKey) || strlen($masterKey) !== 32) { http_response_code(40
 
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStore.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentOriginalName.php';
+require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStoragePaths.php';
 use SentryIQCloud\Documents\DocumentStore;
 use SentryIQCloud\Documents\DocumentOriginalName;
 
-$root = $dataDir . '/documents';
-$filesDir = $root . '/files';
-if (!is_dir($filesDir) && !mkdir($filesDir, 0700, true) && !is_dir($filesDir)) { http_response_code(503); exit('Document storage is unavailable.'); }
-$store = new DocumentStore($root . '/metadata.json');
+try {
+    $filesDir = \\SentryIQCloud\\Documents\\DocumentStoragePaths::filesDirectory($dataDir, true);
+} catch (Throwable) {
+    http_response_code(503);
+    exit('Document storage is unavailable.');
+}
+$store = new DocumentStore($dataDir . '/documents/metadata.json');
 
 $allowed = [
     'application/pdf' => 'pdf',
