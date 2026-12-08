@@ -413,3 +413,5 @@ DocumentStore metadata reads now verify the opened file's positive ≤16 MiB siz
 DocumentStoragePaths now also canonicalizes and enforces 0700 on the intermediate `documents` directory, not only the private data root and `documents/files` leaf, including existing directory trees.
 
 Storage path tests now assert the intermediate `documents` directory as well as the `files` leaf is owner-only after secure initialization.
+
+Added dedicated encrypted download reader regression coverage for exact reads, owner-only mode enforcement, symlink rejection without following the target, and an oversized sparse file rejected before payload read; Gallery Security CI runs it.
