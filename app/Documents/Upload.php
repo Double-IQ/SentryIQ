@@ -21,6 +21,7 @@ if (!is_string($masterKey) || strlen($masterKey) !== 32) { http_response_code(40
 
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStore.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentOriginalName.php';
+require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentEncryptedBlobWriter.php';
 use SentryIQCloud\Documents\DocumentStore;
 use SentryIQCloud\Documents\DocumentOriginalName;
 
@@ -69,12 +70,7 @@ foreach ($names as $i => $originalName) {
     if (!is_string($raw) || strlen($raw) !== $size) { $failed++; continue; }
     try {
         $encrypted = \vault_encrypt_blob_with_key($raw, 'document:' . $id, $masterKey);
-        $temporary = $path . '.tmp-' . bin2hex(random_bytes(8));
-        if (@file_put_contents($temporary, $encrypted, LOCK_EX) === false || !@rename($temporary, $path)) {
-            @unlink($temporary);
-            throw new RuntimeException('Unable to store encrypted document.');
-        }
-        @chmod($path, 0600);
+        DocumentEncryptedBlobWriter::write($path, $encrypted);
 
         $safeName = DocumentOriginalName::normalize((string)$originalName, $extension);
         $store->put($id, [
