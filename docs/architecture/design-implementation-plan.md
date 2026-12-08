@@ -365,3 +365,8 @@ The runtime example intentionally throws until the owner provisions the continui
 ## 2026-12-07 Record edit category and folder validation
 
 The active record edit/delete form posts to `record_actions.php`, whose edit handler previously accepted arbitrary folder strings and required exact category casing. Added `app/Vault/RecordActionNames.php` to resolve submitted categories and folders against the canonical encrypted system-config values using Unicode normalization when available and case-insensitive matching. The edit handler now rejects unknown categories and folders and stores canonical values, preventing records from being assigned to nonexistent folders or mismatched categories. Added regression tests for canonical casing, unknown values, category ownership, and Unicode normalization; wired them into Gallery Security CI.
+
+
+## 2026-12-08 Fail-closed document blob deletion
+
+The document delete endpoint previously ignored an unlink failure and removed metadata anyway, which could leave an orphaned encrypted blob while reporting success. Added cloud/Documents/DocumentFileDeletion.php to reject symlink/non-file paths, handle already-missing blobs idempotently, and report deletion success only when the file is actually gone. app/Documents/Delete.php now preserves metadata and returns a service error if safe blob deletion fails. tests/document_file_deletion.test.php covers successful, idempotent, and symlink-rejected deletion; Gallery Security CI now runs it. CI qualification remains pending on PR #235. This does not change the current server-side encryption boundary.
