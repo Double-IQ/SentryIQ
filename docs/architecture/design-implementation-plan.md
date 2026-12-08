@@ -394,3 +394,6 @@ Focused path, metadata, upload, deletion, header, envelope and plaintext integri
 
 
 Path guard follow-up: public-web-root containment is now checked before any document directory creation, so a rejected misconfiguration does not create even a private-mode documents/files tree beneath the public document root.
+
+
+Encrypted download read now uses a bounded stream opened once and validates the opened file's device/inode against lstat, regular-file type, and bounded fstat size before reading at most max-envelope+1 bytes. It verifies the read length against the opened size, closing the stat-then-file_get_contents race that could otherwise bypass the pre-read allocation cap. Regression coverage includes a canonical small blob and symlink rejection.
