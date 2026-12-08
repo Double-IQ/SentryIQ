@@ -405,3 +405,5 @@ Encrypted document blobs are now committed through the existing owner-only atomi
 Encrypted document downloads now use `DocumentEncryptedDownloadReader` rather than separate path `filesize()` and `file_get_contents()` calls. The reader opens first, compares `fstat` and `lstat` device/inode/type, requires owner-only file permissions, enforces the 35 MiB envelope cap before reading, and verifies the returned byte count against the opened inode size. Regression tests cover exact reads, world-readable rejection, symlink refusal, and an oversized sparse file rejected before allocation; Gallery Security CI runs the test. This is bounded server-side I/O hardening and does not change the current PHP decryption boundary.
 
 Upload limit regression coverage now asserts both exact 50 MiB aggregate acceptance and one-byte-over rejection in addition to per-file/count boundaries.
+
+Encrypted download reading now uses an inode-checked bounded stream reader rather than `filesize()` followed by unbounded `file_get_contents()`: it verifies opened-vs-linked inode, regular-file type, owner-only mode, 35 MiB cap, and exact bytes read before decryption.
