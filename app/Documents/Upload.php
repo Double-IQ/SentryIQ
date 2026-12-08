@@ -24,6 +24,7 @@ require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentOriginalName.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentEncryptedBlobWriter.php';
 use SentryIQCloud\Documents\DocumentStore;
 use SentryIQCloud\Documents\DocumentOriginalName;
+use SentryIQCloud\Documents\DocumentEncryptedBlobWriter;
 
 $root = $dataDir . '/documents';
 $filesDir = $root . '/files';
