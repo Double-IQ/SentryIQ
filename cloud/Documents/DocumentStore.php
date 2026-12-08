@@ -47,6 +47,7 @@ final class DocumentStore
     public function put(string $id, array $metadata): void
     {
         $this->validateId($id);
+        $this->validateMetadata($id, $metadata);
         $this->mutate(static function (array &$data) use ($id, $metadata): void {
             $data[$id] = $metadata;
         });
