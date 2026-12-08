@@ -55,9 +55,12 @@ try {
     $store = new DocumentStore($path);
     $idOne = str_repeat('1', 32);
     $idTwo = str_repeat('2', 32);
-    $store->put($idOne, ['name' => 'one']);
-    $store->put($idTwo, ['name' => 'two']);
+    $store->put($idOne, ['original_name' => 'one.pdf', 'filename' => $idOne . '.pdf', 'mime' => 'application/pdf', 'extension' => 'pdf', 'size' => 1, 'created_at' => time()]);
+    $store->put($idTwo, ['original_name' => 'two.txt', 'filename' => $idTwo . '.txt', 'mime' => 'text/plain', 'extension' => 'txt', 'size' => 1, 'created_at' => time()]);
     documentStoreCheck(count($store->all()) === 2, 'Document metadata writes should be visible.');
+    documentStoreReject(fn() => $store->put(str_repeat('3', 32), ['original_name' => '../unsafe.pdf', 'filename' => str_repeat('3', 32) . '.pdf', 'mime' => 'application/pdf', 'extension' => 'pdf', 'size' => 1, 'created_at' => time()]), 'Path-like display names must be rejected.');
+    documentStoreReject(fn() => $store->put(str_repeat('4', 32), ['original_name' => 'invalid.pdf', 'filename' => str_repeat('4', 32) . '.txt', 'mime' => 'application/pdf', 'extension' => 'txt', 'size' => 1, 'created_at' => time()]), 'MIME and extension mismatch must be rejected.');
+    documentStoreReject(fn() => $store->put(str_repeat('5', 32), ['original_name' => 'large.pdf', 'filename' => str_repeat('5', 32) . '.pdf', 'mime' => 'application/pdf', 'extension' => 'pdf', 'size' => 100 * 1024 * 1024 + 1, 'created_at' => time()]), 'Oversized metadata must be rejected.');
 
     $store->remove($idOne);
     documentStoreCheck(!isset($store->all()[$idOne]), 'Document metadata removal should be committed.');
@@ -105,7 +108,7 @@ try {
     $concurrentPath = $private . '/concurrent.json';
     $childCode = 'require ' . var_export(dirname(__DIR__) . '/cloud/Documents/DocumentStore.php', true) . ';'
         . '$s=new \\SentryIQCloud\\Documents\\DocumentStore($argv[1]);'
-        . 'for($i=0;$i<20;$i++){ $id=sprintf("%032x", ((int)$argv[2])*100+$i+1); $s->put($id,["worker"=>(int)$argv[2],"index"=>$i]); }';
+        . 'for($i=0;$i<20;$i++){ $id=sprintf("%032x", ((int)$argv[2])*100+$i+1); $s->put($id,["original_name"=>"worker.txt","filename"=>$id.".txt","mime"=>"text/plain","extension"=>"txt","size"=>1,"created_at"=>time()]); }';
     $processes = [];
     foreach ([1, 2] as $worker) {
         $pipes = [];
