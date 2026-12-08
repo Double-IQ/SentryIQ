@@ -130,6 +130,9 @@ jobs:
       - name: Test explicit first-run storage path configuration
         run: php tests/first_run_path.test.php
 
+      - name: Test bounded first-run setup input handling
+        run: php tests/first_run_input.test.php
+
       - name: Test vault icon SSRF protections
         run: php tests/vault_icon_ssrf.test.php
 
