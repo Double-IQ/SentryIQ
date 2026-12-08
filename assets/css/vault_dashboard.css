@@ -74,3 +74,9 @@
 .vault-actions-inline-39{padding:9px;font-weight:bold;}
 .vault-actions-inline-40{padding:9px;max-width:240px;word-break:break-word;color:#666;}
 .vault-actions-inline-41{margin-top:15px;display:flex;gap:10px;}
+
+.vault-record-search{display:flex;flex-direction:column;gap:6px;max-width:520px;margin:0 0 16px;}
+.vault-record-search label{font-size:13px;font-weight:600;color:#495057;}
+.vault-record-search input{width:100%;min-height:44px;margin:0;}
+#vault-record-search-status{min-height:18px;font-size:12px;color:#777;}
+#vault-record-grid [data-vault-record][hidden]{display:none!important;}
