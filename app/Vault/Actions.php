@@ -147,7 +147,8 @@ if ($action === 'edit') {
     $category = trim($categoryInput); $folder = trim($folderInput); $found = false;
     if (\SentryIQ\Vault\RecordFieldLimits::validId($entryId) && \SentryIQ\Vault\RecordFieldLimits::withinLimits($label, $username, $password, $rawUrl, $notes, $category, $folder)) {
         foreach ($passwords as $index => $item) {
-            if (($item['id'] ?? '') !== $entryId) continue; $found = true; $oldUrl = (string)($item['url'] ?? ''); $newUrl = $rawUrl === '' ? '' : vault_validate_url($rawUrl); if ($newUrl === false) { header('Location: index.php?status=error&pane=view'); exit; }
+            if (($item['id'] ?? '') !== $entryId) continue; $found = true; $oldUrl = (string)($item['url'] ?? ''); $urlCandidate = \SentryIQ\Vault\RecordFieldLimits::optionalUrlInput($rawUrl);
+            $newUrl = $urlCandidate === false ? false : ($urlCandidate === '' ? '' : vault_validate_url($urlCandidate)); if ($newUrl === false) { header('Location: index.php?status=error&pane=view'); exit; }
             $validCategories=[]; foreach ($passwords as $entry) if (($entry['type'] ?? '') === 'system_config' && is_array($entry['categories'] ?? null)) $validCategories=array_values(array_filter(array_map('strval',$entry['categories']))); if ($category !== '' && !in_array($category,$validCategories,true)) $category='';
             if ($category === '') $folder = ''; elseif ($folder !== '') { $folder = vault_action_folder_for_category($passwords, $category, $folder); if ($folder === '') $folder = ''; }
             $passwords[$index]['label']=$label; $passwords[$index]['category']=$category; $passwords[$index]['folder']=$folder; $passwords[$index]['username']=$username; $passwords[$index]['password']=$password; $passwords[$index]['url']=$newUrl; $passwords[$index]['notes']=$notes;
