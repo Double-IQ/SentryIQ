@@ -102,7 +102,7 @@ if ($action === 'add') {
     if ($category === '' || !in_array($category, $validCategories, true)) { header('Location: index.php?status=error&pane=add'); exit; }
     if ($folder !== '') { $folder = vault_action_folder_for_category($passwords, $category, $folder); if ($folder === '') { header('Location: index.php?status=error&pane=add'); exit; } }
 
-    if (!\\SentryIQ\\Vault\\RecordFieldLimits::valid(['label'=>$label,'username'=>$username,'password'=>$password,'url'=>$rawUrl,'notes'=>$notes,'category'=>$category,'folder'=>$folder])) { header('Location: index.php?status=error&pane=add'); exit; }
+    if (!\SentryIQ\Vault\RecordFieldLimits::valid(['label'=>$label,'username'=>$username,'password'=>$password,'url'=>$rawUrl,'notes'=>$notes,'category'=>$category,'folder'=>$folder])) { header('Location: index.php?status=error&pane=add'); exit; }
     $url = $rawUrl === '' ? '' : vault_validate_url($rawUrl);
     if ($label === '' || $password === '' || $url === false) { header('Location: index.php?status=error&pane=add'); exit; }
 
