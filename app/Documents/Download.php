@@ -7,6 +7,8 @@ sentryiq_security_bootstrap();
 sentryiq_require_auth();
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStore.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentDownloadHeaders.php';
+require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentEncryptedDownloadLimits.php';
+require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentDownloadIntegrity.php';
 use SentryIQCloud\Documents\DocumentStore;
 use SentryIQCloud\Documents\DocumentDownloadHeaders;
 
@@ -35,12 +37,14 @@ $downloadName = (string)($metadata['original_name'] ?? 'Document');
 $downloadName = preg_replace('/[\x00-\x1F\x7F]+/', '', $downloadName) ?: 'Document';
 $disposition = in_array($mime, ['application/pdf', 'text/plain', 'text/csv'], true) ? 'inline' : 'attachment';
 
+$encryptedSize = @filesize($path);
+if (!\SentryIQCloud\Documents\DocumentEncryptedDownloadLimits::validSize($encryptedSize)) { http_response_code(404); exit('Document not found.'); }
 $encrypted = @file_get_contents($path);
-if (!is_string($encrypted) || $encrypted === '') { http_response_code(404); exit('Document not found.'); }
+if (!is_string($encrypted) || $encrypted === '' || strlen($encrypted) !== $encryptedSize) { http_response_code(404); exit('Document not found.'); }
 $contents = \vault_decrypt_blob_with_key($encrypted, 'document:' . $id, $masterKey);
-if ($contents === false) {
+if ($contents === false || !\SentryIQCloud\Documents\DocumentDownloadIntegrity::matchesExpectedSize($metadata['size'] ?? null, $contents)) {
     http_response_code(404);
-    exit('Document could not be decrypted.');
+    exit('Document could not be verified.');
 }
 
 header('Content-Type: ' . $mime);
