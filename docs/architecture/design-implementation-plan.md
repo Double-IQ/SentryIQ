@@ -392,3 +392,6 @@ The consolidated Vault UX PR also now includes the active PHP add/edit handler's
 
 
 The consolidated Vault PR now also canonicalizes submitted category casing to the stored encrypted category value on the primary add/edit route, rejects unknown categories and invalid folders rather than silently normalizing them to root, and applies the same field/ID/URL-clear validation to the dedicated record_actions.php route. Dedicated route regressions are included in Gallery Security CI. This folds the former PRs #217, #221 and #238 into the single Vault implementation slice.
+
+
+Folder assignment in the primary Vault action now uses the same Unicode-normalized name matcher as category canonicalization and navigation, so create/edit validation resolves folder names against canonical encrypted system-config values consistently rather than relying on ASCII-only strcasecmp.
