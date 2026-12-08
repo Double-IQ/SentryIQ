@@ -151,7 +151,7 @@ function pk_log_security_event(string $eventType, string $ipAddress, ?string $us
         }
         \SentryIQ\Security\BoundedLog::append($dataDir . '/security_audit.log', $json, 1048576, 2);
     } catch (Throwable $exception) {
-        error_log('SentryIQ passkey security event logging failure: ' . $exception->getMessage());
+        error_log('SentryIQ passkey security event logging failure: ' . $exception::class);
     }
 }
 
