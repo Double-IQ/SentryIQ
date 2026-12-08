@@ -404,3 +404,6 @@ Search control is rendered only when a category/folder record grid is active, av
 
 
 Search UI is now shown only when the active category/folder actually has saved record cards, avoiding an inert search control in empty views.
+
+
+Vault action POST fields now use a shared bounded scalar extractor before trimming, URL validation, or persistence. Primary add/edit/delete/category/settings actions and the dedicated record edit/delete route reject array/object-valued or oversized fields without PHP array-to-string casts. Byte pre-bounds are aligned with existing character/field limits, and the regression suite covers valid strings, missing values, array/object values, and over-limit input. Gallery Security CI runs the new test. This is request-shape/resource hardening; it does not change Vault encryption or the server-side plaintext boundary.
