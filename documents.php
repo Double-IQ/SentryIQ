@@ -6,12 +6,19 @@ require_once __DIR__ . '/security_bootstrap.php';
 sentryiq_security_bootstrap();
 sentryiq_require_auth();
 require_once __DIR__ . '/cloud/Documents/DocumentStore.php';
+require_once __DIR__ . '/cloud/Documents/DocumentStoragePaths.php';
 use SentryIQCloud\Documents\DocumentStore;
 
 $config = is_file(__DIR__ . '/sentryiq_config.php') ? require __DIR__ . '/sentryiq_config.php' : null;
 if (!is_array($config)) { http_response_code(503); exit('SentryIQ configuration is unavailable.'); }
 $dataDir = rtrim((string)($config['data_dir'] ?? ''), '/');
 if ($dataDir === '' || !str_starts_with($dataDir, '/') || !is_dir($dataDir) || is_link($dataDir)) { http_response_code(503); exit('SentryIQ secure runtime is unavailable.'); }
+try {
+    $filesDir = \\SentryIQCloud\\Documents\\DocumentStoragePaths::filesDirectory($dataDir, true);
+} catch (Throwable) {
+    http_response_code(503);
+    exit('SentryIQ document storage is unavailable.');
+}
 
 $store = new DocumentStore($dataDir . '/documents/metadata.json');
 $documents = [];
@@ -19,7 +26,7 @@ foreach ($store->all() as $id => $item) {
     if (!preg_match('/^[a-f0-9]{32}$/', (string)$id) || !is_array($item)) continue;
     $filename = (string)($item['filename'] ?? '');
     if (!preg_match('/^[a-f0-9]{32}\.[a-z0-9]+$/', $filename)) continue;
-    $path = $dataDir . '/documents/files/' . $filename;
+    $path = $filesDir . '/' . $filename;
     if (!is_file($path) || is_link($path)) continue;
     $documents[] = ['id'=>$id, 'name'=>(string)($item['original_name'] ?? 'Document'), 'mime'=>(string)($item['mime'] ?? 'application/octet-stream'), 'extension'=>(string)($item['extension'] ?? ''), 'size'=>(int)($item['size'] ?? filesize($path)), 'created_at'=>(int)($item['created_at'] ?? filemtime($path))];
 }
