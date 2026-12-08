@@ -48,9 +48,17 @@ final class OwnerIdentityActivationProofVerifier
             || !is_array($signingDetails['ec'] ?? null) || !is_array($agreementDetails['ec'] ?? null)) {
             throw new RuntimeException('P-256 public-key details are unavailable.');
         }
-        $signingRaw = ($signingDetails['ec']['x'] ?? '') . ($signingDetails['ec']['y'] ?? '');
-        $agreementRaw = ($agreementDetails['ec']['x'] ?? '') . ($agreementDetails['ec']['y'] ?? '');
-        if (strlen($signingRaw) !== 64 || strlen($agreementRaw) !== 64 || hash_equals($signingRaw, $agreementRaw)) {
+        $normalizePoint = static function (array $details): string {
+            $x = $details['ec']['x'] ?? null;
+            $y = $details['ec']['y'] ?? null;
+            if (!is_string($x) || !is_string($y) || $x === '' || $y === '' || strlen($x) > 32 || strlen($y) > 32) {
+                throw new RuntimeException('P-256 public-key coordinates are invalid.');
+            }
+            return str_pad($x, 32, "\0", STR_PAD_LEFT) . str_pad($y, 32, "\0", STR_PAD_LEFT);
+        };
+        $signingRaw = $normalizePoint($signingDetails);
+        $agreementRaw = $normalizePoint($agreementDetails);
+        if (hash_equals($signingRaw, $agreementRaw)) {
             throw new RuntimeException('Role-specific public keys are invalid or duplicated.');
         }
 
