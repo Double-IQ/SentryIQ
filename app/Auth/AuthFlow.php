@@ -112,10 +112,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login_step_1'])) {
     if (sentryiq_throttle_blocked('master', $ip, 5, 900)) {
         $decryption_failed = true;
     } else {
-        $password = (string)($_POST['master_password'] ?? '');
+        $password = sentryiq_bounded_post_string($_POST, 'master_password', 4096);
         // vault_unlock() throws for an invalid password envelope; normalize that
         // failure so every wrong-password attempt reaches the throttle counter.
-        $unlocked = sentryiq_safe_vault_unlock($password);
+        $unlocked = sentryiq_safe_vault_unlock($password === false ? '' : $password);
         if ($unlocked === false) {
             sentryiq_throttle_failure('master', $ip, 5, 900, 900);
             log_security_event('FAILED_MASTER_PASSWORD', $ip, 'unknown', ['stage'=>'master_password']);
