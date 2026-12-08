@@ -101,6 +101,27 @@ try {
         'Metadata files readable by group/other must be rejected.'
     );
 
+    // Reject oversized metadata registries and malformed identifiers before use.
+    $oversizedPath = $private . '/oversized.json';
+    $oversizedData = [];
+    for ($i = 1; $i <= 10001; $i++) $oversizedData[sprintf('%032x', $i)] = ['index' => $i];
+    file_put_contents($oversizedPath, json_encode($oversizedData));
+    chmod($oversizedPath, 0600);
+    $oversizedStore = new DocumentStore($oversizedPath);
+    documentStoreReject(
+        fn() => $oversizedStore->all(),
+        'Metadata registries exceeding the record cap must fail closed.'
+    );
+
+    $invalidIdPath = $private . '/invalid-id.json';
+    file_put_contents($invalidIdPath, json_encode(['../escape' => ['name' => 'invalid']]));
+    chmod($invalidIdPath, 0600);
+    $invalidIdStore = new DocumentStore($invalidIdPath);
+    documentStoreReject(
+        fn() => $invalidIdStore->all(),
+        'Metadata with noncanonical document identifiers must fail closed.'
+    );
+
     // Concurrent independent writers must not lose each other's updates.
     $concurrentPath = $private . '/concurrent.json';
     $childCode = 'require ' . var_export(dirname(__DIR__) . '/cloud/Documents/DocumentStore.php', true) . ';'
