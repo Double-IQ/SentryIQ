@@ -398,3 +398,8 @@ Text-field POST byte caps now allow up to four UTF-8 bytes per configured charac
 Regression tests explicitly cover 200 two-byte UTF-8 label characters fitting the 800-byte input cap while still passing the 200-character policy.
 
 The UTF-8 character-count regression is conditional on optional mbstring, while byte-bound acceptance remains tested on all PHP configurations; this avoids failing supported minimal PHP deployments solely because the optional extension is absent.
+
+
+## 2026-12-08 First-run setup input validation and bounds — completed
+
+PR #252 merged after PHP lint, Gallery Security, native integration, policy (8.1–8.5), Android, iOS, TUF, and release-manifest checks passed. The initial setup route now rejects non-string/oversized username, email, master password/confirmation, and owner install token inputs before validation, password hashing, vault initialization, or token comparison; the setup form mirrors the server bounds. This hardens setup only and does not change the approved crypto profile.
