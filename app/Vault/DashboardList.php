@@ -171,7 +171,7 @@ if ($activeVaultView !== 'records') {
             </div>
         <?php endif; ?>
     <?php endif; ?>
-    <?php $visiblePasswords = $activeVaultView === 'records' ? [] : array_values(array_filter($passwords, static function (array $row) use ($activeVaultView, $activeVaultFolder): bool {
+    <?php $visiblePasswords = $activeVaultView === 'records' ? [] : array_values(array_filter($passwords, static function (array $row) use ($activeVaultView, $activeVaultFolder, $nameKey): bool {
         if ($nameKey(trim((string)($row['category'] ?? ''))) !== $nameKey($activeVaultView)) return false;
         $rowFolder = trim((string)($row['folder'] ?? ''));
         if ($activeVaultFolder !== '') {
