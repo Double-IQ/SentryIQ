@@ -6,6 +6,7 @@ require_once dirname(__DIR__, 2) . '/security_bootstrap.php';
 sentryiq_security_bootstrap();
 sentryiq_require_auth();
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStore.php';
+require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentDownloadHeaders.php';
 use SentryIQCloud\Documents\DocumentStore;
 
 $configFile = dirname(__DIR__, 2) . '/sentryiq_config.php';
@@ -43,7 +44,7 @@ if ($contents === false) {
 
 header('Content-Type: ' . $mime);
 header('Content-Length: ' . (string)strlen($contents));
-header('Content-Disposition: ' . $disposition . '; filename="' . addcslashes($downloadName, "\\\"") . '"');
+header('Content-Disposition: ' . DocumentDownloadHeaders::contentDisposition($disposition, $downloadName));
 header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
 echo $contents;
