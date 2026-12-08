@@ -23,7 +23,8 @@ require_once $engine;
 $masterKey = $_SESSION['master_key'] ?? null;
 if (!is_string($masterKey) || strlen($masterKey) !== 32) { http_response_code(403); exit('Authentication required.'); }
 
-$id = (string)($_GET['id'] ?? '');
+$idInput = $_GET['id'] ?? null;
+$id = is_string($idInput) && strlen($idInput) <= 32 ? $idInput : '';
 if (!preg_match('/^[a-f0-9]{32}$/', $id)) { http_response_code(404); exit('Document not found.'); }
 $store = new DocumentStore($dataDir . '/documents/metadata.json');
 $metadata = $store->all()[$id] ?? null;
