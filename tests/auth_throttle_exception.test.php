@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+$GLOBALS['vaultUnlockCalls'] = 0;
 function vault_unlock(string $password): array|false
 {
+    $GLOBALS['vaultUnlockCalls']++;
     if ($password === 'throws') throw new RuntimeException('vault_unlock:key_wrap_failed');
     if ($password === 'valid') return ['records' => [], 'key' => str_repeat('k', 32)];
     return false;
@@ -28,6 +30,15 @@ authThrottleCheck(
 authThrottleCheck(
     sentryiq_safe_vault_unlock('') === false,
     'An empty password must fail without invoking vault_unlock.'
+);
+$callsBeforeOversized = $GLOBALS['vaultUnlockCalls'];
+authThrottleCheck(
+    sentryiq_safe_vault_unlock(str_repeat('x', 4097)) === false,
+    'Passwords exceeding the 4096-byte input bound must be rejected.'
+);
+authThrottleCheck(
+    $GLOBALS['vaultUnlockCalls'] === $callsBeforeOversized,
+    'Oversized passwords must be rejected before vault_unlock and KDF processing.'
 );
 $valid = sentryiq_safe_vault_unlock('valid');
 authThrottleCheck(
