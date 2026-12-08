@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/security_bootstrap.php';
+require_once __DIR__ . '/RecordFieldLimits.php';
 sentryiq_security_bootstrap();
 sentryiq_require_auth();
 sentryiq_require_csrf();
@@ -101,6 +102,7 @@ if ($action === 'add') {
     if ($category === '' || !in_array($category, $validCategories, true)) { header('Location: index.php?status=error&pane=add'); exit; }
     if ($folder !== '') { $folder = vault_action_folder_for_category($passwords, $category, $folder); if ($folder === '') { header('Location: index.php?status=error&pane=add'); exit; } }
 
+    if (!\\SentryIQ\\Vault\\RecordFieldLimits::valid(['label'=>$label,'username'=>$username,'password'=>$password,'url'=>$rawUrl,'notes'=>$notes,'category'=>$category,'folder'=>$folder])) { header('Location: index.php?status=error&pane=add'); exit; }
     $url = $rawUrl === '' ? '' : vault_validate_url($rawUrl);
     if ($label === '' || $password === '' || $url === false) { header('Location: index.php?status=error&pane=add'); exit; }
 
@@ -117,6 +119,7 @@ if ($action === 'add') {
 
 if ($action === 'edit') {
     $entryId = trim((string)($_POST['entry_id'] ?? '')); $label = trim((string)($_POST['label'] ?? '')); $username = trim((string)($_POST['username'] ?? '')); $password = (string)($_POST['password'] ?? ''); $rawUrl = trim((string)($_POST['url'] ?? '')); $notes = trim((string)($_POST['notes'] ?? '')); $category = trim((string)($_POST['category'] ?? '')); $folder = trim((string)($_POST['folder'] ?? '')); $found = false;
+    if (!\\SentryIQ\\Vault\\RecordFieldLimits::validId($entryId) || !\\SentryIQ\\Vault\\RecordFieldLimits::valid(['label'=>$label,'username'=>$username,'password'=>$password,'url'=>$rawUrl,'notes'=>$notes,'category'=>$category,'folder'=>$folder])) { header('Location: index.php?status=error&pane=view'); exit; }
     if ($entryId !== '' && $label !== '' && $password !== '') {
         foreach ($passwords as $index => $item) {
             if (($item['id'] ?? '') !== $entryId) continue; $found = true; $oldUrl = (string)($item['url'] ?? ''); $newUrl = $rawUrl === '' ? $oldUrl : vault_validate_url($rawUrl); if ($newUrl === false) { header('Location: index.php?status=error&pane=view'); exit; }
