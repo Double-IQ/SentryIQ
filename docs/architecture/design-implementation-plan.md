@@ -370,3 +370,6 @@ The active record edit/delete form posts to `record_actions.php`, whose edit han
 ## 2026-12-08 Document metadata schema validation
 
 DocumentStore now validates the six-field metadata contract (original display name, identifier-bound filename, MIME type, extension, bounded positive byte size, and positive creation timestamp) on writes and reads, rejecting unknown/missing fields, path/control characters in names, mismatched filenames, invalid types, and oversized objects. Regression tests now use realistic metadata fixtures and cover malformed writes and identifier/filename binding. This prevents malformed or attacker-corrupted metadata from flowing into document listing/download path construction. PHP/Gallery Security CI qualification remains pending on PR #236.
+
+
+The same current-main metadata validation change also caps the registry at 10,000 records on both read and insert. Tests cover an oversized registry alongside malformed field schemas and identifier binding. This consolidates the resource-bound work from PR #234 into this schema-validation PR so the DocumentStore change can land as one compatible slice.
