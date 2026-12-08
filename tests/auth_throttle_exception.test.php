@@ -79,4 +79,29 @@ authThrottleCheck(
     'Recovery unwrap results must be exactly 32 bytes before authentication.'
 );
 
+
+$tokenRoot = sys_get_temp_dir() . '/sentryiq-2fa-token-' . bin2hex(random_bytes(8));
+if (!mkdir($tokenRoot, 0700, true)) throw new RuntimeException('Unable to create token test directory.');
+try {
+    $tokenPath = $tokenRoot . '/token.json';
+    authThrottleCheck(sentryiq_create_private_token_file($tokenPath, '{"code":"123456"}'), 'Private 2FA token file should be created.');
+    authThrottleCheck(file_get_contents($tokenPath) === '{"code":"123456"}', 'Private 2FA token file must contain the exact complete payload.');
+    authThrottleCheck(((int)fileperms($tokenPath) & 0077) === 0, 'Private 2FA token file must be owner-only.');
+    authThrottleCheck(!sentryiq_create_private_token_file($tokenPath, '{"code":"654321"}'), 'Existing token file must never be overwritten.');
+    authThrottleCheck(file_get_contents($tokenPath) === '{"code":"123456"}', 'Rejected duplicate token creation must preserve the original payload.');
+    $outsidePath = $tokenRoot . '/outside.json';
+    file_put_contents($outsidePath, 'outside');
+    $linkPath = $tokenRoot . '/linked.json';
+    if (symlink($outsidePath, $linkPath)) {
+        authThrottleCheck(!sentryiq_create_private_token_file($linkPath, '{"code":"000000"}'), 'Symlinked token destination must be rejected.');
+        authThrottleCheck(file_get_contents($outsidePath) === 'outside', 'Symlink target must remain unchanged.');
+    }
+} finally {
+    foreach (['token.json','outside.json','linked.json'] as $name) {
+        $path = $tokenRoot . '/' . $name;
+        if (is_link($path) || is_file($path)) unlink($path);
+    }
+    rmdir($tokenRoot);
+}
+
 echo "Authentication throttle exception regression tests passed.\\n";
