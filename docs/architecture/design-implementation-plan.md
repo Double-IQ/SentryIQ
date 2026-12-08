@@ -398,3 +398,5 @@ Passkey registry reads now require owner-only filesystem permissions and use an 
 Passkey registry locking now uses a shared inode-checked lock helper: it rejects symlink/non-regular lock paths, verifies opened-vs-linked device/inode identity, enforces 0600, and obtains an exclusive flock before store mutation. The authentication endpoint no longer uses a bare fopen/chmod sequence that could race a path swap. Regression tests cover owner-only lock permissions and symlink rejection.
 
 Passkey registry writes now fail closed if temporary/final 0600 permissions cannot be applied, if flush/fsync fails, or if the active file is not owner-only after atomic rename. Failed temporary writes are cleaned up, and serialized registry size is checked against the same 512 KiB cap before activation. This aligns write-time guarantees with the shared reader's bounded and permission-checked behavior.
+
+The passkey registry file-read test now explicitly creates its valid fixture with 0600 permissions before asserting a successful read, then switches to 0644 to verify rejection. This matches the newly enforced private-file contract and avoids a test depending on host umask.
