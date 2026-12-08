@@ -1,0 +1,74 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SentryIQ\Auth;
+
+final class PasskeyRegistry
+{
+    public const MAX_FILE_BYTES = 524288;
+    public const MAX_CREDENTIALS = 50;
+
+    public static function decode(string $raw): array
+    {
+        if ($raw === '' || strlen($raw) > self::MAX_FILE_BYTES) {
+            throw new \RuntimeException('Passkey registry exceeds its size limit.');
+        }
+        try {
+            $data = json_decode($raw, true, 32, JSON_THROW_ON_ERROR);
+        } catch (\Throwable) {
+            throw new \RuntimeException('Passkey registry is invalid.');
+        }
+        if (!is_array($data)) throw new \RuntimeException('Passkey registry is invalid.');
+        return self::validate($data);
+    }
+
+    public static function validate(array $data): array
+    {
+        if (($data['version'] ?? null) !== 1 || !is_string($data['prf_salt'] ?? null)
+            || !is_array($data['credentials'] ?? null)
+            || count($data['credentials']) > self::MAX_CREDENTIALS
+            || array_diff(array_keys($data), ['version', 'prf_salt', 'credentials']) !== []) {
+            throw new \RuntimeException('Passkey registry schema or credential count is invalid.');
+        }
+        $salt = self::decodeBase64Url($data['prf_salt']);
+        if ($salt === false || strlen($salt) !== 32) throw new \RuntimeException('Passkey registry PRF salt is invalid.');
+        $seen = [];
+        foreach ($data['credentials'] as $record) {
+            if (!is_array($record) || array_diff(array_keys($record), ['credential_id', 'public_key', 'username', 'wrap', 'sign_count', 'created_at']) !== []
+                || !is_string($record['credential_id'] ?? null) || !is_string($record['public_key'] ?? null)
+                || !is_string($record['username'] ?? null) || !is_array($record['wrap'] ?? null)
+                || !is_int($record['sign_count'] ?? null) || !is_int($record['created_at'] ?? null)) {
+                throw new \RuntimeException('Passkey registry credential entry is invalid.');
+            }
+            $id = $record['credential_id'];
+            $key = self::decodeBase64Url($record['public_key']);
+            $rawId = self::decodeBase64Url($id);
+            if ($rawId === false || strlen($rawId) < 16 || strlen($rawId) > 1024
+                || $key === false || strlen($key) > 4096 || strlen($record['username']) > 256
+                || $record['sign_count'] < 0 || $record['created_at'] < 1
+                || isset($seen[$id])) {
+                throw new \RuntimeException('Passkey registry credential values are invalid.');
+            }
+            $seen[$id] = true;
+            $nonce = self::decodeBase64Url((string)($record['wrap']['nonce'] ?? ''));
+            $tag = self::decodeBase64Url((string)($record['wrap']['tag'] ?? ''));
+            $ciphertext = self::decodeBase64Url((string)($record['wrap']['ciphertext'] ?? ''));
+            if (array_diff(array_keys($record['wrap']), ['nonce', 'tag', 'ciphertext']) !== []
+                || $nonce === false || strlen($nonce) !== 12
+                || $tag === false || strlen($tag) !== 16
+                || $ciphertext === false || strlen($ciphertext) !== 32) {
+                throw new \RuntimeException('Passkey registry key envelope is invalid.');
+            }
+        }
+        return $data;
+    }
+
+    private static function decodeBase64Url(string $value): string|false
+    {
+        if ($value === '' || !preg_match('/^[A-Za-z0-9_-]+$/', $value)) return false;
+        $padding = strlen($value) % 4;
+        if ($padding !== 0) $value .= str_repeat('=', 4 - $padding);
+        return base64_decode(strtr($value, '-_', '+/'), true);
+    }
+}
