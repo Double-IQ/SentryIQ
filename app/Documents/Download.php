@@ -29,8 +29,12 @@ $store = new DocumentStore($dataDir . '/documents/metadata.json');
 $metadata = $store->all()[$id] ?? null;
 if (!is_array($metadata)) { http_response_code(404); exit('Document not found.'); }
 $filename = (string)($metadata['filename'] ?? '');
-$path = $dataDir . '/documents/files/' . $filename;
-if ($filename === '' || !preg_match('/^[a-f0-9]{32}\.[a-z0-9]+$/', $filename) || !is_file($path) || is_link($path)) { http_response_code(404); exit('Document not found.'); }
+if (!\SentryIQCloud\Documents\DocumentDownloadIntegrity::validExpectedSize($metadata['size'] ?? null)) { http_response_code(404); exit('Document not found.'); }
+try {
+    $filesDir = \SentryIQCloud\Documents\DocumentStoragePaths::filesDirectory($dataDir, false);
+    $path = \SentryIQCloud\Documents\DocumentStoragePaths::resolveFile($filesDir, $filename);
+} catch (Throwable) { http_response_code(404); exit('Document not found.'); }
+if (!is_file($path)) { http_response_code(404); exit('Document not found.'); }
 
 $mime = (string)($metadata['mime'] ?? 'application/octet-stream');
 $downloadName = (string)($metadata['original_name'] ?? 'Document');
@@ -49,7 +53,7 @@ if (!is_string($contents) || !\SentryIQCloud\Documents\DocumentDownloadIntegrity
 
 header('Content-Type: ' . $mime);
 header('Content-Length: ' . (string)strlen($contents));
-header('Content-Disposition: ' . $disposition . '; filename="' . addcslashes($downloadName, "\\\"") . '"');
+header('Content-Disposition: ' . \SentryIQCloud\Documents\DocumentDownloadHeaders::contentDisposition($downloadName, $disposition));
 header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
 echo $contents;
