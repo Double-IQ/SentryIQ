@@ -22,6 +22,7 @@ if (!is_string($masterKey) || strlen($masterKey) !== 32) { http_response_code(40
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStore.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentOriginalName.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentUploadReader.php';
+require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentUploadLimits.php';
 use SentryIQCloud\Documents\DocumentStore;
 use SentryIQCloud\Documents\DocumentOriginalName;
 use SentryIQCloud\Documents\DocumentUploadReader;
@@ -53,6 +54,19 @@ $names = is_array($uploaded['name']) ? $uploaded['name'] : [$uploaded['name']];
 $tmpNames = is_array($uploaded['tmp_name']) ? $uploaded['tmp_name'] : [$uploaded['tmp_name']];
 $errors = is_array($uploaded['error']) ? $uploaded['error'] : [$uploaded['error']];
 $sizes = is_array($uploaded['size']) ? $uploaded['size'] : [$uploaded['size']];
+if (count($names) > \\SentryIQCloud\\Documents\\DocumentUploadLimits::MAX_FILES
+    || count($names) !== count($tmpNames) || count($names) !== count($errors) || count($names) !== count($sizes)) {
+    header('Location: documents.php?status=error');
+    exit;
+}
+$reportedSizes = [];
+foreach ($errors as $index => $uploadError) {
+    if ((int)$uploadError === UPLOAD_ERR_OK) $reportedSizes[] = (int)($sizes[$index] ?? 0);
+}
+if (!\\SentryIQCloud\\Documents\\DocumentUploadLimits::validBatch($reportedSizes)) {
+    header('Location: documents.php?status=error');
+    exit;
+}
 $finfo = new finfo(FILEINFO_MIME_TYPE);
 $success = 0;
 $failed = 0;
