@@ -44,6 +44,20 @@ function sentryiq_claim_2fa_email_cooldown(string $ip, ?int $now = null): bool
     return sentryiq_throttle_store()->claimCooldown('2fa_email', $ip, 60, $now);
 }
 
+function sentryiq_bounded_post_string(array $post, string $key, int $maxBytes): string|false
+{
+    $value = $post[$key] ?? null;
+    if (!is_string($value) || $maxBytes < 1 || strlen($value) > $maxBytes) return false;
+    return $value;
+}
+
+function sentryiq_normalize_2fa_code(string $input): string|false
+{
+    if (strlen($input) > 16) return false;
+    $code = trim($input);
+    return preg_match('/^[0-9]{6}$/', $code) === 1 ? $code : false;
+}
+
 function sentryiq_safe_recovery_unlock(array $envelope, string $recoveryKey): string|false
 {
     if ($recoveryKey === '' || strlen($recoveryKey) > 256) return false;
@@ -84,10 +98,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['recovery_login'])) {
     if (sentryiq_throttle_blocked('recovery', $ip, 5, 900)) {
         $recovery_failed = true;
     } else {
-        $recoveryKey = (string)($_POST['recovery_key'] ?? '');
+        $recoveryKey = sentryiq_bounded_post_string($_POST, 'recovery_key', 256);
         try {
             $parts = vault_read_envelope();
-            $vmk = sentryiq_safe_recovery_unlock($parts['envelope'], $recoveryKey);
+            $vmk = $recoveryKey === false ? false : sentryiq_safe_recovery_unlock($parts['envelope'], $recoveryKey);
         } catch (Throwable) {
             $vmk = false;
         }
@@ -123,10 +137,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login_step_1'])) {
     if (sentryiq_throttle_blocked('master', $ip, 5, 900)) {
         $decryption_failed = true;
     } else {
-        $password = (string)($_POST['master_password'] ?? '');
+        $password = sentryiq_bounded_post_string($_POST, 'master_password', 4096);
         // vault_unlock() throws for an invalid password envelope; normalize that
         // failure so every wrong-password attempt reaches the throttle counter.
-        $unlocked = sentryiq_safe_vault_unlock($password);
+        $unlocked = sentryiq_safe_vault_unlock($password === false ? '' : $password);
         if ($unlocked === false) {
             sentryiq_throttle_failure('master', $ip, 5, 900, 900);
             log_security_event('FAILED_MASTER_PASSWORD', $ip, 'unknown', ['stage'=>'master_password']);
@@ -215,9 +229,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login_step_2'])) {
         sentryiq_clear_pending_auth();
         $error_step_2 = 'Too many verification failures. Restart the login process later.';
     } else {
-        $code = trim((string)($_POST['verification_code'] ?? ''));
+        $codeInput = sentryiq_bounded_post_string($_POST, 'verification_code', 16);
+        $code = $codeInput === false ? false : sentryiq_normalize_2fa_code($codeInput);
         $expected = (string)($_SESSION['two_fa_code'] ?? '');
-        if ($expected !== '' && hash_equals($expected, $code)) {
+        if ($code !== false && $expected !== '' && hash_equals($expected, $code)) {
             $key = (string)$_SESSION['pending_key'];
             sentryiq_throttle_clear('2fa', $ip);
             sentryiq_mark_authenticated($key, $username);
