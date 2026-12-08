@@ -142,6 +142,9 @@ jobs:
       - name: Test one-time copy-code token flow
         run: php tests/copy_code_token.test.php
 
+      - name: Test bounded passkey registry schema and storage
+        run: php tests/passkey_registry.test.php
+
       - name: Test WebAuthn attested COSE key binding
         run: php tests/webauthn_cose.test.php
 
