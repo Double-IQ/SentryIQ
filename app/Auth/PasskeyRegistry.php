@@ -60,8 +60,21 @@ final class PasskeyRegistry
                 || $opened['dev'] !== $linked['dev'] || $opened['ino'] !== $linked['ino']) {
                 throw new \RuntimeException('Passkey registry lock path changed unexpectedly.');
             }
-            if (!@chmod($path, 0600) || !flock($handle, LOCK_EX)) {
-                throw new \RuntimeException('Unable to secure or lock passkey registry.');
+            if (!@chmod($path, 0600)) {
+                throw new \RuntimeException('Unable to secure passkey registry lock permissions.');
+            }
+            $secured = fstat($handle);
+            $relinked = @lstat($path);
+            if (!is_array($secured) || !is_array($relinked)
+                || (($secured['mode'] & 0170000) !== 0100000)
+                || (($relinked['mode'] & 0170000) !== 0100000)
+                || $secured['dev'] !== $opened['dev'] || $secured['ino'] !== $opened['ino']
+                || $relinked['dev'] !== $opened['dev'] || $relinked['ino'] !== $opened['ino']
+                || (($secured['mode'] & 0077) !== 0) || (($relinked['mode'] & 0077) !== 0)) {
+                throw new \RuntimeException('Passkey registry lock failed identity or permission verification.');
+            }
+            if (!flock($handle, LOCK_EX)) {
+                throw new \RuntimeException('Unable to lock passkey registry.');
             }
             return $handle;
         } catch (\Throwable $exception) {
