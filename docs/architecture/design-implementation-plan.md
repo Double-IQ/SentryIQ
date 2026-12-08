@@ -396,3 +396,5 @@ Vault record field tests now explicitly exercise accepted maximum lengths for la
 Text-field POST byte caps now allow up to four UTF-8 bytes per configured character bound (label 800 bytes/200 chars, username 2048/512, notes 40,000/10,000, category 200/50, folder 400/100), while password/URL remain 4096/2048 bytes. Character-count validation remains in the shared field policy, avoiding unnecessary rejection of multilingual labels, usernames, notes, and folder names.
 
 Regression tests explicitly cover 200 two-byte UTF-8 label characters fitting the 800-byte input cap while still passing the 200-character policy.
+
+The UTF-8 character-count regression is conditional on optional mbstring, while byte-bound acceptance remains tested on all PHP configurations; this avoids failing supported minimal PHP deployments solely because the optional extension is absent.
