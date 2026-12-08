@@ -9,6 +9,8 @@ use Throwable;
 
 final class DocumentStore
 {
+    private const MAX_RECORDS = 10000;
+
     public function __construct(private readonly string $path)
     {
         if ($this->path === '' || !str_starts_with($this->path, '/') || is_link($this->path)) {
@@ -47,7 +49,11 @@ final class DocumentStore
     public function put(string $id, array $metadata): void
     {
         $this->validateId($id);
+        $this->validateMetadata($id, $metadata);
         $this->mutate(static function (array &$data) use ($id, $metadata): void {
+            if (!array_key_exists($id, $data) && count($data) >= self::MAX_RECORDS) {
+                throw new RuntimeException('Document metadata record limit reached.');
+            }
             $data[$id] = $metadata;
         });
     }
@@ -64,6 +70,42 @@ final class DocumentStore
     {
         if (!preg_match('/^[a-f0-9]{32}$/', $id)) {
             throw new \InvalidArgumentException('Invalid document identifier.');
+        }
+    }
+
+    private function validateMetadata(string $id, array $metadata): void
+    {
+        $required = ['original_name', 'filename', 'mime', 'extension', 'size', 'created_at'];
+        if (array_diff($required, array_keys($metadata)) !== [] || array_diff(array_keys($metadata), $required) !== []) {
+            throw new \InvalidArgumentException('Document metadata schema is invalid.');
+        }
+        $name = $metadata['original_name'];
+        $extension = $metadata['extension'];
+        $mime = $metadata['mime'];
+        $filename = $metadata['filename'];
+        $size = $metadata['size'];
+        $createdAt = $metadata['created_at'];
+        $allowedMimes = [
+            'application/pdf' => 'pdf', 'text/plain' => 'txt', 'text/csv' => 'csv',
+            'application/rtf' => 'rtf', 'application/msword' => 'doc',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
+            'application/vnd.ms-excel' => 'xls',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+            'application/vnd.ms-powerpoint' => 'ppt',
+            'application/vnd.openxmlformats-officedocument.presentationml.presentation' => 'pptx',
+            'application/vnd.oasis.opendocument.text' => 'odt',
+            'application/vnd.oasis.opendocument.spreadsheet' => 'ods',
+            'application/vnd.oasis.opendocument.presentation' => 'odp',
+        ];
+        if (!is_string($name) || $name === '' || strlen($name) > 255
+            || preg_match('/[\\\\\\/\\x00-\\x1F\\x7F]/', $name)
+            || !is_string($extension) || !preg_match('/^[a-z0-9]{1,10}$/', $extension)
+            || !is_string($mime) || !preg_match('/^[a-z0-9.+-]+\\/[a-z0-9.+-]+$/i', $mime)
+            || ($allowedMimes[$mime] ?? null) !== $extension
+            || $filename !== $id . '.' . $extension
+            || !is_int($size) || $size < 1 || $size > 100 * 1024 * 1024
+            || !is_int($createdAt) || $createdAt < 1) {
+            throw new \InvalidArgumentException('Document metadata values are invalid.');
         }
     }
 
@@ -144,7 +186,19 @@ final class DocumentStore
         } catch (Throwable) {
             throw new RuntimeException('Document metadata file is invalid.');
         }
-        if (!is_array($data)) throw new RuntimeException('Document metadata file is invalid.');
+        if (!is_array($data) || count($data) > self::MAX_RECORDS) {
+            throw new RuntimeException('Document metadata file is invalid or exceeds the record limit.');
+        }
+        foreach ($data as $id => $metadata) {
+            if (!is_string($id) || !preg_match('/^[a-f0-9]{32}$/', $id) || !is_array($metadata)) {
+                throw new RuntimeException('Document metadata contains an invalid entry.');
+            }
+            try {
+                $this->validateMetadata($id, $metadata);
+            } catch (\InvalidArgumentException) {
+                throw new RuntimeException('Document metadata entry is invalid.');
+            }
+        }
         return $data;
     }
 
