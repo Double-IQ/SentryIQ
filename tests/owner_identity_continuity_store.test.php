@@ -127,10 +127,25 @@ try {
 $store->provisionOwner('owner-proof-001', 3500);
 $proofReservation = $store->reserve('owner-proof-001', 3501);
 $signingKey = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
-$agreementKey = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
 $signingDetails = openssl_pkey_get_details($signingKey);
-$agreementDetails = openssl_pkey_get_details($agreementKey);
-continuityAssert(is_array($signingDetails) && is_array($agreementDetails), 'P-256 test keys must expose public details.');
+continuityAssert(is_array($signingDetails), 'P-256 signing test key must expose public details.');
+$agreementKey = false;
+$agreementDetails = false;
+for ($attempt = 0; $attempt < 5; $attempt++) {
+    $candidateKey = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+    $candidateDetails = $candidateKey === false ? false : openssl_pkey_get_details($candidateKey);
+    if (!is_array($candidateDetails)) continue;
+    $signingPoint = str_pad($signingDetails['ec']['x'], 32, "\0", STR_PAD_LEFT)
+        . str_pad($signingDetails['ec']['y'], 32, "\0", STR_PAD_LEFT);
+    $candidatePoint = str_pad($candidateDetails['ec']['x'], 32, "\0", STR_PAD_LEFT)
+        . str_pad($candidateDetails['ec']['y'], 32, "\0", STR_PAD_LEFT);
+    if (!hash_equals($signingPoint, $candidatePoint)) {
+        $agreementKey = $candidateKey;
+        $agreementDetails = $candidateDetails;
+        break;
+    }
+}
+continuityAssert(is_array($agreementDetails), 'P-256 agreement test key must be distinct from the signing key.');
 $signingPem = $signingDetails['key'];
 $agreementPem = $agreementDetails['key'];
 $challenge = base64_decode(strtr($proofReservation['reservation']['challenge'] . str_repeat('=', (4 - strlen($proofReservation['reservation']['challenge']) % 4) % 4), '-_', '+/'), true);
