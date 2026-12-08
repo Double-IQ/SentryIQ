@@ -17,6 +17,7 @@ try {
     $files=DocumentStoragePaths::filesDirectory($private,true);
     docPathCheck(realpath($files)===$files,'Private files directory must be canonical.');
     docPathCheck(((int)fileperms($files)&0077)===0,'Private files directory must be owner-only.');
+    docPathCheck(((int)fileperms($private.'/documents')&0077)===0,'Intermediate documents directory must be owner-only.');
     docPathCheck(DocumentStoragePaths::resolveFile($files,str_repeat('a',32).'.pdf')===$files.'/'.str_repeat('a',32).'.pdf','Canonical document filename should resolve.');
     docPathReject(fn()=>DocumentStoragePaths::filesDirectory($public,true),'Public web-root storage must be rejected.');
     docPathReject(fn()=>DocumentStoragePaths::resolveFile($files,'../escape'),'Path-shaped filename must be rejected.');
