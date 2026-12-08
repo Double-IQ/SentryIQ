@@ -23,7 +23,6 @@ require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStore.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentOriginalName.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStoragePaths.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentUploadLimits.php';
-require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentFileDeletion.php';
 require_once dirname(__DIR__, 2) . '/app/Security/BoundedLog.php';
 use SentryIQCloud\Documents\DocumentStore;
 use SentryIQCloud\Documents\DocumentOriginalName;
