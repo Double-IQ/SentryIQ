@@ -109,6 +109,9 @@ jobs:
       - name: Test document upload display-name bounds
         run: php tests/document_original_name.test.php
 
+      - name: Test document upload batch resource limits
+        run: php tests/document_upload_limits.test.php
+
       - name: Test canonical trust bundle validation
         run: php tests/trust_bundle_validator.test.php
 
