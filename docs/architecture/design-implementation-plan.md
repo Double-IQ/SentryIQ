@@ -383,3 +383,6 @@ Consolidated case-insensitive Vault category/folder navigation with two usabilit
 
 
 The same Vault UX PR now includes the secure browser-side password generator in create/edit forms: Web Crypto randomness with unbiased index selection, mandatory upper/lower/digit/symbol classes, secure shuffle, and an adjustable 16–64 character length (24 default). Generated values are filled only into the masked browser input and are not sent anywhere until the user submits the normal form. Generator boundaries and character-class requirements are covered by Node tests in Gallery Security CI.
+
+
+Additional secret exposure cleanup: the detail password input is marked as a revealable secret and pagehide now clears its value, restores password masking, and resets the Show/Hide button state. This covers the case where the revealed input's type had changed to text and therefore would otherwise evade the previous password-input-only pagehide selector.
