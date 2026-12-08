@@ -19,6 +19,8 @@ recordPostLimitCheck(RecordFieldLimits::boundedString([], 'field', 3) === false,
 $valid = ['Label', 'user', 'secret', 'https://example.test', 'notes', 'Personal', 'Folder'];
 recordPostLimitCheck(RecordFieldLimits::withinLimits(...$valid), 'Normal record should pass limits.');
 recordPostLimitCheck(RecordFieldLimits::withinLimits(str_repeat('L', 200), 'user', 'secret', '', '', 'Personal', ''), 'Maximum label should pass.');
+recordPostLimitCheck(RecordFieldLimits::withinLimits('Label', str_repeat('u', 512), 'secret', '', '', str_repeat('c', 50), str_repeat('f', 100)), 'Maximum username/category/folder lengths should pass.');
+recordPostLimitCheck(RecordFieldLimits::withinLimits('Label', 'user', str_repeat('p', 4096), str_repeat('u', 2048), str_repeat('n', 10000), 'Personal', ''), 'Maximum password, URL, and notes lengths should pass.');
 recordPostLimitCheck(!RecordFieldLimits::withinLimits(str_repeat('L', 201), 'user', 'secret', '', '', 'Personal', ''), 'Over-limit label should fail.');
 recordPostLimitCheck(!RecordFieldLimits::withinLimits('Label', str_repeat('u', 513), 'secret', '', '', 'Personal', ''), 'Over-limit username should fail.');
 recordPostLimitCheck(!RecordFieldLimits::withinLimits('Label', 'user', str_repeat('p', 4097), '', '', 'Personal', ''), 'Over-limit password should fail.');
