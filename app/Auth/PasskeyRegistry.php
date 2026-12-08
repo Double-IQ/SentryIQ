@@ -23,6 +23,14 @@ final class PasskeyRegistry
         return self::validate($data);
     }
 
+    public static function assertRegistrationSalt(string|false $storedSalt, string $submittedSalt, bool $hasCredentials): void
+    {
+        if (strlen($submittedSalt) !== 32 || ($hasCredentials && ($storedSalt === false || strlen($storedSalt) !== 32))
+            || ($storedSalt !== false && strlen($storedSalt) === 32 && !hash_equals($storedSalt, $submittedSalt))) {
+            throw new \RuntimeException('Passkey registration salt is stale or inconsistent with the existing registry.');
+        }
+    }
+
     public static function validate(array $data): array
     {
         if (($data['version'] ?? null) !== 1 || !is_string($data['prf_salt'] ?? null)
