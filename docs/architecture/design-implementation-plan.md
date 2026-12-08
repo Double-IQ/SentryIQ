@@ -370,3 +370,8 @@ The active record edit/delete form posts to `record_actions.php`, whose edit han
 ## 2026-12-07 Document upload metadata name bounds
 
 The document upload path previously stored `basename()` of the client-provided filename without a length bound or control-character cleanup. Added `DocumentOriginalName::normalize()` to strip path components and ASCII control bytes, normalize blank names to a safe extension-based fallback, and cap stored display names at 255 bytes (UTF-8-safe truncation when mbstring is present). Upload metadata now uses this helper. Added regression coverage for traversal-style names, controls, blank names, and oversize input; wired it into Gallery Security CI. This is display metadata hygiene only and does not change document encryption/storage format.
+
+
+## 2026-12-08 Canonical Vault category/folder navigation rebased to current main
+
+Rebased the case-insensitive category/folder navigation changes from PR #220 and selector restoration changes from PR #223 onto current main. Category URL values resolve to canonical stored category names, stale folders return to category root, record filtering matches casing consistently, and add/edit selectors restore categories/folders using NFC-normalized matching. Added a shared PHP NameMatcher with focused case/Unicode regression tests and wired it into Gallery Security CI. This consolidation also captures the closure comparator correctly inside the record filter callback. CI qualification remains pending.
