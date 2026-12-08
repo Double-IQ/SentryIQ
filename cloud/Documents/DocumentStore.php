@@ -136,7 +136,9 @@ final class DocumentStore
                 || $opened['ino'] !== $linked['ino']) {
                 throw new RuntimeException('Document metadata lock path changed unexpectedly.');
             }
-            @chmod($lockPath, 0600);
+            if (!@chmod($lockPath, 0600)) throw new RuntimeException('Document metadata lock permissions could not be secured.');
+            $lockPermissions = @fileperms($lockPath);
+            if (!is_int($lockPermissions) || ($lockPermissions & 0077) !== 0) throw new RuntimeException('Document metadata lock permissions are not owner-only.');
             if (!flock($lock, $operation)) {
                 throw new RuntimeException('Unable to lock document metadata.');
             }
