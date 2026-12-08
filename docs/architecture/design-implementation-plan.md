@@ -388,3 +388,5 @@ The two active record edit routes (`vault_actions.php` and `record_actions.php`)
 A shared optional-URL input policy and regression tests now ensure blank edit URLs are interpreted as an intentional clear, valid-sized URL input passes through, and oversized values fail before URL validation/icon work. This testable helper is used by both active edit routes.
 
 The same combined PR now includes the vault add/edit UI maxlength bounds and category/folder creation bounds formerly isolated in PR #254, so frontend and backend field policy can merge together without overlapping DashboardActions.php changes. Category remains 50; folder creation now permits the backend's 100-character limit.
+
+The dedicated record edit route now also avoids calling the icon cache with an empty URL when a user clears the address; it removes the old icon and stores null icon metadata. This closes the blank-URL edge case without an unnecessary/invalid icon fetch.
