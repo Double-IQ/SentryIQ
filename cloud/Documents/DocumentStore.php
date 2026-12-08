@@ -172,14 +172,18 @@ final class DocumentStore
                 || $opened['ino'] !== $linked['ino']) {
                 throw new RuntimeException('Document metadata file path changed unexpectedly.');
             }
-            if ((int)($opened['size'] ?? 0) > 16 * 1024 * 1024) {
-                throw new RuntimeException('Document metadata file exceeds the size limit.');
+            $expectedSize = $opened['size'] ?? false;
+            if (!is_int($expectedSize) || $expectedSize < 1 || $expectedSize > 16 * 1024 * 1024) {
+                throw new RuntimeException('Document metadata file exceeds the size limit or has invalid size.');
             }
             $permissions = (int)($opened['mode'] ?? 0);
             if (($permissions & 0077) !== 0) {
                 throw new RuntimeException('Document metadata file permissions must be owner-only.');
             }
             $raw = stream_get_contents($handle, 16 * 1024 * 1024 + 1);
+            if (!is_string($raw) || strlen($raw) !== $expectedSize || strlen($raw) > 16 * 1024 * 1024) {
+                throw new RuntimeException('Document metadata read failed size integrity checks.');
+            }
         } finally {
             fclose($handle);
         }
