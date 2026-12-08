@@ -6,6 +6,7 @@ require_once dirname(__DIR__, 2) . '/security_bootstrap.php';
 sentryiq_security_bootstrap();
 sentryiq_require_auth();
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStore.php';
+require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStoragePaths.php';
 use SentryIQCloud\Documents\DocumentStore;
 
 $configFile = dirname(__DIR__, 2) . '/sentryiq_config.php';
@@ -13,6 +14,12 @@ $config = is_file($configFile) ? require $configFile : null;
 if (!is_array($config)) { http_response_code(503); exit('SentryIQ configuration is unavailable.'); }
 $dataDir = rtrim((string)($config['data_dir'] ?? ''), '/');
 if ($dataDir === '' || !str_starts_with($dataDir, '/') || !is_dir($dataDir) || is_link($dataDir)) { http_response_code(503); exit('SentryIQ secure runtime is unavailable.'); }
+try {
+    $filesDir = \\SentryIQCloud\\Documents\\DocumentStoragePaths::filesDirectory($dataDir, false);
+} catch (Throwable) {
+    http_response_code(503);
+    exit('SentryIQ document storage is unavailable.');
+}
 $engine = $dataDir . '/vault_engine.php';
 if (!is_file($engine) || is_link($engine)) { http_response_code(503); exit('SentryIQ secure runtime is unavailable.'); }
 require_once $engine;
@@ -25,7 +32,7 @@ $store = new DocumentStore($dataDir . '/documents/metadata.json');
 $metadata = $store->all()[$id] ?? null;
 if (!is_array($metadata)) { http_response_code(404); exit('Document not found.'); }
 $filename = (string)($metadata['filename'] ?? '');
-$path = $dataDir . '/documents/files/' . $filename;
+$path = $filesDir . '/' . $filename;
 if ($filename === '' || !preg_match('/^[a-f0-9]{32}\.[a-z0-9]+$/', $filename) || !is_file($path) || is_link($path)) { http_response_code(404); exit('Document not found.'); }
 
 $mime = (string)($metadata['mime'] ?? 'application/octet-stream');
