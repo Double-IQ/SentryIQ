@@ -108,7 +108,7 @@ foreach ($names as $i => $originalName) {
         @unlink($path);
         $failed++;
         $logPath = $dataDir . '/documents_upload.log';
-        try { \\SentryIQ\\Security\\BoundedLog::append($logPath, '[' . date('c') . '] name=' . basename((string)$originalName) . ' class=' . $e::class . ' message=' . trim($e->getMessage()) . PHP_EOL); } catch (Throwable) {}
+        try { \SentryIQ\Security\BoundedLog::append($logPath, '[' . date('c') . '] name=' . basename((string)$originalName) . ' class=' . $e::class . ' message=' . trim($e->getMessage()) . PHP_EOL); } catch (Throwable) {}
     }
 }
 
