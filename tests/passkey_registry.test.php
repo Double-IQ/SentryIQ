@@ -53,6 +53,27 @@ try {
 }
 passkeyRegistryAssert($staleSaltRejected, 'A stale registration ceremony must not rotate the salt wrapping existing vault keys.');
 passkeyRegistryAssert(PasskeyRegistry::decode(json_encode($registry, JSON_THROW_ON_ERROR)) === $registry, 'Valid JSON registry must decode.');
+$registryPath = sys_get_temp_dir() . '/sentryiq-passkey-registry-' . bin2hex(random_bytes(8));
+$outsidePath = $registryPath . '.outside';
+file_put_contents($outsidePath, json_encode($registry, JSON_THROW_ON_ERROR));
+try {
+    passkeyRegistryAssert(PasskeyRegistry::readFile($registryPath) === [], 'Missing registry should be treated as uninitialized.');
+    file_put_contents($registryPath, json_encode($registry, JSON_THROW_ON_ERROR));
+    passkeyRegistryAssert(PasskeyRegistry::readFile($registryPath) === $registry, 'Valid registry file should load safely.');
+    unlink($registryPath);
+    if (symlink($outsidePath, $registryPath)) {
+        $symlinkRejected = false;
+        try {
+            PasskeyRegistry::readFile($registryPath);
+        } catch (RuntimeException) {
+            $symlinkRejected = true;
+        }
+        passkeyRegistryAssert($symlinkRejected, 'Symlinked registry file must fail closed.');
+    }
+} finally {
+    if (is_link($registryPath) || is_file($registryPath)) unlink($registryPath);
+    if (is_file($outsidePath)) unlink($outsidePath);
+}
 passkeyRegistryReject(['version'=>1,'prf_salt'=>$registry['prf_salt'],'credentials'=>array_fill(0,51,$registry['credentials'][0])], 'More than 50 passkeys must be rejected.');
 $duplicate = $registry;
 $duplicate['credentials'][] = $registry['credentials'][0];
