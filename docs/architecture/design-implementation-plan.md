@@ -415,3 +415,5 @@ DocumentStoragePaths now also canonicalizes and enforces 0700 on the intermediat
 Storage path tests now assert the intermediate `documents` directory as well as the `files` leaf is owner-only after secure initialization.
 
 Added dedicated encrypted download reader regression coverage for exact reads, owner-only mode enforcement, symlink rejection without following the target, and an oversized sparse file rejected before payload read; Gallery Security CI runs it.
+
+Gallery Security workflow review removed duplicate invocations of the encrypted blob writer and download-reader regression tests; each focused test now runs once per CI job.
