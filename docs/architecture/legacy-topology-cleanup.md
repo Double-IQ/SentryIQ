@@ -12,7 +12,8 @@ The following repository-only components were removed because they implement the
 - The `integrity_event.php` Node 4 endpoint.
 - Node 4 and A/B-specific CLI scripts.
 - Regression tests that exercised only the deleted A/B/Node 4 implementations.
-- CI workflows dedicated to the retired multi-node implementation, including the v0.1.2 workflow that still executed deleted Node A/B/C and dual-node report tests. Generic release-attestation coverage remains in `native-release-attestation.yml`.
+- CI workflows dedicated to the retired multi-node implementation, including the v0.1.2 workflow that still executed deleted Node A/B/C and dual-node report tests.
+- The duplicate `tuf-root-store.yml` workflow; its TUF root persistence and upstream patch checks are already covered by `tuf-patch-validation.yml`.
 - Active Node 4 deployment/report-contract documentation and the active Cloudflare Node A runbook.
 
 ## Intentionally retained for redesign
