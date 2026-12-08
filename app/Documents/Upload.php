@@ -21,8 +21,10 @@ if (!is_string($masterKey) || strlen($masterKey) !== 32) { http_response_code(40
 
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStore.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentOriginalName.php';
+require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentUploadReader.php';
 use SentryIQCloud\Documents\DocumentStore;
 use SentryIQCloud\Documents\DocumentOriginalName;
+use SentryIQCloud\Documents\DocumentUploadReader;
 
 $root = $dataDir . '/documents';
 $filesDir = $root . '/files';
@@ -60,14 +62,14 @@ foreach ($names as $i => $originalName) {
     $tmp = (string)($tmpNames[$i] ?? '');
     $size = (int)($sizes[$i] ?? 0);
     if ($error !== UPLOAD_ERR_OK || $tmp === '' || !is_uploaded_file($tmp) || $size <= 0 || $size > 100 * 1024 * 1024) { $failed++; continue; }
-    $mime = (string)($finfo->file($tmp) ?: '');
-    if (!isset($allowed[$mime])) { $failed++; continue; }
-    $extension = $allowed[$mime];
-    $id = bin2hex(random_bytes(16));
-    $path = $filesDir . '/' . $id . '.' . $extension;
-    $raw = @file_get_contents($tmp);
-    if (!is_string($raw) || strlen($raw) !== $size) { $failed++; continue; }
+    $path = null;
     try {
+        $raw = DocumentUploadReader::read($tmp, $size);
+        $mime = (string)($finfo->buffer($raw) ?: '');
+        if (!isset($allowed[$mime])) { $failed++; continue; }
+        $extension = $allowed[$mime];
+        $id = bin2hex(random_bytes(16));
+        $path = $filesDir . '/' . $id . '.' . $extension;
         $encrypted = \vault_encrypt_blob_with_key($raw, 'document:' . $id, $masterKey);
         $temporary = $path . '.tmp-' . bin2hex(random_bytes(8));
         if (@file_put_contents($temporary, $encrypted, LOCK_EX) === false || !@rename($temporary, $path)) {
@@ -87,7 +89,7 @@ foreach ($names as $i => $originalName) {
         ]);
         $success++;
     } catch (Throwable $e) {
-        @unlink($path);
+        if (is_string($path)) @unlink($path);
         $failed++;
         $logPath = $dataDir . '/documents_upload.log';
         @file_put_contents($logPath, '[' . date('c') . '] name=' . basename((string)$originalName) . ' class=' . $e::class . ' message=' . trim($e->getMessage()) . PHP_EOL, FILE_APPEND | LOCK_EX);
