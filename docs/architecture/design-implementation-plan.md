@@ -414,3 +414,8 @@ Additional passkey registry hardening: lock acquisition now rechecks the opened 
 Passkey registry base64url decoding now requires canonical unpadded encoding by re-encoding decoded bytes and comparing with the submitted representation. This rejects alternate strings that decode to the same credential ID, public key, PRF salt, or AES-GCM envelope bytes, avoiding representation ambiguity in duplicate detection and key-envelope validation. A regression case mutates unused trailing base64url bits while preserving the decoded bytes and confirms the registry rejects the noncanonical form.
 
 Gallery Security exposed a stale structural assertion in `tests/gallery_storage_endpoint.test.js`: it expected the account endpoint itself to call `flock`, but the new hardening deliberately extracted the owner-only inode-checked lock into `PasskeyRegistry::acquireLock`. Updated the test to verify the endpoint delegates to the shared helper and the helper performs the exclusive flock. Production locking behavior is unchanged; PR #240 will rerun Gallery Security.
+
+
+## 2026-12-08 First-run setup input validation and bounds — completed
+
+PR #252 merged after PHP lint, Gallery Security, native integration, policy (8.1–8.5), Android, iOS, TUF, and release-manifest checks passed. The initial setup route now rejects non-string/oversized username, email, master password/confirmation, and owner install token inputs before validation, password hashing, vault initialization, or token comparison; the setup form mirrors the server bounds. This hardens setup only and does not change the approved crypto profile.
