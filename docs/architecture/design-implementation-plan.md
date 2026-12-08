@@ -389,3 +389,6 @@ Additional secret exposure cleanup: the detail password input is marked as a rev
 
 
 The consolidated Vault UX PR also now includes the active PHP add/edit handler's field bounds and generated-ID validation, plus explicit blank-URL clearing. It applies limits before persistence (label 200, username 512, password 4096 bytes, URL 2048 bytes, notes 10000, category 50, folder 100) and adds boundary tests to Gallery Security CI. This folds the former PR #242 into the same Vault feature slice to keep the plan/workflow/source changes together.
+
+
+The consolidated Vault PR now also canonicalizes submitted category casing to the stored encrypted category value on the primary add/edit route, rejects unknown categories and invalid folders rather than silently normalizing them to root, and applies the same field/ID/URL-clear validation to the dedicated record_actions.php route. Dedicated route regressions are included in Gallery Security CI. This folds the former PRs #217, #221 and #238 into the single Vault implementation slice.
