@@ -80,10 +80,23 @@ final class DocumentStore
         $filename = $metadata['filename'];
         $size = $metadata['size'];
         $createdAt = $metadata['created_at'];
+        $allowedMimes = [
+            'application/pdf' => 'pdf', 'text/plain' => 'txt', 'text/csv' => 'csv',
+            'application/rtf' => 'rtf', 'application/msword' => 'doc',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
+            'application/vnd.ms-excel' => 'xls',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+            'application/vnd.ms-powerpoint' => 'ppt',
+            'application/vnd.openxmlformats-officedocument.presentationml.presentation' => 'pptx',
+            'application/vnd.oasis.opendocument.text' => 'odt',
+            'application/vnd.oasis.opendocument.spreadsheet' => 'ods',
+            'application/vnd.oasis.opendocument.presentation' => 'odp',
+        ];
         if (!is_string($name) || $name === '' || strlen($name) > 255
             || preg_match('/[\\\\\\/\\x00-\\x1F\\x7F]/', $name)
             || !is_string($extension) || !preg_match('/^[a-z0-9]{1,10}$/', $extension)
             || !is_string($mime) || !preg_match('/^[a-z0-9.+-]+\\/[a-z0-9.+-]+$/i', $mime)
+            || ($allowedMimes[$mime] ?? null) !== $extension
             || $filename !== $id . '.' . $extension
             || !is_int($size) || $size < 1 || $size > 100 * 1024 * 1024
             || !is_int($createdAt) || $createdAt < 1) {
