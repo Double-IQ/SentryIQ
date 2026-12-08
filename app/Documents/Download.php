@@ -35,7 +35,7 @@ $downloadName = preg_replace('/[\x00-\x1F\x7F]+/', '', $downloadName) ?: 'Docume
 $disposition = in_array($mime, ['application/pdf', 'text/plain', 'text/csv'], true) ? 'inline' : 'attachment';
 
 $encryptedSize = @filesize($path);
-if (!\\SentryIQCloud\\Documents\\DocumentEncryptedDownloadLimits::validSize($encryptedSize)) { http_response_code(404); exit('Document not found.'); }
+if (!\SentryIQCloud\Documents\DocumentEncryptedDownloadLimits::validSize($encryptedSize)) { http_response_code(404); exit('Document not found.'); }
 $encrypted = @file_get_contents($path);
 if (!is_string($encrypted) || $encrypted === '' || strlen($encrypted) !== $encryptedSize) { http_response_code(404); exit('Document not found.'); }
 $contents = \vault_decrypt_blob_with_key($encrypted, 'document:' . $id, $masterKey);
