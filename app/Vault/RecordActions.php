@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/security_bootstrap.php';
+require_once dirname(__DIR__, 2) . '/app/Security/BoundedLog.php';
 sentryiq_security_bootstrap();
 sentryiq_require_auth();
 sentryiq_require_csrf();
@@ -16,13 +17,30 @@ require_once $dataDir . '/vault_icon_cache.php';
 
 function record_action_diagnostic(string $stage, array $details = []): void
 {
-    $directory=defined('SENTRYIQ_DATA_DIR')?SENTRYIQ_DATA_DIR:''; $logFile=defined('SENTRYIQ_DIAGNOSTIC_LOG')?SENTRYIQ_DIAGNOSTIC_LOG:''; if($directory===''||$logFile===''||!is_dir($directory))return;
-    $record=['timestamp'=>date('c'),'stage'=>$stage,'php_version'=>PHP_VERSION,'sapi'=>PHP_SAPI]; foreach($details as $key=>$value)if(is_scalar($value)||$value===null)$record[$key]=$value; $line=json_encode($record,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE); if(is_string($line)){@file_put_contents($logFile,$line.PHP_EOL,FILE_APPEND|LOCK_EX);@chmod($logFile,0600);}
+    $directory = defined('SENTRYIQ_DATA_DIR') ? SENTRYIQ_DATA_DIR : '';
+    $logFile = defined('SENTRYIQ_DIAGNOSTIC_LOG') ? SENTRYIQ_DIAGNOSTIC_LOG : '';
+    if ($directory === '' || $logFile === '' || !is_dir($directory)) return;
+    $record = ['timestamp'=>date('c'),'stage'=>$stage,'php_version'=>PHP_VERSION,'sapi'=>PHP_SAPI];
+    foreach (['reason', 'exception_class'] as $key) {
+        $value = $details[$key] ?? null;
+        if (is_string($value) && preg_match('/^[A-Za-z0-9_.:-]{1,96}$/', $value)) $record[$key] = $value;
+    }
+    if (isset($details['record_count']) && is_int($details['record_count']) && $details['record_count'] >= 0 && $details['record_count'] <= 100000) {
+        $record['record_count'] = $details['record_count'];
+    }
+    $line = json_encode($record, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    if (!is_string($line)) return;
+    try {
+        \SentryIQ\Security\BoundedLog::append($logFile, $line . PHP_EOL, 1048576, 2);
+    } catch (Throwable) {
+        error_log('SentryIQ record diagnostic logging unavailable.');
+    }
 }
+
 function record_action_save_passwords(array $records): bool
 {
     $masterKey=$_SESSION['master_key']??null; if(!is_string($masterKey)||strlen($masterKey)!==32)return false;
-    try{$parts=vault_read_envelope();return vault_write_encrypted_records($records,$masterKey,$parts['kdf']);}catch(Throwable $exception){record_action_diagnostic('RECORD_SAVE_FAILURE',['reason'=>'exception','exception_class'=>$exception::class,'exception_message'=>$exception->getMessage()]);error_log('SentryIQ record save failure: '.$exception::class.': '.$exception->getMessage());return false;}
+    try{$parts=vault_read_envelope();return vault_write_encrypted_records($records,$masterKey,$parts['kdf']);}catch(Throwable $exception){record_action_diagnostic('RECORD_SAVE_FAILURE',['reason'=>'exception','exception_class'=>$exception::class]);error_log('SentryIQ record save failure: '.$exception::class);return false;}
 }
 $action=(string)($_POST['action']??''); $passwords=load_passwords(); if($passwords===false){sentryiq_lock_vault();http_response_code(503);exit('Vault unavailable.');}
 require_once __DIR__ . '/RecordActionNames.php';
