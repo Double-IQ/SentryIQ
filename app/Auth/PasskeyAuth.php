@@ -22,10 +22,9 @@ function passkey_auth_json(array $payload, int $status = 200): never
 
 function pk_request_string(array $request, string $key, int $maxBytes): string|false
 {
-    $value = $request[$key] ?? null;
-    if (!is_string($value) || $maxBytes < 1 || strlen($value) > $maxBytes) return false;
-    return $value;
+    return \SentryIQ\Auth\PasskeyRegistry::boundedString($request, $key, $maxBytes);
 }
+
 function pk_b64(string $value): string { return rtrim(strtr(base64_encode($value), '+/', '-_'), '='); }
 function pk_unb64(string $value): string|false
 {
@@ -207,7 +206,7 @@ function pk_request_salt(array $store): string
 }
 
 try {
-    $origin=pk_origin(); $store=pk_store(); $action=(string)($_GET['action']??'');
+    $origin=pk_origin(); $store=pk_store(); $action=pk_request_string($_GET, 'action', 32); $action=$action===false?'':$action;
     if ($_SERVER['REQUEST_METHOD']==='GET'&&$action==='register-options') {
         sentryiq_require_auth();
         if (count((array)($store['credentials'] ?? [])) >= \SentryIQ\Auth\PasskeyRegistry::MAX_CREDENTIALS) {
