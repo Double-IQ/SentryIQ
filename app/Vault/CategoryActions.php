@@ -15,6 +15,7 @@ if ($dataDir === '' || !is_file($dataDir . '/vault_engine.php')) {
     exit('SentryIQ secure runtime is unavailable.');
 }
 require_once $dataDir . '/vault_engine.php';
+require_once __DIR__ . '/RecordFieldLimits.php';
 
 function save_category_vault(array $records): bool
 {
@@ -34,9 +35,11 @@ function vault_name_key(string $value): string
     return function_exists('mb_strtolower') ? mb_strtolower($value, 'UTF-8') : strtolower($value);
 }
 
-function valid_vault_name(string $value): bool
+function valid_vault_name(string $value, int $maxCharacters = 50): bool
 {
-    return $value !== '' && strlen($value) <= 50 && (bool)preg_match('/^[\p{L}\p{N}][\p{L}\p{N} ._&()\-]{0,49}$/u', $value);
+    $length = function_exists('mb_strlen') ? mb_strlen($value, 'UTF-8') : strlen($value);
+    return $value !== '' && $maxCharacters > 0 && $length <= $maxCharacters
+        && (bool)preg_match('/^[\p{L}\p{N}][\p{L}\p{N} ._&()\-]*$/u', $value);
 }
 
 function redirect_category(string $status, string $category = ''): never
@@ -46,7 +49,8 @@ function redirect_category(string $status, string $category = ''): never
     exit;
 }
 
-$action = (string)($_POST['action'] ?? '');
+$actionInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'action', 16);
+$action = $actionInput === false ? '' : $actionInput;
 $passwords = load_passwords();
 if ($passwords === false) {
     sentryiq_lock_vault();
@@ -55,9 +59,11 @@ if ($passwords === false) {
 }
 
 if ($action === 'create_folder') {
-    $category = trim((string)($_POST['category'] ?? ''));
-    $folder = trim((string)($_POST['folder'] ?? ''));
-    if (!valid_vault_name($category) || !valid_vault_name($folder)) redirect_category('error', $category);
+    $categoryInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'category', 50);
+    $folderInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'folder', 100);
+    if ($categoryInput === false || $folderInput === false) redirect_category('error');
+    $category = trim($categoryInput); $folder = trim($folderInput);
+    if (!valid_vault_name($category, 50) || !valid_vault_name($folder, 100)) redirect_category('error', $category);
 
     $categoryKey = vault_name_key($category);
     $folderKey = vault_name_key($folder);
@@ -85,10 +91,12 @@ if ($action === 'create_folder') {
 }
 
 if ($action === 'rename_folder') {
-    $category = trim((string)($_POST['category'] ?? ''));
-    $folder = trim((string)($_POST['folder'] ?? ''));
-    $newFolder = trim((string)($_POST['new_folder'] ?? ''));
-    if (!valid_vault_name($category) || !valid_vault_name($folder) || !valid_vault_name($newFolder)) redirect_category('error', $category);
+    $categoryInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'category', 50);
+    $folderInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'folder', 100);
+    $newFolderInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'new_folder', 100);
+    if ($categoryInput === false || $folderInput === false || $newFolderInput === false) redirect_category('error');
+    $category = trim($categoryInput); $folder = trim($folderInput); $newFolder = trim($newFolderInput);
+    if (!valid_vault_name($category, 50) || !valid_vault_name($folder, 100) || !valid_vault_name($newFolder, 100)) redirect_category('error', $category);
     $categoryKey = vault_name_key($category);
     $folderKey = vault_name_key($folder);
     $newFolderKey = vault_name_key($newFolder);
@@ -123,9 +131,11 @@ if ($action === 'rename_folder') {
 }
 
 if ($action === 'delete_folder') {
-    $category = trim((string)($_POST['category'] ?? ''));
-    $folder = trim((string)($_POST['folder'] ?? ''));
-    if (!valid_vault_name($category) || !valid_vault_name($folder)) redirect_category('error', $category);
+    $categoryInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'category', 50);
+    $folderInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'folder', 100);
+    if ($categoryInput === false || $folderInput === false) redirect_category('error');
+    $category = trim($categoryInput); $folder = trim($folderInput);
+    if (!valid_vault_name($category, 50) || !valid_vault_name($folder, 100)) redirect_category('error', $category);
     $categoryKey = vault_name_key($category);
     $folderKey = vault_name_key($folder);
     foreach ($passwords as $index => $entry) {
@@ -156,9 +166,11 @@ if ($action === 'delete_folder') {
 }
 
 if ($action === 'rename_category') {
-    $category = trim((string)($_POST['category'] ?? ''));
-    $newCategory = trim((string)($_POST['new_category'] ?? ''));
-    if (!valid_vault_name($category) || !valid_vault_name($newCategory)) redirect_category('error');
+    $categoryInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'category', 50);
+    $newCategoryInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'new_category', 50);
+    if ($categoryInput === false || $newCategoryInput === false) redirect_category('error');
+    $category = trim($categoryInput); $newCategory = trim($newCategoryInput);
+    if (!valid_vault_name($category, 50) || !valid_vault_name($newCategory, 50)) redirect_category('error');
     $categoryKey = vault_name_key($category);
     $newCategoryKey = vault_name_key($newCategory);
     $found = false;
@@ -186,8 +198,10 @@ if ($action === 'rename_category') {
 }
 
 if ($action === 'delete_category') {
-    $category = trim((string)($_POST['category'] ?? ''));
-    if (!valid_vault_name($category)) redirect_category('error');
+    $categoryInput = \SentryIQ\Vault\RecordFieldLimits::boundedString($_POST, 'category', 50);
+    if ($categoryInput === false) redirect_category('error');
+    $category = trim($categoryInput);
+    if (!valid_vault_name($category, 50)) redirect_category('error');
     $categoryKey = vault_name_key($category);
     $found = false;
     foreach ($passwords as $index => $entry) {
