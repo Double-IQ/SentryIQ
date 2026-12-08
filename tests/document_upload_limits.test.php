@@ -12,7 +12,7 @@ function documentUploadLimitsAssert(bool $condition, string $message): void
 }
 
 documentUploadLimitsAssert(DocumentUploadLimits::validBatch([1]), 'Small upload batch should pass.');
-documentUploadLimitsAssert(DocumentUploadLimits::validBatch(array_fill(0, 10, DocumentUploadLimits::MAX_FILE_BYTES)), 'Ten files at max size should pass aggregate cap.');
+documentUploadLimitsAssert(DocumentUploadLimits::validBatch(array_fill(0, 10, 20 * 1024 * 1024)), 'Ten files totaling exactly 200 MiB should pass aggregate cap.');
 documentUploadLimitsAssert(!DocumentUploadLimits::validBatch(array_fill(0, 11, 1)), 'More than ten files should fail.');
 documentUploadLimitsAssert(!DocumentUploadLimits::validBatch([DocumentUploadLimits::MAX_FILE_BYTES + 1]), 'Single oversized file should fail.');
 documentUploadLimitsAssert(!DocumentUploadLimits::validBatch([DocumentUploadLimits::MAX_BATCH_BYTES, 1]), 'Aggregate batch over 200 MiB should fail.');
