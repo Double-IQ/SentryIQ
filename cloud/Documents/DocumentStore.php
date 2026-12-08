@@ -9,6 +9,8 @@ use Throwable;
 
 final class DocumentStore
 {
+    private const MAX_RECORDS = 10000;
+
     public function __construct(private readonly string $path)
     {
         if ($this->path === '' || !str_starts_with($this->path, '/') || is_link($this->path)) {
@@ -49,6 +51,9 @@ final class DocumentStore
         $this->validateId($id);
         $this->validateMetadata($id, $metadata);
         $this->mutate(static function (array &$data) use ($id, $metadata): void {
+            if (!array_key_exists($id, $data) && count($data) >= self::MAX_RECORDS) {
+                throw new RuntimeException('Document metadata record limit reached.');
+            }
             $data[$id] = $metadata;
         });
     }
@@ -181,7 +186,9 @@ final class DocumentStore
         } catch (Throwable) {
             throw new RuntimeException('Document metadata file is invalid.');
         }
-        if (!is_array($data)) throw new RuntimeException('Document metadata file is invalid.');
+        if (!is_array($data) || count($data) > self::MAX_RECORDS) {
+            throw new RuntimeException('Document metadata file is invalid or exceeds the record limit.');
+        }
         foreach ($data as $id => $metadata) {
             if (!is_string($id) || !preg_match('/^[a-f0-9]{32}$/', $id) || !is_array($metadata)) {
                 throw new RuntimeException('Document metadata contains an invalid entry.');
