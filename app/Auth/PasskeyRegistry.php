@@ -154,8 +154,12 @@ final class PasskeyRegistry
     private static function decodeBase64Url(string $value): string|false
     {
         if ($value === '' || !preg_match('/^[A-Za-z0-9_-]+$/', $value)) return false;
+        $encoded = $value;
         $padding = strlen($value) % 4;
         if ($padding !== 0) $value .= str_repeat('=', 4 - $padding);
-        return base64_decode(strtr($value, '-_', '+/'), true);
+        $decoded = base64_decode(strtr($value, '-_', '+/'), true);
+        if (!is_string($decoded)) return false;
+        $canonical = rtrim(strtr(base64_encode($decoded), '+/', '-_'), '=');
+        return hash_equals($canonical, $encoded) ? $decoded : false;
     }
 }
