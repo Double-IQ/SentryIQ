@@ -396,3 +396,5 @@ Encrypted document blob persistence in the consolidated Documents PR now uses `D
 The browser upload limit feedback now uses an aria-live region for accessible announcement when file selection exceeds the configured limits.
 
 Document listing creates the secure owner-only files directory on first visit if it does not exist, so a freshly installed user with zero uploaded documents sees an empty Documents page instead of a false storage-unavailable error.
+
+Upload exception cleanup now uses the same fail-closed document blob deletion helper and logs a bounded generic cleanup failure if a generated encrypted blob cannot be removed after metadata/storage failure, rather than silently ignoring an orphan-file cleanup error.
