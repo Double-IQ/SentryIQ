@@ -24,7 +24,7 @@ if (!is_array($metadata)) { header('Location: documents.php?status=error'); exit
 $filename = (string)($metadata['filename'] ?? '');
 if (!preg_match('/^[a-f0-9]{32}\.[a-z0-9]+$/', $filename)) { header('Location: documents.php?status=error'); exit; }
 $path = $dataDir . '/documents/files/' . $filename;
-if (!\\SentryIQCloud\\Documents\\DocumentFileDeletion::delete($path)) {
+if (!\SentryIQCloud\Documents\DocumentFileDeletion::delete($path)) {
     http_response_code(503);
     exit('Document could not be deleted safely.');
 }
