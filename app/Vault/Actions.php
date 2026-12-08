@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/security_bootstrap.php';
+require_once __DIR__ . '/SettingsInput.php';
 sentryiq_security_bootstrap();
 sentryiq_require_auth();
 sentryiq_require_csrf();
@@ -141,11 +142,21 @@ if ($action === 'delete') {
 if ($action === 'save_settings') {
     sentryiq_require_fresh_auth();
 
-    $username = trim((string)($_POST['app_username'] ?? ''));
-    $email = filter_var(trim((string)($_POST['two_fa_email_field'] ?? '')), FILTER_VALIDATE_EMAIL);
-    $imapPassword = (string)($_POST['imap_password_field'] ?? '');
-    $requestedBaseUrl = rtrim(trim((string)($_POST['base_url_field'] ?? '')), '/');
-    $requestedDirectory = rtrim(trim((string)($_POST['data_directory'] ?? '')), '/');
+    $usernameInput = \SentryIQ\Vault\SettingsInput::boundedString($_POST, 'app_username', 64);
+    $emailInput = \SentryIQ\Vault\SettingsInput::boundedString($_POST, 'two_fa_email_field', 254);
+    $imapPasswordInput = \SentryIQ\Vault\SettingsInput::boundedString($_POST, 'imap_password_field', 4096);
+    $baseUrlInput = \SentryIQ\Vault\SettingsInput::boundedString($_POST, 'base_url_field', 2048);
+    $directoryInput = \SentryIQ\Vault\SettingsInput::boundedString($_POST, 'data_directory', 4096);
+    if ($usernameInput === false || $emailInput === false || $imapPasswordInput === false
+        || $baseUrlInput === false || $directoryInput === false) {
+        header('Location: index.php?status=error&pane=settings');
+        exit;
+    }
+    $username = trim($usernameInput);
+    $email = filter_var(trim($emailInput), FILTER_VALIDATE_EMAIL);
+    $imapPassword = $imapPasswordInput;
+    $requestedBaseUrl = rtrim(trim($baseUrlInput), '/');
+    $requestedDirectory = rtrim(trim($directoryInput), '/');
     $baseParts = parse_url($requestedBaseUrl);
 
     if (!preg_match('/^[A-Za-z0-9._-]{2,64}$/', $username) || !$email) {
