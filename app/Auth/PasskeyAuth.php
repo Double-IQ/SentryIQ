@@ -43,13 +43,51 @@ function pk_path(): string
     if ($dataDir === '') throw new RuntimeException('SentryIQ secure data directory is unavailable.');
     return $dataDir . '/passkeys.json';
 }
+function pk_validate_store(array $data): array
+{
+    if (($data['version'] ?? null) !== 1 || !is_string($data['prf_salt'] ?? null)
+        || !is_array($data['credentials'] ?? null) || count($data['credentials']) > 50) {
+        throw new RuntimeException('Passkey registry schema or credential count is invalid.');
+    }
+    $salt = pk_unb64($data['prf_salt']);
+    if ($salt === false || strlen($salt) !== 32) throw new RuntimeException('Passkey registry PRF salt is invalid.');
+    $seen = [];
+    foreach ($data['credentials'] as $record) {
+        if (!is_array($record) || !is_string($record['credential_id'] ?? null)
+            || !is_string($record['public_key'] ?? null) || !is_string($record['username'] ?? null)
+            || !is_array($record['wrap'] ?? null) || !is_int($record['sign_count'] ?? null)
+            || !is_int($record['created_at'] ?? null)) {
+            throw new RuntimeException('Passkey registry credential entry is invalid.');
+        }
+        $credentialId = pk_unb64($record['credential_id']);
+        $publicKey = pk_unb64($record['public_key']);
+        if ($credentialId === false || strlen($credentialId) < 16 || $publicKey === false
+            || strlen($publicKey) > 4096 || strlen($record['username']) > 256
+            || $record['sign_count'] < 0 || $record['created_at'] < 1
+            || isset($seen[$record['credential_id']])) {
+            throw new RuntimeException('Passkey registry credential values are invalid.');
+        }
+        $seen[$record['credential_id']] = true;
+        foreach (['nonce', 'tag', 'ciphertext'] as $field) {
+            if (!is_string($record['wrap'][$field] ?? null) || pk_unb64($record['wrap'][$field]) === false) {
+                throw new RuntimeException('Passkey registry key envelope is invalid.');
+            }
+        }
+    }
+    return $data;
+}
 function pk_store(): array
 {
     $path = pk_path();
     if (!is_file($path) || is_link($path)) return [];
+    $size = @filesize($path);
+    if (!is_int($size) || $size < 1 || $size > 512 * 1024) throw new RuntimeException('Passkey registry exceeds its size limit.');
     $raw = @file_get_contents($path);
-    $data = is_string($raw) ? json_decode($raw, true) : null;
-    return is_array($data) ? $data : [];
+    if (!is_string($raw) || strlen($raw) !== $size) throw new RuntimeException('Passkey registry could not be read safely.');
+    try { $data = json_decode($raw, true, 32, JSON_THROW_ON_ERROR); }
+    catch (Throwable) { throw new RuntimeException('Passkey registry is invalid.'); }
+    if (!is_array($data)) throw new RuntimeException('Passkey registry is invalid.');
+    return pk_validate_store($data);
 }
 function pk_lock_store()
 {
@@ -66,6 +104,7 @@ function pk_lock_store()
 }
 function pk_save(array $data): void
 {
+    $data = pk_validate_store($data);
     $path = pk_path();
     $tmp = $path . '.tmp-' . bin2hex(random_bytes(12));
     $json = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
@@ -201,6 +240,7 @@ try {
         if (!hash_equals($attestedPublicKeyDer, $submittedPublicKeyDer)) throw new RuntimeException('Submitted passkey public key does not match authenticator attested credential data.');
         $credentialId=pk_b64($rawId); $wrapped=pk_wrap((string)$_SESSION['master_key'],$prf,$salt,$credentialId); $credentials=is_array($store['credentials']??null)?$store['credentials']:[];
         foreach ($credentials as $record) if (is_array($record)&&hash_equals((string)($record['credential_id']??''),$credentialId)) throw new RuntimeException('This passkey is already registered.');
+        if (count($credentials) >= 50) throw new RuntimeException('Passkey registry credential limit reached.');
         $credentials[]=['credential_id'=>$credentialId,'public_key'=>pk_b64($publicKey),'username'=>(string)$_SESSION['app_username'],'wrap'=>$wrapped,'sign_count'=>$auth['counter'],'created_at'=>time()];
         pk_save(['version'=>1,'prf_salt'=>pk_b64($salt),'credentials'=>$credentials]); unset($_SESSION['pk_register_challenge'],$_SESSION['pk_register_salt']); pk_log_security_event('PASSKEY_REGISTERED',pk_visitor_ip(),(string)($_SESSION['app_username']??'unknown')); passkey_auth_json(['status'=>'ok']);
     }
