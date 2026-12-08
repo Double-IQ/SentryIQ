@@ -74,11 +74,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['recovery_login'])) {
         $recovery_failed = true;
     } else {
         $recoveryKey = (string)($_POST['recovery_key'] ?? '');
-        try {
-            $parts = vault_read_envelope();
-            $vmk = vault_unwrap_vmk_with_recovery_key($parts['envelope'], $recoveryKey);
-        } catch (Throwable) {
+        if (strlen($recoveryKey) > 256) {
             $vmk = false;
+        } else {
+            try {
+                $parts = vault_read_envelope();
+                $vmk = vault_unwrap_vmk_with_recovery_key($parts['envelope'], $recoveryKey);
+            } catch (Throwable) {
+                $vmk = false;
+            }
         }
         if ($vmk === false) {
             sentryiq_throttle_failure('recovery', $ip, 5, 900, 900);
