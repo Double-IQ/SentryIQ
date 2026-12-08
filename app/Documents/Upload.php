@@ -26,7 +26,7 @@ use SentryIQCloud\Documents\DocumentStore;
 use SentryIQCloud\Documents\DocumentOriginalName;
 
 try {
-    $filesDir = \\SentryIQCloud\\Documents\\DocumentStoragePaths::filesDirectory($dataDir, true);
+    $filesDir = \SentryIQCloud\Documents\DocumentStoragePaths::filesDirectory($dataDir, true);
 } catch (Throwable) {
     http_response_code(503);
     exit('Document storage is unavailable.');
