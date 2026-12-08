@@ -375,3 +375,8 @@ The document upload path previously stored `basename()` of the client-provided f
 ## 2026-12-08 Vault application settings input validation
 
 The authenticated settings-save action now uses a bounded plain-string extractor for username (64 bytes), 2FA email (254), optional IMAP password (4 KiB), HTTPS base URL (2 KiB), and data directory (4 KiB). Array/object and oversized inputs are rejected before path parsing, data-directory migration/copy, config writes, or encrypted vault persistence. The settings UI maxlength attributes match the server bounds; regression tests and Gallery Security CI cover the helper. CI qualification is pending on PR #255.
+
+
+## 2026-12-08 Strict typed and bounded vault record mutation inputs
+
+Both general `vault_actions.php` and the dedicated `record_actions.php` now reject non-string/array and oversized fields before trimming, URL validation, icon fetches, or vault writes. Shared limits cover label 200, username 512, password 4096 bytes, URL 2048, notes 10000, category 50, folder 100; record IDs must be canonical lowercase 32-character hex. Category/folder mutation routes also type-check all input strings and permit the full 100-character folder bound while retaining 50-character category names. Regression coverage exercises typed input, field boundaries, and ID shape; Gallery Security CI runs it. This combined PR also carries the settings-input hardening from PR #256 to avoid multiple overlapping edits to app/Vault/Actions.php.
