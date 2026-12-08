@@ -43,6 +43,12 @@ $registry = [
     ]],
 ];
 passkeyRegistryAssert(PasskeyRegistry::validate($registry) === $registry, 'Valid registry must pass.');
+$nonCanonicalSalt = $registry;
+$alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+$lastIndex = strpos($alphabet, substr($nonCanonicalSalt['prf_salt'], -1));
+$aliasIndex = ($lastIndex & 60) | (($lastIndex + 1) & 3);
+$nonCanonicalSalt['prf_salt'] = substr($nonCanonicalSalt['prf_salt'], 0, -1) . $alphabet[$aliasIndex];
+passkeyRegistryReject($nonCanonicalSalt, 'Non-canonical base64url PRF salt must be rejected.');
 passkeyRegistryAssert(PasskeyRegistry::boundedString(['action'=>'login'], 'action', 32) === 'login', 'Valid passkey request strings should pass.');
 passkeyRegistryAssert(PasskeyRegistry::boundedString(['action'=>['login']], 'action', 32) === false, 'Array-shaped passkey request fields must be rejected.');
 passkeyRegistryAssert(PasskeyRegistry::boundedString(['action'=>str_repeat('x', 33)], 'action', 32) === false, 'Oversized passkey request fields must be rejected.');
