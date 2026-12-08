@@ -407,3 +407,5 @@ Encrypted document downloads now use `DocumentEncryptedDownloadReader` rather th
 Upload limit regression coverage now asserts both exact 50 MiB aggregate acceptance and one-byte-over rejection in addition to per-file/count boundaries.
 
 Encrypted download reading now uses an inode-checked bounded stream reader rather than `filesize()` followed by unbounded `file_get_contents()`: it verifies opened-vs-linked inode, regular-file type, owner-only mode, 35 MiB cap, and exact bytes read before decryption.
+
+DocumentStore metadata reads now verify the opened file's positive ≤16 MiB size and require the bounded stream read length to match the exact fstat size, failing closed on concurrent file replacement/growth/shrinkage.
