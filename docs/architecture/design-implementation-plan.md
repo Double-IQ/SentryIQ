@@ -389,3 +389,6 @@ The document size policy was reduced to 25 MiB per file and 50 MiB aggregate (35
 Document upload diagnostic entries now sanitize filenames and strip/control-limit exception messages before bounded log append, preventing raw path/control injection and oversized user-derived log lines.
 
 The document listing route now uses the same canonical private storage path helper as upload/download/delete, rejecting symlinked or noncanonical files directories instead of silently traversing a storage path that the download endpoint would reject.
+
+
+Encrypted document blob persistence in the consolidated Documents PR now uses `DocumentEncryptedBlobWriter`: exclusive owner-only temporary creation, full-write loop, flush/fsync and inode-size verification, then same-directory hard-link commit that refuses to replace an existing destination. The final blob's type, size, and owner-only permissions are checked; failure removes temporary/partial artifacts. Gallery Security CI includes duplicate-destination and symlink regression coverage. This closes the prior partial-write/overwrite gap in the upload endpoint; it does not change the PHP-side encryption boundary.
