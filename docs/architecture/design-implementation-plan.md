@@ -380,3 +380,5 @@ PasskeyAuth.php also now caps raw POST bodies at 64 KiB and reads at most cap+1 
 
 
 The bounded passkey registry checks are now factored into reusable app/Auth/PasskeyRegistry.php, shared by the authentication API and the passkey-management page. The management page no longer silently renders an empty list from malformed JSON; it fails closed and disables credential-changing UI when registry validation fails. tests/passkey_registry.test.php covers valid decode, the 50-entry cap, duplicate credential IDs, invalid AES-GCM nonce length, unknown schema fields, and over-limit serialized data; Gallery Security CI runs it. PR #240 remains open pending workflow results.
+
+The shared registry validator now also parses every stored credential public key with OpenSSL and requires a valid P-256 EC key, rejects empty/control-character usernames, and tests malformed-key rejection. This prevents a syntactically base64-shaped but unusable/incorrect-curve public key from being accepted as registry state; registration already enforced the same ES256 curve before writing.
