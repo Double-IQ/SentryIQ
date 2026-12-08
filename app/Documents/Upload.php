@@ -92,7 +92,7 @@ foreach ($names as $i => $originalName) {
     try {
         $encrypted = \vault_encrypt_blob_with_key($raw, 'document:' . $id, $masterKey);
         if (!is_string($encrypted) || $encrypted === '') throw new RuntimeException('Document encryption failed.');
-        \\SentryIQCloud\\Documents\\DocumentEncryptedBlobWriter::write($path, $encrypted);
+        \SentryIQCloud\Documents\DocumentEncryptedBlobWriter::write($path, $encrypted);
 
         $safeName = DocumentOriginalName::normalize((string)$originalName, $extension);
         $store->put($id, [
