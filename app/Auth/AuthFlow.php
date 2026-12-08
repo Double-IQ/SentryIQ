@@ -44,6 +44,17 @@ function sentryiq_claim_2fa_email_cooldown(string $ip, ?int $now = null): bool
     return sentryiq_throttle_store()->claimCooldown('2fa_email', $ip, 60, $now);
 }
 
+function sentryiq_safe_recovery_unlock(array $envelope, string $recoveryKey): string|false
+{
+    if ($recoveryKey === '' || strlen($recoveryKey) > 256) return false;
+    try {
+        $vmk = vault_unwrap_vmk_with_recovery_key($envelope, $recoveryKey);
+    } catch (Throwable) {
+        return false;
+    }
+    return is_string($vmk) && strlen($vmk) === 32 ? $vmk : false;
+}
+
 function sentryiq_safe_vault_unlock(string $password): array|false
 {
     if ($password === '' || strlen($password) > 4096) return false;
@@ -74,15 +85,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['recovery_login'])) {
         $recovery_failed = true;
     } else {
         $recoveryKey = (string)($_POST['recovery_key'] ?? '');
-        if (strlen($recoveryKey) > 256) {
+        try {
+            $parts = vault_read_envelope();
+            $vmk = sentryiq_safe_recovery_unlock($parts['envelope'], $recoveryKey);
+        } catch (Throwable) {
             $vmk = false;
-        } else {
-            try {
-                $parts = vault_read_envelope();
-                $vmk = vault_unwrap_vmk_with_recovery_key($parts['envelope'], $recoveryKey);
-            } catch (Throwable) {
-                $vmk = false;
-            }
         }
         if ($vmk === false) {
             sentryiq_throttle_failure('recovery', $ip, 5, 900, 900);
