@@ -377,3 +377,39 @@ The document upload path previously stored `basename()` of the client-provided f
 The initial installation/setup route now uses a shared bounded string extractor for username (64 bytes), 2FA email (254), master password and confirmation (4 KiB each), and owner install token (128). Array/object inputs and oversized values are rejected before setup validation, password hashing, vault initialization, or token comparison; no PHP array-to-string warnings. `tests/first_run_input.test.php` covers valid, missing, array, oversized, and invalid-bound inputs and is wired into Gallery Security CI. CI qualification remains pending on PR #252. This hardens setup only and does not change the approved crypto profile.
 
 The first-run HTML form now mirrors the server-side byte bounds with maxlength attributes for owner token, username, email, and password/confirmation, improving UX without relying on client validation for security.
+
+Canonical Vault category/folder navigation rebased to current main
+
+Rebased the case-insensitive category/folder navigation changes from PR #220 and selector restoration changes from PR #223 onto current main. Category URL values resolve to canonical stored category names, stale folders return to category root, record filtering matches casing consistently, and add/edit selectors restore categories/folders using NFC-normalized matching. Added a shared PHP NameMatcher with focused case/Unicode regression tests and wired it into Gallery Security CI. This consolidation also captures the closure comparator correctly inside the record filter callback. CI qualification remains pending.
+
+
+## 2026-12-08 Vault record search and password reveal UX
+
+Consolidated case-insensitive Vault category/folder navigation with two usability features: local live record search by label, username, or URL (explicitly excludes password and notes from the search index), and an accessible Show/Hide control on the read-only password detail field. Revealed passwords are remasked and the toggle reset when leaving the details panel; password field values are cleared when leaving inactive panels/pagehide. Search normalizes case and diacritics and announces result counts. Added a reusable search matcher and Node regression test, plus Gallery Security CI coverage. This remains client-side UI over the existing PHP-decrypted Vault model; no zero-knowledge claim.
+
+
+The same Vault UX PR now includes the secure browser-side password generator in create/edit forms: Web Crypto randomness with unbiased index selection, mandatory upper/lower/digit/symbol classes, secure shuffle, and an adjustable 16–64 character length (24 default). Generated values are filled only into the masked browser input and are not sent anywhere until the user submits the normal form. Generator boundaries and character-class requirements are covered by Node tests in Gallery Security CI.
+
+
+Additional secret exposure cleanup: the detail password input is marked as a revealable secret and pagehide now clears its value, restores password masking, and resets the Show/Hide button state. This covers the case where the revealed input's type had changed to text and therefore would otherwise evade the previous password-input-only pagehide selector.
+
+
+The consolidated Vault UX PR also now includes the active PHP add/edit handler's field bounds and generated-ID validation, plus explicit blank-URL clearing. It applies limits before persistence (label 200, username 512, password 4096 bytes, URL 2048 bytes, notes 10000, category 50, folder 100) and adds boundary tests to Gallery Security CI. This folds the former PR #242 into the same Vault feature slice to keep the plan/workflow/source changes together.
+
+
+The consolidated Vault PR now also canonicalizes submitted category casing to the stored encrypted category value on the primary add/edit route, rejects unknown categories and invalid folders rather than silently normalizing them to root, and applies the same field/ID/URL-clear validation to the dedicated record_actions.php route. Dedicated route regressions are included in Gallery Security CI. This folds the former PRs #217, #221 and #238 into the single Vault implementation slice.
+
+
+Folder assignment in the primary Vault action now uses the same Unicode-normalized name matcher as category canonicalization and navigation, so create/edit validation resolves folder names against canonical encrypted system-config values consistently rather than relying on ASCII-only strcasecmp.
+
+
+Reveal-state follow-up: every record inspection now forcibly resets the detail password field to masked mode and resets the Show button before filling the newly selected record. This prevents a previously revealed password's text input mode from carrying over to the next record.
+
+
+Search control is rendered only when a category/folder record grid is active, avoiding a nonfunctional search field on the Records landing panel where no record cards are rendered.
+
+
+Search UI is now shown only when the active category/folder actually has saved record cards, avoiding an inert search control in empty views.
+
+
+Vault action POST fields now use a shared bounded scalar extractor before trimming, URL validation, or persistence. Primary add/edit/delete/category/settings actions and the dedicated record edit/delete route reject array/object-valued or oversized fields without PHP array-to-string casts. Byte pre-bounds are aligned with existing character/field limits, and the regression suite covers valid strings, missing values, array/object values, and over-limit input. Gallery Security CI runs the new test. This is request-shape/resource hardening; it does not change Vault encryption or the server-side plaintext boundary.
