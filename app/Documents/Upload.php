@@ -23,6 +23,7 @@ require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStore.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentOriginalName.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentStoragePaths.php';
 require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentUploadLimits.php';
+require_once dirname(__DIR__, 2) . '/cloud/Documents/DocumentEncryptedBlobWriter.php';
 require_once dirname(__DIR__, 2) . '/app/Security/BoundedLog.php';
 use SentryIQCloud\Documents\DocumentStore;
 use SentryIQCloud\Documents\DocumentOriginalName;
@@ -90,12 +91,7 @@ foreach ($names as $i => $originalName) {
     try {
         $encrypted = \vault_encrypt_blob_with_key($raw, 'document:' . $id, $masterKey);
         if (!is_string($encrypted) || $encrypted === '') throw new RuntimeException('Document encryption failed.');
-        $temporary = $path . '.tmp-' . bin2hex(random_bytes(8));
-        if (@file_put_contents($temporary, $encrypted, LOCK_EX) === false || !@chmod($temporary, 0600) || !@rename($temporary, $path)) {
-            @unlink($temporary);
-            throw new RuntimeException('Unable to store encrypted document.');
-        }
-        if (!@chmod($path, 0600)) throw new RuntimeException('Unable to secure encrypted document permissions.');
+        DocumentEncryptedBlobWriter::write($path, $encrypted);
 
         $safeName = DocumentOriginalName::normalize((string)$originalName, $extension);
         $store->put($id, [
