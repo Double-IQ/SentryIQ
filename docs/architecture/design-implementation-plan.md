@@ -383,3 +383,5 @@ Upload now also rejects malformed `$_FILES` array element types without PHP cast
 DocumentStoragePaths also enforces owner-only permissions on the private data root itself, not just the nested documents/files directory.
 
 The Documents upload form now mirrors the server-side 10-file/100 MiB each/200 MiB aggregate limits in browser validation, disables submit when the selection exceeds policy, and shows a concise correction message. Server checks remain authoritative; this reduces avoidable large/invalid upload requests.
+
+The document size policy was reduced to 25 MiB per file and 50 MiB aggregate (35 MiB encrypted envelope) to avoid predictable PHP memory-limit failures from simultaneous plaintext, ciphertext, and base64/JSON buffers in the current in-PHP encryption path. Browser and server limits now match; larger documents require a future streaming/client-side encryption implementation rather than increasing PHP allocation caps.
