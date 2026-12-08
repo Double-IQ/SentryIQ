@@ -69,7 +69,7 @@ foreach ($passwords as $normalizedIndex => $normalizedRow) {
 $passwords = array_values(array_filter($passwords, static fn(array $row): bool => ($row['type'] ?? '') !== 'system_config'));
 $activeVaultView = trim((string)($_GET['vault_view'] ?? 'records'));
 $activeVaultFolder = trim((string)($_GET['vault_folder'] ?? ''));
-$nameKey = static fn(string $value): string => function_exists('mb_strtolower') ? mb_strtolower($value, 'UTF-8') : strtolower($value);
+$nameKey = static fn(string $value): string => \SentryIQ\Vault\NameMatcher::key($value);
 if ($activeVaultView !== 'records') {
     $canonicalCategory = null;
     foreach ($vaultCategories as $storedCategory) {
@@ -80,9 +80,7 @@ if ($activeVaultView !== 'records') {
 $activeCategoryFolders = [];
 if ($activeVaultView !== 'records') {
     foreach ($vaultFolders as $folderCategory => $folderList) {
-        $folderCategoryKey = function_exists('mb_strtolower') ? mb_strtolower($folderCategory, 'UTF-8') : strtolower($folderCategory);
-        $activeCategoryKey = function_exists('mb_strtolower') ? mb_strtolower($activeVaultView, 'UTF-8') : strtolower($activeVaultView);
-        if ($folderCategoryKey === $activeCategoryKey) {
+        if ($nameKey($folderCategory) === $nameKey($activeVaultView)) {
             $activeCategoryFolders = $folderList;
             break;
         }
