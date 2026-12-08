@@ -370,3 +370,8 @@ The active record edit/delete form posts to `record_actions.php`, whose edit han
 ## 2026-12-08 Encrypted document download envelope memory bound
 
 Document downloads now check the encrypted JSON envelope's filesystem size before reading it into PHP memory, rejecting zero, failed-stat, or larger-than-140-MiB blobs and verifying the read length matches the preflight size. The bound leaves room for base64 JSON overhead around the 100-MiB plaintext upload limit while preventing unbounded corrupted-file allocation. Added a focused boundary test and Gallery Security CI coverage. PR #237 CI qualification remains pending. This is a resource bound, not an end-to-end encryption migration.
+
+
+## 2026-12-08 Continuity PHP CI fixture robustness
+
+The Gallery Security suite intermittently failed in the owner continuity proof test because independently generated P-256 role keys could collide and the production verifier correctly rejects duplicated signing/agreement public keys. The test fixture now retries candidate generation and explicitly asserts distinct normalized public points; production verifier behavior and trust policy are unchanged. This is test determinism work, not production key provisioning or device qualification. Included as a CI-stability correction while verifying the document download resource-bound PR.
