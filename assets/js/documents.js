@@ -9,8 +9,8 @@ var form=i.closest('form'),button=form?form.querySelector('button[type="submit"]
 function issue(files){
 if(files.length>10)return 'Choose no more than 10 documents per upload.';
 var total=0;
-for(var x=0;x<files.length;x++){if(files[x].size<=0)return 'Empty files cannot be uploaded.';if(files[x].size>104857600)return 'Each document must be 100 MiB or smaller.';total+=files[x].size;}
-if(total>209715200)return 'The combined upload size must be 200 MiB or smaller.';
+for(var x=0;x<files.length;x++){if(files[x].size<=0)return 'Empty files cannot be uploaded.';if(files[x].size>26214400)return 'Each document must be 25 MiB or smaller.';total+=files[x].size;}
+if(total>52428800)return 'The combined upload size must be 50 MiB or smaller.';
 return '';
 }
 function update(){
