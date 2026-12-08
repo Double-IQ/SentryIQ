@@ -43,6 +43,9 @@ $registry = [
     ]],
 ];
 passkeyRegistryAssert(PasskeyRegistry::validate($registry) === $registry, 'Valid registry must pass.');
+passkeyRegistryAssert(PasskeyRegistry::boundedString(['action'=>'login'], 'action', 32) === 'login', 'Valid passkey request strings should pass.');
+passkeyRegistryAssert(PasskeyRegistry::boundedString(['action'=>['login']], 'action', 32) === false, 'Array-shaped passkey request fields must be rejected.');
+passkeyRegistryAssert(PasskeyRegistry::boundedString(['action'=>str_repeat('x', 33)], 'action', 32) === false, 'Oversized passkey request fields must be rejected.');
 $lockPath = sys_get_temp_dir() . '/sentryiq-passkey-lock-' . bin2hex(random_bytes(8));
 $lockHandle = PasskeyRegistry::acquireLock($lockPath);
 passkeyRegistryAssert(is_resource($lockHandle), 'Registry lock should return a locked file handle.');
