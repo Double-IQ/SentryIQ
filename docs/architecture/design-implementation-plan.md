@@ -400,3 +400,5 @@ Passkey registry locking now uses a shared inode-checked lock helper: it rejects
 Passkey registry writes now fail closed if temporary/final 0600 permissions cannot be applied, if flush/fsync fails, or if the active file is not owner-only after atomic rename. Failed temporary writes are cleaned up, and serialized registry size is checked against the same 512 KiB cap before activation. This aligns write-time guarantees with the shared reader's bounded and permission-checked behavior.
 
 The passkey registry file-read test now explicitly creates its valid fixture with 0600 permissions before asserting a successful read, then switches to 0644 to verify rejection. This matches the newly enforced private-file contract and avoids a test depending on host umask.
+
+The passkey API's fallback PHP error log now records only the static exception class, not raw exception text. Client-facing errors remain as before, while internal logs avoid unbounded message contents/path detail and possible control-character injection. This complements the structured bounded passkey audit log.
