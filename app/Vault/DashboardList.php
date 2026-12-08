@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/RecordActionNames.php';
 // Categories and folders live in the encrypted system_config record. Read the vault once
 // before normalizing records, because normalization removes system_config rows.
 $vaultCategories = [];
@@ -69,16 +70,22 @@ foreach ($passwords as $normalizedIndex => $normalizedRow) {
 $passwords = array_values(array_filter($passwords, static fn(array $row): bool => ($row['type'] ?? '') !== 'system_config'));
 $activeVaultView = trim((string)($_GET['vault_view'] ?? 'records'));
 $activeVaultFolder = trim((string)($_GET['vault_folder'] ?? ''));
-if ($activeVaultView !== 'records' && !in_array($activeVaultView, $vaultCategories, true)) $activeVaultView = 'records';
+if ($activeVaultView !== 'records') {
+    $canonicalCategory = \SentryIQ\Vault\RecordActionNames::category($rawVaultRecords, $activeVaultView);
+    $activeVaultView = $canonicalCategory !== '' ? $canonicalCategory : 'records';
+}
 $activeCategoryFolders = [];
 if ($activeVaultView !== 'records') {
     foreach ($vaultFolders as $folderCategory => $folderList) {
-        $folderCategoryKey = function_exists('mb_strtolower') ? mb_strtolower($folderCategory, 'UTF-8') : strtolower($folderCategory);
-        $activeCategoryKey = function_exists('mb_strtolower') ? mb_strtolower($activeVaultView, 'UTF-8') : strtolower($activeVaultView);
-        if ($folderCategoryKey === $activeCategoryKey) {
+        if (\SentryIQ\Vault\RecordActionNames::category($rawVaultRecords, $folderCategory) === $activeVaultView) {
             $activeCategoryFolders = $folderList;
             break;
         }
+    }
+    if ($activeVaultFolder !== '') {
+        $canonicalFolder = \SentryIQ\Vault\RecordActionNames::folder($rawVaultRecords, $activeVaultView, $activeVaultFolder);
+        // Unknown/stale folder URLs return to the category root, never an empty dead-end view.
+        $activeVaultFolder = $canonicalFolder !== '' ? $canonicalFolder : '';
     }
 }
 ?>
