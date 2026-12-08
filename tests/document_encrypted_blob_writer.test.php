@@ -23,6 +23,15 @@ try {
     encryptedBlobWriterAssert((int)filesize($target) === strlen($payload), 'Committed blob size must match exact payload size.');
     encryptedBlobWriterAssert(((int)fileperms($target) & 0077) === 0, 'Committed blob permissions must be owner-only.');
 
+    $existingRejected = false;
+    try {
+        DocumentEncryptedBlobWriter::write($target, random_bytes(1024));
+    } catch (RuntimeException) {
+        $existingRejected = true;
+    }
+    encryptedBlobWriterAssert($existingRejected, 'Existing destination must not be overwritten.');
+    encryptedBlobWriterAssert(file_get_contents($target) === $payload, 'Failed duplicate commit must preserve existing encrypted blob.');
+
     file_put_contents($outside, 'must remain untouched');
     unlink($target);
     if (symlink($outside, $target)) {
