@@ -73,8 +73,11 @@ final class EncryptedDocumentEnvelope
             throw new InvalidArgumentException('Encrypted document ' . $label . ' encoding is invalid.');
         }
         $decoded = base64_decode(strtr($value, '-_', '+/') . str_repeat('=', (4 - strlen($value) % 4) % 4), true);
-        if (!is_string($decoded) || strlen($decoded) !== $bytes) {
-            throw new InvalidArgumentException('Encrypted document ' . $label . ' length is invalid.');
+        $canonical = is_string($decoded)
+            ? rtrim(strtr(base64_encode($decoded), '+/', '-_'), '=')
+            : '';
+        if (!is_string($decoded) || strlen($decoded) !== $bytes || !hash_equals($canonical, $value)) {
+            throw new InvalidArgumentException('Encrypted document ' . $label . ' encoding or length is invalid.');
         }
     }
 }
