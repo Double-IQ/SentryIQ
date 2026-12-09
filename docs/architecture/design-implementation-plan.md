@@ -415,3 +415,12 @@ The owner confirmed proceeding with the accepted Phase 1 cryptographic baseline 
 - Added the PHP regression to the existing Gallery Security workflow.
 
 This validator is intentionally not a substitute for client-side authentication: PHP cannot verify AES-GCM tags or prove the client used the correct root key. The legacy upload/download routes remain unchanged until the authenticated browser key path and ciphertext-only endpoints are integrated together.
+
+
+## 2026-12-09 Browser-side passkey VMK unwrap primitive
+
+Added `assets/js/passkey_client_key.js` with a browser WebCrypto implementation of the existing passkey key-wrap format. It imports the authenticator PRF result as HKDF input, derives the same SHA-256/AES-256-GCM wrapping key used by PHP (`SentryIQ passkey vault key`, the persisted 32-byte salt), authenticates the credential ID as AES-GCM additional data, and returns only a validated 32-byte VMK to browser memory. The helper validates envelope encoding and sizes and fails closed on wrong PRF output, salt, or credential context.
+
+Added `tests/passkey_client_key.test.js` with a WebCrypto-generated PHP-format compatibility fixture and negative tests for incorrect PRF/salt/credential binding and malformed fields. The Gallery Security workflow now syntax-checks and runs this regression suite.
+
+**Important integration boundary:** the helper is not wired into login yet. Current `passkey_auth.php` still receives PRF output and unwraps the VMK in PHP; the existing vault records and Documents endpoints also still require server-held VMK. This commit creates and verifies the client primitive only. Next integration must split WebAuthn assertion verification from key unwrap, return the encrypted passkey wrap to the authenticated browser, and migrate vault record encryption before removing PHP session VMK use. Keep the existing password/recovery path and data readable during staged migration; do not claim zero-knowledge or switch production login behavior until end-to-end tests prove it.
