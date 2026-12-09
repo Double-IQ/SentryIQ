@@ -406,3 +406,12 @@ The owner confirmed proceeding with the accepted Phase 1 cryptographic baseline 
 - Wired syntax and regression execution into the existing Gallery Security workflow. No additional workflow or branch family was created beyond this focused implementation branch.
 
 **Boundary:** this is a cryptographic primitive and regression foundation, not a completed Documents migration. It is not yet loaded by the Documents UI or used for uploads/downloads. The server still receives plaintext through the existing PHP endpoints, and legacy documents remain in the existing format. No production root key was generated, no existing document was migrated, and no data was changed. Integration remains gated on the authenticated client key-unlock path, exact owner/domain binding inputs, opaque metadata storage, ciphertext-only PHP/B2 transport, and a backward-compatible legacy read/migration path. CI must pass on this branch before the slice is treated as verified.
+
+
+### Documents transport boundary follow-up — 2026-12-09
+
+- Added `cloud/Documents/EncryptedDocumentEnvelope.php`, a strict server-side validator for the versioned browser-generated envelope. It accepts only the exact envelope field set, validates the suite/version, opaque object ID, content/metadata role, epoch, key identifiers, nonce/salt/wrapped-DEK encodings and sizes, and ciphertext byte bounds. Additional fields such as cleartext filenames are rejected.
+- Added `tests/encrypted_document_envelope.test.php` for accepted envelope preservation and rejection of unknown versions, path-like IDs, cleartext metadata, malformed nonce lengths, invalid roles, undersized ciphertexts, and oversized ciphertexts.
+- Added the PHP regression to the existing Gallery Security workflow.
+
+This validator is intentionally not a substitute for client-side authentication: PHP cannot verify AES-GCM tags or prove the client used the correct root key. The legacy upload/download routes remain unchanged until the authenticated browser key path and ciphertext-only endpoints are integrated together.
