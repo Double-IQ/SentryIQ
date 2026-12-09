@@ -395,3 +395,23 @@ The PWA shell implementation `d0c822f554ff311f2ccd1c11790508536b8e2673` was also
 
 
 **PR #281 first CI correction:** Initial PHP Syntax and Gallery Security workflows exposed an unmatched closing brace introduced while simplifying the original 2FA token-file write block. Removed the obsolete branch close in commit `fe87c4459c0527d9516112c240d6530ecbb1c438`. This is a direct CI-driven syntax fix; rerun those checks on the updated PR head and only mark the authentication slice verified after the focused regression suite completes.
+
+
+## 2026-12-09 Documents client-cryptography foundation
+
+The owner confirmed proceeding with the accepted Phase 1 cryptographic baseline for the zero-knowledge migration. A first isolated implementation slice is committed on `feat/documents-client-encryption-foundation`:
+
+- Added `assets/js/documents_crypto.js`: browser WebCrypto AES-256-GCM object encryption with a fresh per-object DEK; HKDF-SHA-256 derives a domain-separated wrapping key from the 32-byte Documents root; the DEK is wrapped with AES-GCM; object and wrapper AAD bind the opaque object ID, role, Documents epoch, root-key ID, and DEK ID. Envelopes are versioned and suite-labelled, and malformed identifiers, lengths, suites, and context mismatches fail closed.
+- Added `tests/documents_crypto.test.js` for round-trip, unique nonces/DEK wrappers, wrong root key, wrong context, unsupported version, malformed lengths, ciphertext tampering, wrapped-DEK tampering, and invalid inputs.
+- Wired syntax and regression execution into the existing Gallery Security workflow. No additional workflow or branch family was created beyond this focused implementation branch.
+
+**Boundary:** this is a cryptographic primitive and regression foundation, not a completed Documents migration. It is not yet loaded by the Documents UI or used for uploads/downloads. The server still receives plaintext through the existing PHP endpoints, and legacy documents remain in the existing format. No production root key was generated, no existing document was migrated, and no data was changed. Integration remains gated on the authenticated client key-unlock path, exact owner/domain binding inputs, opaque metadata storage, ciphertext-only PHP/B2 transport, and a backward-compatible legacy read/migration path. CI must pass on this branch before the slice is treated as verified.
+
+
+### Documents transport boundary follow-up — 2026-12-09
+
+- Added `cloud/Documents/EncryptedDocumentEnvelope.php`, a strict server-side validator for the versioned browser-generated envelope. It accepts only the exact envelope field set, validates the suite/version, opaque object ID, content/metadata role, epoch, key identifiers, nonce/salt/wrapped-DEK encodings and sizes, and ciphertext byte bounds. Additional fields such as cleartext filenames are rejected.
+- Added `tests/encrypted_document_envelope.test.php` for accepted envelope preservation and rejection of unknown versions, path-like IDs, cleartext metadata, malformed nonce lengths, invalid roles, undersized ciphertexts, and oversized ciphertexts.
+- Added the PHP regression to the existing Gallery Security workflow.
+
+This validator is intentionally not a substitute for client-side authentication: PHP cannot verify AES-GCM tags or prove the client used the correct root key. The legacy upload/download routes remain unchanged until the authenticated browser key path and ciphertext-only endpoints are integrated together.

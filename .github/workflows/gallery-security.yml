@@ -40,6 +40,8 @@ jobs:
           node --check assets/js/passkey_setup.js
           node --check assets/js/welcome.js
           node --check assets/js/documents.js
+          node --check assets/js/documents_crypto.js
+          node --check tests/documents_crypto.test.js
           node --check assets/js/vault_page.js
           node --check assets/js/vault_page_init.js
           node --check assets/js/vault_dashboard.js
@@ -61,7 +63,7 @@ jobs:
           node --check tests/gallery_storage_endpoint.test.js
 
       - name: Test browser-side Gallery security and recovery
-        run: node --test tests/gallery_crypto.test.js tests/gallery_session_guard.test.js tests/gallery_csp.test.js tests/gallery_memory.test.js tests/gallery_upload_boundary.test.js tests/gallery_device_management.test.js tests/gallery_recovery_flow.test.js tests/gallery_rotation_ui.test.js tests/gallery_rotation_flow.test.js tests/gallery_storage_endpoint.test.js
+        run: node --test tests/documents_crypto.test.js tests/gallery_crypto.test.js tests/gallery_session_guard.test.js tests/gallery_csp.test.js tests/gallery_memory.test.js tests/gallery_upload_boundary.test.js tests/gallery_device_management.test.js tests/gallery_recovery_flow.test.js tests/gallery_rotation_ui.test.js tests/gallery_rotation_flow.test.js tests/gallery_storage_endpoint.test.js
 
       - name: Set up PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
@@ -105,6 +107,9 @@ jobs:
 
       - name: Test document metadata locking and path security
         run: php tests/document_store.test.php
+
+      - name: Test encrypted Documents envelope validation
+        run: php tests/encrypted_document_envelope.test.php
 
       - name: Test document upload display-name bounds
         run: php tests/document_original_name.test.php
