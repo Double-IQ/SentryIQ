@@ -377,3 +377,21 @@ The document upload path previously stored `basename()` of the client-provided f
 The initial installation/setup route now uses a shared bounded string extractor for username (64 bytes), 2FA email (254), master password and confirmation (4 KiB each), and owner install token (128). Array/object inputs and oversized values are rejected before setup validation, password hashing, vault initialization, or token comparison; no PHP array-to-string warnings. `tests/first_run_input.test.php` covers valid, missing, array, oversized, and invalid-bound inputs and is wired into Gallery Security CI. CI qualification remains pending on PR #252. This hardens setup only and does not change the approved crypto profile.
 
 The first-run HTML form now mirrors the server-side byte bounds with maxlength attributes for owner token, username, email, and password/confirmation, improving UX without relying on client validation for security.
+
+
+## 2026-12-08 — Resume authentication input hardening on current main
+
+The closed PR #274 contained a substantive authentication hardening patch but was not merged into the current main source: inspection of main's `app/Auth/AuthFlow.php` showed the prior unbounded POST casts, recovery unwrap call, and simple 2FA token write still present. Reapplied the implementation as a fresh, reviewable branch change rather than treating the closed PR as shipped.
+
+- `app/Auth/AuthFlow.php`: bounded plain-string extraction for master password (4 KiB), recovery key (256 bytes), and 2FA code; reject array/object inputs before PHP conversion warnings; reject oversized password before vault KDF; validate recovery unwrap result as exactly 32-byte VMK; require normalized six-digit numeric 2FA; create transient 2FA token files with exclusive creation, owner-only mode, complete-write/flush/fsync, inode/size/mode checks, and cleanup on failure.
+- `index.php`: align recovery and master-password maxlength UI limits with server bounds.
+- `tests/auth_throttle_exception.test.php`: add regressions for pre-KDF rejection, non-string/oversized POST values, six-digit 2FA normalization, recovery bounds and unwrap-result size, and private token file content/permissions/duplicate/symlink safety.
+
+Implementation branch: `security/auth-input-bounds-resume`. Commits: `5a286756287f39f01b80f0c6dca4be30b24d3644` (AuthFlow), `076bcc9f3cb489150fe89c096e01c57281932595` (regression tests), `bfa85986bc2b8bf2136e72b4f520a276b7a11f47` (HTML limits). Focused PHP test/lint and PR CI are pending; do not mark this item verified until run results are recorded.
+
+The PWA shell implementation `d0c822f554ff311f2ccd1c11790508536b8e2673` was also checked against its associated PR workflow runs: Release Manifest, PHP Syntax, Phase 3.1 Bootstrap Security, PHP JCS, Legacy Integrity, Native TUF Core, and Gallery Security passed; Android and iOS native workflows were cancelled on that PR event. Native platform CI currently running on main's latest push is revalidation only, not new PWA implementation progress.
+
+**Next:** open the authentication hardening PR and let focused Gallery Security / PHP Syntax checks qualify the exact head. Then continue the next source-level web-vault readiness item; the controlled cPanel PHP web-SAPI preflight remains an owner-side deployment gate, not a reason to stop repository implementation. No production setup, credentials, identity keys, or trust roots were initialized.
+
+
+**PR #281 first CI correction:** Initial PHP Syntax and Gallery Security workflows exposed an unmatched closing brace introduced while simplifying the original 2FA token-file write block. Removed the obsolete branch close in commit `fe87c4459c0527d9516112c240d6530ecbb1c438`. This is a direct CI-driven syntax fix; rerun those checks on the updated PR head and only mark the authentication slice verified after the focused regression suite completes.
