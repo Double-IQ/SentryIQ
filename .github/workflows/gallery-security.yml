@@ -108,6 +108,9 @@ jobs:
       - name: Test document metadata locking and path security
         run: php tests/document_store.test.php
 
+      - name: Test encrypted Documents envelope validation
+        run: php tests/encrypted_document_envelope.test.php
+
       - name: Test document upload display-name bounds
         run: php tests/document_original_name.test.php
 
