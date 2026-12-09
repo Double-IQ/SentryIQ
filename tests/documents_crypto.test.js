@@ -28,10 +28,12 @@ test('Documents objects encrypt and decrypt with an authenticated, versioned DEK
     assert.notDeepEqual(encrypted.ciphertext, plaintext);
     const decrypted = await documents.decrypt(encrypted.ciphertext, encrypted.envelope, rootKey, context);
     assert.deepEqual(new Uint8Array(decrypted), plaintext);
-    const second = await documents.encrypt(plaintext, rootKey, context);
+    const secondContext = { ...context, dekId: 'document-dek-0002' };
+    const second = await documents.encrypt(plaintext, rootKey, secondContext);
     assert.notEqual(encrypted.envelope.nonce, second.envelope.nonce);
     assert.notEqual(encrypted.envelope.wrap_nonce, second.envelope.wrap_nonce);
-    assert.notEqual(encrypted.envelope.dek_id, second.envelope.dek_id === context.dekId ? 'same' : 'different');
+    assert.notEqual(encrypted.envelope.wrapped_dek, second.envelope.wrapped_dek);
+    assert.equal(second.envelope.dek_id, secondContext.dekId);
     rootKey.fill(0);
 });
 
