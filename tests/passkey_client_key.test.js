@@ -3,7 +3,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { webcrypto } = require('node:crypto');
-global.crypto = webcrypto;
 global.window = global;
 require('../assets/js/passkey_client_key.js');
 
