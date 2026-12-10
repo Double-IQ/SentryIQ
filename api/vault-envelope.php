@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__) . '/app/Security/SecurityBootstrap.php';
 require_once dirname(__DIR__) . '/app/Vault/CiphertextEnvelopeStore.php';
 
-use SentryIQ\\Vault\\CiphertextEnvelopeStore;
+use SentryIQ\Vault\CiphertextEnvelopeStore;
 
 sentryiq_security_bootstrap();
 sentryiq_require_auth();
