@@ -668,6 +668,7 @@ function vault_unlock(string $password): array|false
 
 function vault_initialize(string $password, array $records = []): bool
 {
+    if (is_file(DATA_FILE) || is_link(DATA_FILE)) return false;
     if (strlen($password) < 12) return false;
     if (!ensure_sentryiq_data_directory()) return false;
     try {
@@ -681,28 +682,124 @@ function vault_initialize(string $password, array $records = []): bool
         return false;
     }
 }
+/**
+ * Run vault envelope operations under the same lock used by the ciphertext-only
+ * transport. All writers must serialize against this lock.
+ */
+function vault_with_envelope_lock(callable $callback): mixed
+{
+    ensure_sentryiq_data_directory();
+    $lockPath = SENTRYIQ_DATA_DIR . '/.vault-envelope.lock';
+    if (is_link($lockPath)) throw new RuntimeException('Vault lock is a symbolic link.');
+    $lock = @fopen($lockPath, 'c');
+    if ($lock === false) throw new RuntimeException('Unable to open Vault lock.');
+    try {
+        $opened = fstat($lock);
+        $linked = @lstat($lockPath);
+        if (!is_array($opened) || !is_array($linked)
+            || (($linked['mode'] & 0170000) !== 0100000)
+            || $opened['dev'] !== $linked['dev']
+            || $opened['ino'] !== $linked['ino']) {
+            throw new RuntimeException('Vault lock path changed unexpectedly.');
+        }
+        if (!@chmod($lockPath, 0600) || !flock($lock, LOCK_EX)) {
+            throw new RuntimeException('Unable to acquire Vault lock.');
+        }
+        return $callback();
+    } finally {
+        @flock($lock, LOCK_UN);
+        fclose($lock);
+    }
+}
+
+function vault_atomic_replace_envelope_unlocked(array $envelope): bool
+{
+    $encoded = json_encode($envelope, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+    if (strlen($encoded) > 32 * 1024 * 1024 || is_link(DATA_FILE)) return false;
+    $tmp = DATA_FILE . '.tmp-' . bin2hex(random_bytes(12));
+    $handle = @fopen($tmp, 'xb');
+    if ($handle === false) return false;
+    $ok = false;
+    try {
+        if (!@chmod($tmp, 0600)) return false;
+        $offset = 0;
+        $length = strlen($encoded);
+        while ($offset < $length) {
+            $written = fwrite($handle, substr($encoded, $offset));
+            if (!is_int($written) || $written <= 0) return false;
+            $offset += $written;
+        }
+        if (!fflush($handle)) return false;
+        if (function_exists('fsync') && !@fsync($handle)) return false;
+        $ok = true;
+    } finally {
+        fclose($handle);
+        if (!$ok) @unlink($tmp);
+    }
+    if (!$ok || !@rename($tmp, DATA_FILE)) {
+        @unlink($tmp);
+        return false;
+    }
+    return @chmod(DATA_FILE, 0600);
+}
+
 function vault_write_encrypted_records(array $dataMatrix, string $masterKey, array $kdf, ?array $keyWrap = null): bool
 {
-    if(strlen($masterKey)!==32||!ensure_sentryiq_data_directory()) return false;
-    if(!isset($kdf['salt'],$kdf['opslimit'],$kdf['memlimit'])) return false;
-    if($keyWrap===null){$existing=vault_read_envelope();$keyWrap=is_array($existing['envelope']['key_wrap']??null)?$existing['envelope']['key_wrap']:null;}
-    if(!is_array($keyWrap)) return false;
-    $aad=vault_build_aad($kdf);
-    $nonce=random_bytes(SENTRYIQ_GCM_NONCE_BYTES);
-    $plaintext=json_encode(normalize_vault_records($dataMatrix),JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
-    $tag='';
-    $ciphertext=openssl_encrypt($plaintext,'aes-256-gcm',$masterKey,OPENSSL_RAW_DATA,$nonce,$tag,$aad,SENTRYIQ_GCM_TAG_BYTES);
-    if($ciphertext===false||strlen($tag)!==SENTRYIQ_GCM_TAG_BYTES) return false;
-    $envelope=['version'=>SENTRYIQ_VAULT_VERSION,'kdf'=>$kdf,'key_wrap'=>$keyWrap,'cipher'=>['name'=>'aes-256-gcm','nonce_bytes'=>SENTRYIQ_GCM_NONCE_BYTES,'tag_bytes'=>SENTRYIQ_GCM_TAG_BYTES],'aad'=>base64_encode($aad),'nonce'=>base64_encode($nonce),'tag'=>base64_encode($tag),'ciphertext'=>base64_encode($ciphertext)];
-    $encoded=json_encode($envelope,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
-    $tmp=DATA_FILE.'.tmp-'.bin2hex(random_bytes(12));
-    if(is_link(DATA_FILE)) return false;
-    $handle=@fopen($tmp,'xb'); if($handle===false) return false;
-    try{ @chmod($tmp,0600); if(fwrite($handle,$encoded)!==strlen($encoded)) return false; if(function_exists('fflush')) fflush($handle); if(function_exists('fsync')) @fsync($handle); } finally{fclose($handle);}
-    @chmod($tmp,0600);
-    if(!@rename($tmp,DATA_FILE)){@unlink($tmp);return false;}
-    @chmod(DATA_FILE,0600);
-    return true;
+    if (strlen($masterKey) !== 32 || !ensure_sentryiq_data_directory()) return false;
+    if (!isset($kdf['salt'], $kdf['opslimit'], $kdf['memlimit'])) return false;
+    $expectedRevision = $GLOBALS['SENTRYIQ_VAULT_READ_REVISION'] ?? null;
+
+    try {
+        return vault_with_envelope_lock(static function () use ($dataMatrix, $masterKey, $kdf, $keyWrap, $expectedRevision): bool {
+            $exists = is_file(DATA_FILE) && !is_link(DATA_FILE);
+            if (is_link(DATA_FILE)) return false;
+            $existingEnvelope = null;
+            if ($exists) {
+                $raw = @file_get_contents(DATA_FILE);
+                if (!is_string($raw) || $raw === '' || strlen($raw) > 32 * 1024 * 1024) return false;
+                $actualRevision = hash('sha256', $raw);
+                if (!is_string($expectedRevision) || $expectedRevision === ''
+                    || !hash_equals($expectedRevision, $actualRevision)) {
+                    return false;
+                }
+                $parts = vault_read_envelope();
+                $existingEnvelope = $parts['envelope'];
+                if ($keyWrap === null) {
+                    $keyWrap = is_array($existingEnvelope['key_wrap'] ?? null)
+                        ? $existingEnvelope['key_wrap'] : null;
+                }
+            } elseif ($expectedRevision !== null) {
+                return false;
+            }
+
+            if (!is_array($keyWrap)) return false;
+            $aad = vault_build_aad($kdf);
+            $nonce = random_bytes(SENTRYIQ_GCM_NONCE_BYTES);
+            $plaintext = json_encode(normalize_vault_records($dataMatrix), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            $tag = '';
+            $ciphertext = openssl_encrypt($plaintext, 'aes-256-gcm', $masterKey, OPENSSL_RAW_DATA, $nonce, $tag, $aad, SENTRYIQ_GCM_TAG_BYTES);
+            if ($ciphertext === false || strlen($tag) !== SENTRYIQ_GCM_TAG_BYTES) return false;
+
+            $envelope = [
+                'version' => SENTRYIQ_VAULT_VERSION,
+                'kdf' => $kdf,
+                'key_wrap' => $keyWrap,
+                'cipher' => ['name'=>'aes-256-gcm','nonce_bytes'=>SENTRYIQ_GCM_NONCE_BYTES,'tag_bytes'=>SENTRYIQ_GCM_TAG_BYTES],
+                'aad' => base64_encode($aad),
+                'nonce' => base64_encode($nonce),
+                'tag' => base64_encode($tag),
+                'ciphertext' => base64_encode($ciphertext),
+            ];
+            // Record mutations must never silently discard the recovery wrapper.
+            if (is_array($existingEnvelope['recovery_wrap'] ?? null)) {
+                $envelope['recovery_wrap'] = $existingEnvelope['recovery_wrap'];
+            }
+            return vault_atomic_replace_envelope_unlocked($envelope);
+        });
+    } catch (Throwable $exception) {
+        error_log('SentryIQ vault transaction write failed: ' . $exception::class . ': ' . $exception->getMessage());
+        return false;
+    }
 }
 
 function load_passwords(?string $explicitKey = null): array|bool
@@ -710,7 +807,14 @@ function load_passwords(?string $explicitKey = null): array|bool
     $key = $explicitKey ?? ($_SESSION['master_key'] ?? null);
     if (!is_string($key) || strlen($key) !== 32) return false;
 
+    // Capture a stable raw-envelope revision alongside the decrypted snapshot.
+    // Writers compare this revision under the shared exclusive lock to reject stale
+    // read-modify-write requests instead of silently losing another request's update.
+    $rawBefore = @file_get_contents(DATA_FILE);
+    if (!is_string($rawBefore) || $rawBefore === '' || strlen($rawBefore) > 32 * 1024 * 1024) return false;
     $parts = vault_read_envelope();
+    $rawAfter = @file_get_contents(DATA_FILE);
+    if (!is_string($rawAfter) || !hash_equals(hash('sha256', $rawBefore), hash('sha256', $rawAfter))) return false;
 
     $plaintext = openssl_decrypt(
         $parts['ciphertext'],
@@ -726,5 +830,6 @@ function load_passwords(?string $explicitKey = null): array|bool
     $records = json_decode($plaintext, true);
     if (!is_array($records)) return false;
 
+    $GLOBALS['SENTRYIQ_VAULT_READ_REVISION'] = hash('sha256', $rawAfter);
     return normalize_vault_records($records);
 }
