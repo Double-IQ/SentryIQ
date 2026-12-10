@@ -8,7 +8,9 @@ require_once dirname(__DIR__) . '/app/Vault/CiphertextEnvelopeStore.php';
 use SentryIQ\Vault\CiphertextEnvelopeStore;
 
 sentryiq_security_bootstrap();
-sentryiq_require_auth();
+if (!isset($_SESSION['master_key']) || !is_string($_SESSION['master_key']) || strlen($_SESSION['master_key']) !== 32) {
+    vault_envelope_respond(403, ['error' => 'authentication_required']);
+}
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
