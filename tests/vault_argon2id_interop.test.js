@@ -2,6 +2,17 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { createHash } = require('node:crypto');
+
+const vendorPath = require.resolve('../assets/vendor/libsodium.js-0.8.4-sumo.js');
+const vendorBytes = fs.readFileSync(vendorPath);
+const gitBlobHeader = Buffer.from('blob ' + vendorBytes.length + '\\0');
+const vendorGitBlobSha = createHash('sha1')
+    .update(Buffer.concat([gitBlobHeader, vendorBytes]))
+    .digest('hex');
+assert.equal(vendorGitBlobSha, 'e9ffb4dcbff23a8b0c0d165db3fb71336c1ee5ae',
+    'vendored libsodium.js must remain byte-identical to upstream 0.8.4 sumo artifact');
 
 const sodium = require('../assets/vendor/libsodium.js-0.8.4-sumo.js');
 global.window = global;
