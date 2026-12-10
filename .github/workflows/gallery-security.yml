@@ -119,7 +119,7 @@ jobs:
 
       - name: Test encrypted Documents envelope validation
         run: php tests/encrypted_document_envelope.test.php
-
+\n      - name: Test ciphertext-only Vault envelope storage and revision checks\n        run: php tests/vault_ciphertext_envelope_store.test.php\n
       - name: Test document upload display-name bounds
         run: php tests/document_original_name.test.php
 
