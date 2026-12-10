@@ -89,7 +89,7 @@ test('rejects invalid AAD, KDF policy, non-canonical Base64 and non-array payloa
     const envelope = await makeEnvelope([], vmk);
     await assert.rejects(() => SentryIQVaultRecordsCrypto.decryptVaultRecords({ ...envelope, aad: b64(Buffer.from('wrong')) }, vmk), /aad_mismatch/);
     await assert.rejects(() => SentryIQVaultRecordsCrypto.decryptVaultRecords({ ...envelope, kdf: { ...envelope.kdf, memlimit: 1024 } }, vmk), /kdf_policy_invalid/);
-    await assert.rejects(() => SentryIQVaultRecordsCrypto.decryptVaultRecords({ ...envelope, nonce: envelope.nonce.replace(/=$/, '') }, vmk), /base64_invalid/);
+    await assert.rejects(() => SentryIQVaultRecordsCrypto.decryptVaultRecords({ ...envelope, nonce: envelope.nonce.slice(0, -1) }, vmk), /base64_invalid/);
     const objectPayload = await makeEnvelope({ not: 'an array' }, vmk);
     await assert.rejects(() => SentryIQVaultRecordsCrypto.decryptVaultRecords(objectPayload, vmk), /payload_not_array/);
 });
