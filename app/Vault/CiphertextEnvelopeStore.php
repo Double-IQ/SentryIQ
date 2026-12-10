@@ -99,7 +99,8 @@ final class CiphertextEnvelopeStore
             throw new RuntimeException('Vault envelope version or structure is invalid.');
         }
         $kdf = $envelope['kdf'];
-        if (array_keys($kdf) !== ['name', 'opslimit', 'memlimit', 'salt']
+        $kdfKeys = array_keys($kdf); sort($kdfKeys);
+        if ($kdfKeys !== ['memlimit', 'name', 'opslimit', 'salt']
             || ($kdf['name'] ?? null) !== 'argon2id13'
             || !is_int($kdf['opslimit'] ?? null) || $kdf['opslimit'] < 2 || $kdf['opslimit'] > 10
             || !is_int($kdf['memlimit'] ?? null) || $kdf['memlimit'] < 19 * 1024 * 1024 || $kdf['memlimit'] > 64 * 1024 * 1024) {
