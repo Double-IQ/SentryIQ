@@ -62,6 +62,7 @@ try {
 
     $stored = vault_read_envelope();
     vaultTransactionAssert(is_array($stored['envelope']['recovery_wrap'] ?? null), 'Record writes must preserve the recovery wrapper.');
+    vaultTransactionAssert(hash_equals($unlocked['key'], (string)vault_unwrap_vmk_with_recovery_key($stored['envelope'], str_repeat('A', 64))), 'The preserved recovery wrapper must still unwrap the original VMK.');
 
     echo "Vault record transaction tests passed.\n";
 } finally {
