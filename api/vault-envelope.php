@@ -64,7 +64,9 @@ try {
     } catch (JsonException) {
         vault_envelope_respond(400, ['error' => 'invalid_json']);
     }
-    if (!is_array($request) || array_keys($request) !== ['revision', 'envelope']
+    $requestKeys = is_array($request) ? array_keys($request) : [];
+    sort($requestKeys);
+    if (!is_array($request) || $requestKeys !== ['envelope', 'revision']
         || !is_string($request['revision'] ?? null) || !is_array($request['envelope'] ?? null)) {
         vault_envelope_respond(400, ['error' => 'invalid_request']);
     }
