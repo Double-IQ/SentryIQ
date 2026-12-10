@@ -102,10 +102,16 @@
             fail('authentication_failed');
         }
         var records;
-        try { records = JSON.parse(decoder.decode(plaintext)); }
-        catch (_) { fail('payload_json_invalid'); }
-        if (!Array.isArray(records)) fail('payload_not_array');
-        return records;
+        try {
+            records = JSON.parse(decoder.decode(plaintext));
+            if (!Array.isArray(records)) fail('payload_not_array');
+            return records;
+        } catch (error) {
+            if (error && String(error.message || '').indexOf('vault_records_crypto:') === 0) throw error;
+            fail('payload_json_invalid');
+        } finally {
+            new Uint8Array(plaintext).fill(0);
+        }
     }
 
     async function encryptVaultRecords(records, vmk, envelope) {
@@ -116,9 +122,14 @@
         if (plaintext.length === 0 || plaintext.length > 32 * 1024 * 1024) fail('payload_size_invalid');
         var nonce = root.crypto.getRandomValues(new Uint8Array(NONCE_BYTES));
         var aad = encoder.encode(canonicalAad(parts.kdf));
-        var sealed = new Uint8Array(await root.crypto.subtle.encrypt({
-            name: 'AES-GCM', iv: nonce, additionalData: aad, tagLength: 128
-        }, key, plaintext));
+        var sealed;
+        try {
+            sealed = new Uint8Array(await root.crypto.subtle.encrypt({
+                name: 'AES-GCM', iv: nonce, additionalData: aad, tagLength: 128
+            }, key, plaintext));
+        } finally {
+            plaintext.fill(0);
+        }
         if (sealed.length <= TAG_BYTES) fail('encryption_failed');
         var ciphertext = sealed.slice(0, sealed.length - TAG_BYTES);
         var tag = sealed.slice(sealed.length - TAG_BYTES);
