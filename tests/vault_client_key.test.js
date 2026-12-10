@@ -12,12 +12,15 @@ async function fixture(password, vmk) {
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const opslimit = 2;
     const memlimit = 19 * 1024 * 1024;
+    const derivedBuffers = [];
     // Test-only deterministic KDF stand-in; production must inject a verified Argon2id13 implementation.
     const derive = async (input, kdfSalt, ops, mem) => {
-        return createHmac('sha256', Buffer.from(kdfSalt))
+        const output = createHmac('sha256', Buffer.from(kdfSalt))
             .update(Buffer.from(input))
             .update(Buffer.from('test-only:' + ops + ':' + mem))
             .digest();
+        derivedBuffers.push(output);
+        return output;
     };
     const key = await derive(new TextEncoder().encode(password), salt, opslimit, memlimit);
     const aad = new TextEncoder().encode('SentryIQ VMK password wrap v1');
@@ -29,7 +32,8 @@ async function fixture(password, vmk) {
         envelope: { kdf: { name: 'argon2id13', opslimit, memlimit, salt: b64(salt) },
             key_wrap: { version: 1, cipher: 'aes-256-gcm', aad: b64(aad), nonce: b64(nonce),
                 ciphertext: b64(encrypted.slice(0, -16)), tag: b64(encrypted.slice(-16)) } },
-        derive
+        derive,
+        derivedBuffers
     };
 }
 
@@ -38,6 +42,8 @@ test('browser unwraps a VMK with the PHP-compatible password wrap envelope and i
     const f = await fixture('correct horse battery staple', vmk);
     const actual = await SentryIQVaultClientKey.unwrapVaultKey(f.envelope, 'correct horse battery staple', f.derive);
     assert.deepEqual(Buffer.from(actual), Buffer.from(vmk));
+    assert.ok(f.derivedBuffers.every(buffer => buffer.every(byte => byte === 0)),
+        'derived key bytes should be cleared after WebCrypto imports the key');
 });
 
 test('wrong password fails authenticated unwrap without returning key material', async () => {
