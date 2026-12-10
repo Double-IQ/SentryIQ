@@ -133,7 +133,9 @@ final class CiphertextEnvelopeStore
         }
         if ($recovery) {
             $kdf = $wrap['kdf'] ?? null;
-            if (!is_array($kdf) || ($kdf['name'] ?? null) !== 'argon2id13'
+            if (!is_array($kdf)) throw new RuntimeException('Recovery wrapper KDF is invalid.');
+            $kdfKeys = array_keys($kdf); sort($kdfKeys);
+            if ($kdfKeys !== ['memlimit', 'name', 'opslimit', 'salt'] || ($kdf['name'] ?? null) !== 'argon2id13'
                 || !is_int($kdf['opslimit'] ?? null) || $kdf['opslimit'] < 2 || $kdf['opslimit'] > 10
                 || !is_int($kdf['memlimit'] ?? null) || $kdf['memlimit'] < 19 * 1024 * 1024 || $kdf['memlimit'] > 64 * 1024 * 1024) {
                 throw new RuntimeException('Recovery wrapper KDF is invalid.');
