@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { webcrypto } = require('node:crypto');
+const { webcrypto, createHmac } = require('node:crypto');
 global.window = global;
 require('../assets/js/vault_client_key.js');
 
@@ -14,11 +14,10 @@ async function fixture(password, vmk) {
     const memlimit = 19 * 1024 * 1024;
     // Test-only deterministic KDF stand-in; production must inject a verified Argon2id13 implementation.
     const derive = async (input, kdfSalt, ops, mem) => {
-        const material = await crypto.subtle.importKey('raw', input, 'HKDF', false, ['deriveKey']);
-        return new Uint8Array(await crypto.subtle.deriveBits(
-            { name: 'HKDF', hash: 'SHA-256', salt: kdfSalt, info: new TextEncoder().encode('test-only:' + ops + ':' + mem) },
-            material, 256
-        ));
+        return createHmac('sha256', Buffer.from(kdfSalt))
+            .update(Buffer.from(input))
+            .update(Buffer.from('test-only:' + ops + ':' + mem))
+            .digest();
     };
     const key = await derive(new TextEncoder().encode(password), salt, opslimit, memlimit);
     const aad = new TextEncoder().encode('SentryIQ VMK password wrap v1');
