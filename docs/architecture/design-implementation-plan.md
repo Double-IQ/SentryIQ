@@ -445,3 +445,13 @@ Added `assets/js/vault_client_key.js`, a browser WebCrypto implementation of the
 
 
 **Cross-runtime Argon2id vector added (2026-12-10):** Added `tests/vault_argon2id_interop_vector.php` to regenerate and assert a fixed PHP Sodium Argon2id13 output, and `tests/vault_argon2id_interop.test.js` to run the vendored browser sumo build through the production adapter and compare the exact 32-byte output. The first GitHub Actions execution confirmed the browser/PHP vector test passed (154.9 ms); that run also caught a test-fixture issue in the separate zeroization assertion because the fixture retained its own setup key. The fixture now clears that setup key, and the latest head is running the full suite again. The client unwrap contract now accepts only a directly clearable 32-byte `Uint8Array`, avoiding silently copied derived-key buffers that could escape zeroization.
+
+
+
+## 2026-12-10 browser Vault v3 record-payload crypto primitive
+
+Added `assets/js/vault_records_crypto.js` as a browser-side reader/writer for the existing PHP Vault v3 encrypted record payload. It reconstructs the exact v3 AES-256-GCM AAD from the validated Argon2id13 metadata, validates the existing 12-byte nonce / 16-byte tag / 32-byte VMK envelope, decrypts the PHP split-ciphertext-and-tag representation using WebCrypto's combined representation, and emits a replacement v3 envelope while preserving the existing password and recovery wrappers. The primitive rejects malformed/non-canonical Base64, out-of-policy KDF parameters, AAD mismatch, authentication failure, invalid UTF-8/JSON, and non-array payloads.
+
+Added `tests/vault_records_crypto.test.js` for decrypt/re-encrypt round-trip, wrapper preservation, wrong-key and tamper rejection, invalid AAD/KDF/Base64, and payload-shape rejection. The existing Gallery Security workflow now syntax-checks and runs the new tests.
+
+**Boundary:** this is not yet connected to a browser login, record UI, or server endpoint. Existing PHP CRUD still decrypts and rewrites records using the session VMK; no server-side opaque read/write transport has been added, and no production vault data is changed. The next integration dependency is a narrowly scoped authenticated endpoint that returns the validated encrypted v3 envelope without plaintext and accepts a client-produced replacement envelope with strict schema validation, CSRF protection, revision/compare-and-swap protection, and atomic persistence. That endpoint must not be enabled for the existing UI until browser unlock, password/passkey/recovery key delivery, and complete record CRUD are migrated together. CI and PHP/browser interoperability qualification for this new payload primitive are pending on the implementation branch.
