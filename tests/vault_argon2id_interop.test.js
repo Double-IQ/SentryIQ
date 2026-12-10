@@ -7,7 +7,7 @@ const { createHash } = require('node:crypto');
 
 const vendorPath = require.resolve('../assets/vendor/libsodium.js-0.8.4-sumo.js');
 const vendorBytes = fs.readFileSync(vendorPath);
-const gitBlobHeader = Buffer.from('blob ' + vendorBytes.length + '\\0');
+const gitBlobHeader = Buffer.from('blob ' + vendorBytes.length + '\0');
 const vendorGitBlobSha = createHash('sha1')
     .update(Buffer.concat([gitBlobHeader, vendorBytes]))
     .digest('hex');
