@@ -663,6 +663,7 @@ function vault_unlock(string $password): array|false
 
 function vault_initialize(string $password, array $records = []): bool
 {
+    unset($GLOBALS['SENTRYIQ_VAULT_READ_REVISION']);
     if (is_file(DATA_FILE) || is_link(DATA_FILE)) return false;
     if (strlen($password) < 12) return false;
     if (!ensure_sentryiq_data_directory()) return false;
@@ -735,7 +736,8 @@ function vault_atomic_replace_envelope_unlocked(array $envelope): bool
         @unlink($tmp);
         return false;
     }
-    return @chmod(DATA_FILE, 0600);
+    @chmod(DATA_FILE, 0600);
+    return true;
 }
 
 function vault_write_encrypted_records(array $dataMatrix, string $masterKey, array $kdf, ?array $keyWrap = null): bool
