@@ -535,22 +535,17 @@ function vault_wrap_vmk_with_recovery_key(string $vmk, string $recoveryKey): arr
 function vault_add_recovery_wrapper(string $vmk, string $recoveryKey): bool
 {
     if (strlen($vmk) !== 32) return false;
-    $parts = vault_read_envelope();
-    $parts['envelope']['recovery_wrap'] = vault_wrap_vmk_with_recovery_key($vmk, $recoveryKey);
-    $encoded = json_encode($parts['envelope'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-    $tmp = DATA_FILE . '.tmp-' . bin2hex(random_bytes(12));
-    $handle = @fopen($tmp, 'xb');
-    if ($handle === false) return false;
     try {
-        @chmod($tmp, 0600);
-        if (fwrite($handle, $encoded) !== strlen($encoded)) return false;
-        if (function_exists('fflush')) fflush($handle);
-        if (function_exists('fsync')) @fsync($handle);
-    } finally { fclose($handle); }
-    @chmod($tmp, 0600);
-    if (!@rename($tmp, DATA_FILE)) { @unlink($tmp); return false; }
-    @chmod(DATA_FILE, 0600);
-    return true;
+        return vault_with_envelope_lock(static function () use ($vmk, $recoveryKey): bool {
+            if (is_link(DATA_FILE) || !is_file(DATA_FILE)) return false;
+            $parts = vault_read_envelope();
+            $parts['envelope']['recovery_wrap'] = vault_wrap_vmk_with_recovery_key($vmk, $recoveryKey);
+            return vault_atomic_replace_envelope_unlocked($parts['envelope']);
+        });
+    } catch (Throwable $exception) {
+        error_log('SentryIQ recovery wrapper update failed: ' . $exception::class . ': ' . $exception->getMessage());
+        return false;
+    }
 }
 
 function vault_unwrap_vmk_with_recovery_key(array $envelope, string $recoveryKey): string|false
