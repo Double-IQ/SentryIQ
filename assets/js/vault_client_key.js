@@ -57,13 +57,20 @@
         var tag = decodeBase64(wrap.tag, TAG_BYTES);
         var ciphertext = decodeBase64(wrap.ciphertext, KEY_BYTES);
         var passwordBytes = new TextEncoder().encode(password);
-        var derived = await argon2idDerive(passwordBytes, salt, kdf.opslimit, kdf.memlimit);
-        var derivedKey = derived instanceof Uint8Array ? derived : new Uint8Array(derived || []);
-        if (derivedKey.length !== KEY_BYTES) {
-            throw new TypeError('Argon2id must return exactly 32 bytes.');
+        var derivedKey = null;
+        var imported;
+        try {
+            var derived = await argon2idDerive(passwordBytes, salt, kdf.opslimit, kdf.memlimit);
+            derivedKey = derived instanceof Uint8Array ? derived : new Uint8Array(derived || []);
+            if (derivedKey.length !== KEY_BYTES) {
+                throw new TypeError('Argon2id must return exactly 32 bytes.');
+            }
+            imported = await cryptoApi.subtle.importKey('raw', derivedKey, 'AES-GCM', false, ['decrypt']);
+        } finally {
+            // Minimize the lifetime of password and derived-key bytes in JS-managed memory.
+            passwordBytes.fill(0);
+            if (derivedKey) derivedKey.fill(0);
         }
-
-        var imported = await cryptoApi.subtle.importKey('raw', derivedKey, 'AES-GCM', false, ['decrypt']);
         var combined = new Uint8Array(ciphertext.length + tag.length);
         combined.set(ciphertext);
         combined.set(tag, ciphertext.length);
