@@ -72,7 +72,10 @@ jobs:
 
       - name: Test ciphertext-only Vault envelope storage and revision checks
         run: php tests/vault_ciphertext_envelope_store.test.php
-\n      - name: Test serialized Vault record transactions and stale snapshots\n        run: php tests/vault_record_transaction.test.php\n
+
+      - name: Test serialized Vault record transactions and stale snapshots
+        run: php tests/vault_record_transaction.test.php
+
       - name: Test authenticated session expiry and lock/sign-out invalidation
         run: php tests/authenticated_session_expiry.test.php
 
