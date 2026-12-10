@@ -169,6 +169,9 @@ jobs:
       - name: Test vault Argon2id resource policy
         run: php tests/vault_kdf_policy.test.php
 
+      - name: Verify PHP Argon2id interoperability vector
+        run: php tests/vault_argon2id_interop_vector.php
+
       - name: Test record action category and folder validation
         run: php tests/record_action_names.test.php
 
