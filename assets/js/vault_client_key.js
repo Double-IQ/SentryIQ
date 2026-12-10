@@ -61,10 +61,10 @@
         var imported;
         try {
             var derived = await argon2idDerive(passwordBytes, salt, kdf.opslimit, kdf.memlimit);
-            derivedKey = derived instanceof Uint8Array ? derived : new Uint8Array(derived || []);
-            if (derivedKey.length !== KEY_BYTES) {
-                throw new TypeError('Argon2id must return exactly 32 bytes.');
+            if (!(derived instanceof Uint8Array) || derived.length !== KEY_BYTES) {
+                throw new TypeError('Argon2id must return a Uint8Array of exactly 32 bytes.');
             }
+            derivedKey = derived;
             imported = await cryptoApi.subtle.importKey('raw', derivedKey, 'AES-GCM', false, ['decrypt']);
         } finally {
             // Minimize the lifetime of password and derived-key bytes in JS-managed memory.
