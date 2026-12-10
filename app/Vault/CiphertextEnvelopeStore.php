@@ -10,7 +10,9 @@ final class CiphertextEnvelopeStore
 {
     public const MAX_ENVELOPE_BYTES = 32 * 1024 * 1024;
 
-    public function __construct(private readonly string $dataDirectory)
+    private readonly string $dataDirectory;
+
+    public function __construct(string $dataDirectory)
     {
         $real = realpath($dataDirectory);
         if ($real === false || !is_dir($real) || is_link($dataDirectory)
