@@ -2,9 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { webcrypto } = require('node:crypto');
 global.window = global;
-global.crypto = webcrypto;
 require('../assets/js/vault_records_crypto.js');
 
 function b64(bytes) { return Buffer.from(bytes).toString('base64'); }
