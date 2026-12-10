@@ -28,6 +28,8 @@ async function fixture(password, vmk) {
     const encrypted = new Uint8Array(await crypto.subtle.encrypt(
         { name: 'AES-GCM', iv: nonce, additionalData: aad, tagLength: 128 }, await crypto.subtle.importKey('raw', key, 'AES-GCM', false, ['encrypt']), vmk
     ));
+    // The fixture's setup key is separate from the unwrap buffer under test.
+    key.fill(0);
     return {
         envelope: { kdf: { name: 'argon2id13', opslimit, memlimit, salt: b64(salt) },
             key_wrap: { version: 1, cipher: 'aes-256-gcm', aad: b64(aad), nonce: b64(nonce),
