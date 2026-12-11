@@ -60,6 +60,9 @@ $csrf = sentryiq_csrf_token();
             <button type="submit" class="btn btn-primary">Encrypt &amp; Upload</button>
         </form>
         <div id="browser-vault-document-list"></div>
+        <h3>Legacy Documents — Encrypt &amp; Migrate</h3>
+        <p>These older files are still stored in plaintext on the server. Migrate them to browser-encrypted storage, then the old server copy is securely removed from the document index and filesystem.</p>
+        <div id="browser-vault-legacy-document-list"></div>
         <iframe id="browser-vault-gallery-frame" title="SentryIQ Secure Gallery" hidden style="width:100%;min-height:900px;border:1px solid #334155;border-radius:12px;"></iframe>
         <h3>Vault Records</h3>
         <div id="browser-vault-record-list"></div>
