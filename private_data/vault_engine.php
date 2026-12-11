@@ -292,11 +292,18 @@ function normalize_vault_records(array $records): array
                 }
             }
 
+            $documentsRootSalt = trim((string)($record['documents_root_salt'] ?? ''));
+            if (!preg_match('/^[A-Za-z0-9_-]{43}$/D', $documentsRootSalt)) $documentsRootSalt = '';
+            $documentsRootKeyId = trim((string)($record['documents_root_key_id'] ?? ''));
+            if (!preg_match('/^[A-Za-z0-9_-]{8,64}$/D', $documentsRootKeyId)) $documentsRootKeyId = '';
+
             $normalized[] = [
                 'id' => 'sys_config_node',
                 'type' => 'system_config',
                 'app_username' => trim((string)($record['app_username'] ?? '')),
                 '2fa_email' => trim((string)($record['2fa_email'] ?? '')),
+                'documents_root_salt' => $documentsRootSalt,
+                'documents_root_key_id' => $documentsRootKeyId,
                 'imap_password' => (string)($record['imap_password'] ?? ''),
                 'categories' => $categories,
                 'folders' => $folders,
