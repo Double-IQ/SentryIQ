@@ -45,7 +45,8 @@
             throw new Error(payload && payload.error ? payload.error : 'Unable to list encrypted Documents.');
         }
         return payload.documents.filter(function (item) {
-            return item && /^[a-f0-9]{32}$/.test(item.id) && item.envelope && item.envelope.object_id === item.id;
+            return item && /^[a-f0-9]{32}$/.test(item.id) && item.envelope &&
+                item.envelope.object_id === item.id && ['content', 'metadata'].includes(item.envelope.role);
         });
     }
 
@@ -53,7 +54,7 @@
         requireCrypto();
         validateId(id);
         if (!(plaintext instanceof Uint8Array) || plaintext.length < 1) throw new TypeError('Document plaintext must be a non-empty Uint8Array.');
-        if (!context || context.objectId !== id || context.role !== 'content') throw new TypeError('Document encryption context must bind the upload ID and content role.');
+        if (!context || context.objectId !== id || !['content', 'metadata'].includes(context.role)) throw new TypeError('Document encryption context must bind the upload ID and a supported role.');
         var keyCopy = new Uint8Array(rootKey);
         var encrypted;
         try {
@@ -85,7 +86,7 @@
         }
     }
 
-    async function download(id, rootKey) {
+    async function downloadObject(id, rootKey, expectedRole) {
         requireCrypto();
         validateId(id);
         var response = await root.fetch(API + '?id=' + encodeURIComponent(id), {
@@ -100,7 +101,7 @@
         var envelope;
         try { envelope = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(envelopeBytes)); }
         catch (_) { throw new Error('Encrypted Documents envelope header is invalid JSON.'); }
-        if (!envelope || envelope.object_id !== id || envelope.role !== 'content') throw new Error('Encrypted Documents envelope is bound to another object.');
+        if (!envelope || envelope.object_id !== id || envelope.role !== expectedRole) throw new Error('Encrypted Documents envelope is bound to another object or role.');
         var ciphertext = new Uint8Array(await response.arrayBuffer());
         var keyCopy = new Uint8Array(rootKey);
         try {
@@ -122,6 +123,9 @@
         }
     }
 
+    async function download(id, rootKey) { return downloadObject(id, rootKey, 'content'); }
+    async function downloadMetadata(id, rootKey) { return downloadObject(id, rootKey, 'metadata'); }
+
     async function remove(id) {
         validateId(id);
         var response = await root.fetch(API + '?id=' + encodeURIComponent(id), {
@@ -142,6 +146,7 @@
         list: list,
         upload: upload,
         download: download,
+        downloadMetadata: downloadMetadata,
         remove: remove
     });
 }(typeof window !== 'undefined' ? window : globalThis));
