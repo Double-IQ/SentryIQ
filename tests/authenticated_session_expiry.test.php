@@ -9,6 +9,11 @@ function sessionExpiryCheck(bool $condition, string $message): void
     if (!$condition) throw new RuntimeException($message);
 }
 
+$defaultCsp = sentryiq_build_content_security_policy(false);
+$browserArgonCsp = sentryiq_build_content_security_policy(false, '', false, true);
+sessionExpiryCheck(!str_contains($defaultCsp, 'wasm-unsafe-eval'), 'WASM execution permission must remain disabled on ordinary pages.');
+sessionExpiryCheck(str_contains($browserArgonCsp, 'wasm-unsafe-eval') && !str_contains($browserArgonCsp, 'unsafe-inline'), 'Browser Argon2 login may allow local WASM without enabling inline scripts.');
+
 $now = 100000;
 $key = str_repeat('k', 32);
 $active = [
