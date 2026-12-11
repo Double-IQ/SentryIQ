@@ -21,6 +21,36 @@ sessionExpiryCheck(
     'An active session inside both limits should remain valid.'
 );
 
+$browserActive = [
+    'browser_authenticated' => true,
+    'auth_mode' => 'browser-vmk-proof',
+    'authenticated_at' => $now - 3600,
+    'last_activity' => $now - 30,
+];
+sessionExpiryCheck(
+    !sentryiq_authenticated_session_expired($browserActive, $now),
+    'Proof-authenticated browser sessions inside both limits should remain valid.'
+);
+$browserIdleExpired = $browserActive;
+$browserIdleExpired['last_activity'] = $now - SENTRYIQ_IDLE_TIMEOUT - 1;
+sessionExpiryCheck(
+    sentryiq_authenticated_session_expired($browserIdleExpired, $now),
+    'Proof-authenticated browser sessions must obey the idle timeout.'
+);
+$browserAbsoluteExpired = $browserActive;
+$browserAbsoluteExpired['authenticated_at'] = $now - SENTRYIQ_ABSOLUTE_SESSION_TIMEOUT - 1;
+$browserAbsoluteExpired['last_activity'] = $now - 1;
+sessionExpiryCheck(
+    sentryiq_authenticated_session_expired($browserAbsoluteExpired, $now),
+    'Proof-authenticated browser sessions must obey the absolute timeout.'
+);
+$invalidBrowserMode = $browserActive;
+$invalidBrowserMode['auth_mode'] = 'untrusted';
+sessionExpiryCheck(
+    !sentryiq_authenticated_session_expired($invalidBrowserMode, $now),
+    'An unrecognized browser auth mode must not be treated as an authenticated session.'
+);
+
 $idleExpired = $active;
 $idleExpired['last_activity'] = $now - SENTRYIQ_IDLE_TIMEOUT - 1;
 sessionExpiryCheck(
