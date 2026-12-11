@@ -259,6 +259,9 @@
     });
 
     window.SentryIQVaultKeySession.subscribe(function (session) {
+        if (session.state === 'unlocked') {
+            sendVaultKeyToGalleryFrame();
+        }
         if (session.state === 'locked') {
             if (galleryFrame && galleryFrame.contentWindow && !galleryFrame.hidden) {
                 galleryFrame.contentWindow.postMessage({ type: 'sentryiq-vault-key-lock' }, window.location.origin);
