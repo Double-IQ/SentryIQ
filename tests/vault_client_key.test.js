@@ -60,3 +60,54 @@ test('rejects malformed envelope, KDF policy, AAD and derived-key lengths', asyn
     await assert.rejects(() => SentryIQVaultClientKey.unwrapVaultKey({ ...f.envelope, key_wrap: { ...f.envelope.key_wrap, aad: b64(new TextEncoder().encode('bad aad')) } }, 'password', f.derive), /context/);
     await assert.rejects(() => SentryIQVaultClientKey.unwrapVaultKey(f.envelope, 'password', async () => new Uint8Array(31)), /exactly 32/);
 });
+
+async function recoveryFixture(recoveryKey, vmk) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const opslimit = 2;
+    const memlimit = 19 * 1024 * 1024;
+    const derivedBuffers = [];
+    const derive = async (input, kdfSalt, ops, mem) => {
+        const output = createHmac('sha256', Buffer.from(kdfSalt))
+            .update(Buffer.from(input))
+            .update(Buffer.from('recovery-test:' + ops + ':' + mem))
+            .digest();
+        derivedBuffers.push(output);
+        return output;
+    };
+    const normalized = recoveryKey.replace(/[^A-F0-9]/ig, '').toUpperCase();
+    const key = await derive(new TextEncoder().encode(normalized), salt, opslimit, memlimit);
+    const aad = new TextEncoder().encode('SentryIQ VMK recovery wrap v1');
+    const nonce = crypto.getRandomValues(new Uint8Array(12));
+    const encrypted = new Uint8Array(await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv: nonce, additionalData: aad, tagLength: 128 },
+        await crypto.subtle.importKey('raw', key, 'AES-GCM', false, ['encrypt']), vmk
+    ));
+    key.fill(0);
+    return {
+        envelope: { recovery_wrap: { version: 1, cipher: 'aes-256-gcm',
+            kdf: { name: 'argon2id13', opslimit, memlimit, salt: b64(salt) },
+            aad: b64(aad), nonce: b64(nonce),
+            ciphertext: b64(encrypted.slice(0, -16)), tag: b64(encrypted.slice(-16)) } },
+        derive,
+        derivedBuffers
+    };
+}
+
+test('browser recovery unwrap matches PHP recovery envelope and normalizes grouped key input', async () => {
+    const recoveryKey = 'ABCD'.repeat(16);
+    const vmk = crypto.getRandomValues(new Uint8Array(32));
+    const fixture = await recoveryFixture(recoveryKey, vmk);
+    const actual = await SentryIQVaultClientKey.unwrapRecoveryKey(
+        fixture.envelope, recoveryKey.toLowerCase().match(/.{1,4}/g).join('-'), fixture.derive
+    );
+    assert.deepEqual(Buffer.from(actual), Buffer.from(vmk));
+    assert.ok(fixture.derivedBuffers.every(buffer => buffer.every(byte => byte === 0)),
+        'recovery-derived key bytes should be cleared after WebCrypto imports the key');
+});
+
+test('browser recovery unwrap rejects wrong key and malformed recovery envelope', async () => {
+    const fixture = await recoveryFixture('ABCD'.repeat(16), crypto.getRandomValues(new Uint8Array(32)));
+    await assert.rejects(() => SentryIQVaultClientKey.unwrapRecoveryKey(fixture.envelope, 'bad', fixture.derive), /64 hexadecimal/);
+    await assert.rejects(() => SentryIQVaultClientKey.unwrapRecoveryKey(fixture.envelope, 'FFFF'.repeat(16), fixture.derive));
+    await assert.rejects(() => SentryIQVaultClientKey.unwrapRecoveryKey({}, 'ABCD'.repeat(16), fixture.derive), /missing or unsupported/);
+});
