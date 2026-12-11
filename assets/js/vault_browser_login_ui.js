@@ -8,6 +8,7 @@
     var recordList = byId('browser-vault-record-list');
     var recordForm = byId('browser-vault-record-form');
     var activeRecords = [];
+    var allRecords = [];
 
     function setStatus(message) { status.textContent = message || ''; }
 
@@ -40,12 +41,14 @@
             'browser-vault-record-folder', 'browser-vault-record-notes'].forEach(function (id) {
             byId(id).value = '';
         });
+        byId('browser-vault-record-type').value = 'password';
         byId('browser-vault-record-form-heading').textContent = 'Add Record';
         byId('browser-vault-record-cancel').hidden = true;
     }
 
     function editRecord(record) {
         byId('browser-vault-record-id').value = record.id || '';
+        byId('browser-vault-record-type').value = record.type || 'password';
         byId('browser-vault-record-label').value = record.label || '';
         byId('browser-vault-record-username').value = record.username || '';
         byId('browser-vault-record-password').value = record.password || '';
@@ -58,14 +61,40 @@
         byId('browser-vault-record-label').focus();
     }
 
-    function renderRecords(records) {
-        activeRecords = records.filter(function (record) {
-            return record && typeof record === 'object' && record.type !== 'system_config';
+    function updateFilterOptions(selectId, values, defaultLabel) {
+        var select = byId(selectId);
+        var selected = select.value;
+        select.replaceChildren();
+        var defaultOption = document.createElement('option');
+        defaultOption.value = '';
+        defaultOption.textContent = defaultLabel;
+        select.appendChild(defaultOption);
+        values.forEach(function (value) {
+            var option = document.createElement('option');
+            option.value = value;
+            option.textContent = value;
+            select.appendChild(option);
+        });
+        if (values.includes(selected)) select.value = selected;
+    }
+
+    function renderRecordList() {
+        var query = byId('browser-vault-record-search').value.trim().toLowerCase();
+        var category = byId('browser-vault-record-category-filter').value;
+        var folder = byId('browser-vault-record-folder-filter').value;
+        activeRecords = allRecords.filter(function (record) {
+            if (!record || typeof record !== 'object' || record.type === 'system_config') return false;
+            if (category && String(record.category || '') !== category) return false;
+            if (folder && String(record.folder || '') !== folder) return false;
+            var text = [record.label, record.username, record.url, record.notes, record.category, record.folder]
+                .map(function (value) { return String(value || '').toLowerCase(); }).join(' ');
+            return !query || text.includes(query);
         });
         recordList.replaceChildren();
         if (activeRecords.length === 0) {
             var empty = document.createElement('p');
-            empty.textContent = 'No Vault records yet. Add your first encrypted record below.';
+            empty.textContent = allRecords.some(function (record) { return record && record.type !== 'system_config'; })
+                ? 'No records match these filters.' : 'No Vault records yet. Add your first encrypted record below.';
             recordList.appendChild(empty);
             return;
         }
@@ -103,6 +132,18 @@
             card.appendChild(remove);
             recordList.appendChild(card);
         });
+    }
+
+    function renderRecords(records) {
+        allRecords = records.filter(function (record) { return record && typeof record === 'object'; });
+        updateFilterOptions('browser-vault-record-category-filter', Array.from(new Set(allRecords.filter(function (record) { return record.type !== 'system_config'; }).map(function (record) { return String(record.category || '').trim(); }).filter(Boolean)).sort(), 'All categories');
+        updateFilterOptions('browser-vault-record-folder-filter', Array.from(new Set(allRecords.filter(function (record) { return record.type !== 'system_config'; }).map(function (record) { return String(record.folder || '').trim(); }).filter(Boolean)).sort(), 'All folders');
+        renderRecordList();
+        var system = allRecords.find(function (record) { return record.type === 'system_config'; });
+        if (system) {
+            byId('browser-vault-settings-username').value = system.app_username || '';
+            byId('browser-vault-settings-email').value = system['2fa_email'] || '';
+        }
     }
 
     async function ensureChallenge() {
@@ -204,7 +245,7 @@
         var id = byId('browser-vault-record-id').value;
         var record = {
             id: id || Array.from(window.crypto.getRandomValues(new Uint8Array(16))).map(function (byte) { return byte.toString(16).padStart(2, '0'); }).join(''),
-            type: 'password',
+            type: byId('browser-vault-record-type').value,
             label: byId('browser-vault-record-label').value.trim(),
             username: byId('browser-vault-record-username').value,
             password: byId('browser-vault-record-password').value,
@@ -233,6 +274,43 @@
     });
 
     byId('browser-vault-record-cancel').addEventListener('click', clearRecordForm);
+
+    byId('browser-vault-record-search').addEventListener('input', renderRecordList);
+    byId('browser-vault-record-category-filter').addEventListener('change', renderRecordList);
+    byId('browser-vault-record-folder-filter').addEventListener('change', renderRecordList);
+
+    byId('browser-vault-generate-password').addEventListener('click', function () {
+        var alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*()-_=+';
+        var random = window.crypto.getRandomValues(new Uint8Array(24));
+        byId('browser-vault-record-password').value = Array.from(random).map(function (value) {
+            return alphabet[value % alphabet.length];
+        }).join('');
+        random.fill(0);
+    });
+
+    byId('browser-vault-settings-form').addEventListener('submit', async function (event) {
+        event.preventDefault();
+        var records = window.SentryIQVaultBrowserController.getRecords();
+        var system = records.find(function (record) { return record && record.type === 'system_config'; });
+        if (!system || typeof system.id !== 'string') { setStatus('Vault system configuration is missing.'); return; }
+        var username = byId('browser-vault-settings-username').value.trim();
+        var email = byId('browser-vault-settings-email').value.trim();
+        if (!username || username.length > 128 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254) {
+            setStatus('Enter a valid username and 2FA email address.');
+            return;
+        }
+        var button = event.submitter;
+        if (button) button.disabled = true;
+        try {
+            system.app_username = username;
+            system['2fa_email'] = email;
+            await window.SentryIQVaultBrowserController.updateRecord(system.id, system);
+            renderRecords(window.SentryIQVaultBrowserController.getRecords());
+            setStatus('Vault settings saved as encrypted ciphertext.');
+        } catch (error) {
+            setStatus(error && error.message ? error.message : 'Unable to save Vault settings.');
+        } finally { if (button) button.disabled = false; }
+    });
 
     var galleryFrame = byId('browser-vault-gallery-frame');
 
@@ -332,6 +410,7 @@
         try {
             await window.SentryIQVaultBrowserLogin.lock();
             activeRecords = [];
+            allRecords = [];
             recordList.replaceChildren();
             dashboard.hidden = true;
             unlockSection.hidden = false;
