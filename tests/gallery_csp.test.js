@@ -20,3 +20,11 @@ test('Secure Gallery markup contains no inline event handlers', () => {
     assert.match(page, /data-sentryiq-nav="index\.php\?pane=settings"/);
     assert.match(navigation, /closest\('\[data-sentryiq-nav\]'\)/);
 });
+
+test('Only the explicit same-origin embedded Gallery route relaxes frame protection', () => {
+    const bootstrap = fs.readFileSync(path.join(__dirname, '../app/Security/SecurityBootstrap.php'), 'utf8');
+    assert.match(bootstrap, /\$embeddedGalleryRoute = \$script === 'gallery\.php' && \(string\)\(\$_GET\['embedded'\] \?\? ''\) === '1'/);
+    assert.match(bootstrap, /if \(\$embeddedGalleryRoute\) header\('X-Frame-Options: SAMEORIGIN'\)/);
+    assert.match(bootstrap, /sentryiq_build_content_security_policy\(\$galleryCspRoute, \$b2Host, \$embeddedGalleryRoute\)/);
+    assert.match(bootstrap, /\$frameAncestors = \$allowSameOriginFrame \? "'self'" : "'none'"/);
+});
