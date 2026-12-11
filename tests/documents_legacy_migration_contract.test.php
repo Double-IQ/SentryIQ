@@ -13,6 +13,7 @@ function legacyDocumentsMigrationAssert(bool $condition, string $message): void
 }
 
 legacyDocumentsMigrationAssert(str_contains($api, 'sentryiq_require_browser_auth();'), 'Legacy migration endpoints must require a verified browser Vault session.');
+legacyDocumentsMigrationAssert(str_contains($api, 'realpath($filesDirectory) !== $filesDirectory') && str_contains($api, 'fileperms($filesDirectory)'), 'Legacy file storage must be canonical and private.');
 legacyDocumentsMigrationAssert(str_contains($api, 'encrypted_client_side') && str_contains($api, 'X-SentryIQ-Legacy-Document-Metadata'), 'Legacy listing must skip new ciphertext objects and expose migration metadata only to the authenticated browser.');
 legacyDocumentsMigrationAssert(str_contains($api, '$store->remove($id)') && str_contains($api, '@unlink($meta[\'path\'])'), 'Legacy deletion must remove the metadata entry and file after migration.');
 legacyDocumentsMigrationAssert(str_contains($ui, 'api/documents-legacy.php?action=list') && str_contains($ui, 'Encrypt & Migrate'), 'Browser UI must enumerate legacy files and offer migration.');
