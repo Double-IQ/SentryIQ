@@ -30,6 +30,7 @@ $csrf = sentryiq_csrf_token();
                 <input id="browser-vault-password" type="password" class="input-field" maxlength="4096" autocomplete="current-password" required>
             </div>
             <button type="submit" class="btn btn-primary">Unlock in Browser</button>
+            <button type="button" id="browser-vault-passkey" class="btn">Unlock with Passkey</button>
         </form>
         <p><button type="button" id="browser-vault-recovery-toggle" class="btn">Use Recovery Key</button></p>
         <form id="browser-vault-recovery-form" autocomplete="off" hidden>
