@@ -515,6 +515,7 @@
         createRecoveryKey: createRecoveryKey,
         createIdentity: createIdentity,
         unlockIdentity: unlockIdentity,
+        decryptPrivateKey: decryptPrivateKey,
         createAdditionalWrappingKey: createAdditionalWrappingKey,
         unlockKeyringIdentity: unlockKeyringIdentity,
         unlockKeyringWithRoot: unlockKeyringWithRoot,
