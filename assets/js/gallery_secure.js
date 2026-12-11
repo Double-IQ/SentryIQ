@@ -173,6 +173,9 @@
             }
             unlockedRootKey = rootKey;
             recoveryIdentity = identity;
+            if (typeof root.dispatchEvent === 'function' && typeof root.CustomEvent === 'function') {
+                root.dispatchEvent(new root.CustomEvent('sentryiq-gallery-vault-unlocked'));
+            }
             return { status: 'unlocked-vault' };
         } catch (error) {
             if (rootKey) clearSecret(rootKey);
@@ -792,6 +795,26 @@
     if (root.SentryIQVaultKeySession && typeof root.SentryIQVaultKeySession.subscribe === 'function') {
         root.SentryIQVaultKeySession.subscribe(function (state) {
             if (state && state.state === 'locked') lock();
+        });
+    }
+
+    // The browser Vault shell embeds Gallery in the same origin and sends the
+    // VMK only to that child page's memory. It is never posted to PHP.
+    if (root.addEventListener && root.parent && root.parent !== root) {
+        root.addEventListener('message', function (event) {
+            if (event.source !== root.parent || event.origin !== root.location.origin || !event.data) return;
+            if (event.data.type === 'sentryiq-vault-key-lock') {
+                if (root.SentryIQVaultKeySession) root.SentryIQVaultKeySession.lock('parent-vault-lock');
+                lock();
+                return;
+            }
+            if (event.data.type !== 'sentryiq-vault-key-unlock' || !Array.isArray(event.data.key) || event.data.key.length !== 32) return;
+            const vmk = new Uint8Array(event.data.key);
+            if (root.SentryIQVaultKeySession) root.SentryIQVaultKeySession.unlock(vmk);
+            unlockWithVaultKey(vmk).catch(function (error) {
+                const status = root.document && root.document.getElementById('secure-gallery-unlock-status');
+                if (status) status.textContent = error && error.message ? error.message : 'Gallery did not unlock from the Sentry Vault session.';
+            }).finally(function () { vmk.fill(0); });
         });
     }
 
