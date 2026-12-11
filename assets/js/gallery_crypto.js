@@ -458,6 +458,58 @@
         }
     }
 
+    const VAULT_ROOT_KEY_INFO = 'SentryIQ Gallery root key VMK wrapper v1';
+
+    async function wrapRootKeyForVault(rootKey, vaultMasterKey) {
+        const subtle = requireCrypto().subtle;
+        const rootKeyBytes = bytes(rootKey);
+        const vmkBytes = bytes(vaultMasterKey);
+        if (rootKeyBytes.byteLength !== 32 || vmkBytes.byteLength !== 32) {
+            throw new Error('Gallery root key and Vault Master Key must each be 32 bytes.');
+        }
+        const key = await subtle.importKey('raw', vmkBytes, { name: 'AES-GCM' }, false, ['encrypt']);
+        const iv = randomBytes(12);
+        const aad = encoder.encode(VAULT_ROOT_KEY_INFO);
+        const ciphertext = await subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad, tagLength: 128 }, key, rootKeyBytes);
+        return {
+            version: 1,
+            algorithm: 'A256GCM',
+            aad: VAULT_ROOT_KEY_INFO,
+            iv: toBase64Url(iv),
+            ciphertext: toBase64Url(ciphertext)
+        };
+    }
+
+    async function unwrapRootKeyFromVault(envelope, vaultMasterKey) {
+        const subtle = requireCrypto().subtle;
+        const vmkBytes = bytes(vaultMasterKey);
+        if (vmkBytes.byteLength !== 32 || !envelope || typeof envelope !== 'object' ||
+            Array.isArray(envelope) || envelope.version !== 1 || envelope.algorithm !== 'A256GCM' ||
+            envelope.aad !== VAULT_ROOT_KEY_INFO) {
+            throw new Error('Unsupported Gallery Vault-key wrapper.');
+        }
+        const fields = Object.keys(envelope).sort();
+        if (fields.join(',') !== ['aad', 'algorithm', 'ciphertext', 'iv', 'version'].sort().join(',')) {
+            throw new Error('Gallery Vault-key wrapper fields are invalid.');
+        }
+        const iv = fromBase64Url(envelope.iv);
+        const ciphertext = fromBase64Url(envelope.ciphertext);
+        if (iv.byteLength !== 12 || ciphertext.byteLength !== 48 ||
+            toBase64Url(iv) !== envelope.iv || toBase64Url(ciphertext) !== envelope.ciphertext) {
+            throw new Error('Gallery Vault-key wrapper encoding or length is invalid.');
+        }
+        const key = await subtle.importKey('raw', vmkBytes, { name: 'AES-GCM' }, false, ['decrypt']);
+        try {
+            const rootKey = await subtle.decrypt({
+                name: 'AES-GCM', iv, additionalData: encoder.encode(VAULT_ROOT_KEY_INFO), tagLength: 128
+            }, key, ciphertext);
+            if (rootKey.byteLength !== 32) throw new Error('Gallery root key length is invalid.');
+            return new Uint8Array(rootKey);
+        } catch (_) {
+            throw new Error('Unable to unlock the Gallery using the SentryIQ Vault key.');
+        }
+    }
+
     root.SentryIQGalleryCrypto = Object.freeze({
         createAccountSalt: function () { return randomBytes(32); },
         createRecoveryKey: createRecoveryKey,
@@ -468,6 +520,8 @@
         unlockKeyringWithRoot: unlockKeyringWithRoot,
         unlockKeyringIdentityWithRecovery: unlockKeyringIdentityWithRecovery,
         wrapRootKeyForPasskey: wrapRootKeyForPasskey,
+        wrapRootKeyForVault: wrapRootKeyForVault,
+        unwrapRootKeyFromVault: unwrapRootKeyFromVault,
         wrapRootKeyForRecovery: wrapRootKeyForRecovery,
         unlockIdentityWithRecovery: unlockIdentityWithRecovery,
         clearSecret: function (secret) { if (secret instanceof Uint8Array) secret.fill(0); },
