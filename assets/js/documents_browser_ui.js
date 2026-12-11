@@ -258,8 +258,11 @@
             await initialize();
             setMessage('Legacy document encrypted in the browser, uploaded as ciphertext, and its old server plaintext copy deleted.');
         } catch (error) {
-            if (!metadataCreated && contentCreated) {
-                try { await window.SentryIQEncryptedDocumentsClient.remove(contentId); } catch (_) {}
+            if (!metadataCreated) {
+                try { await window.SentryIQEncryptedDocumentsClient.remove(metadataId); } catch (_) {}
+                if (contentCreated) {
+                    try { await window.SentryIQEncryptedDocumentsClient.remove(contentId); } catch (_) {}
+                }
             }
             setMessage(error && error.message ? error.message : 'Legacy document migration failed; original server copy was kept.');
         } finally {
