@@ -19,7 +19,7 @@ browserLoginContractAssert(str_contains($login, 'unwrapVaultKey(snapshot.envelop
 browserLoginContractAssert(str_contains($login, 'unwrapRecoveryKey(snapshot.envelope, recoveryKey'), 'Recovery VMK unwrap must run in browser crypto.');
 browserLoginContractAssert(str_contains($login, 'unlockWithRegisteredPasskey') && str_contains($login, 'action: \'browser-login\''), 'Passkey assertions must return an encrypted VMK wrapper for client unwrap.');
 $browserPasskeyStart = strpos($passkeyAuth, "if (\$action==='browser-login')");
-$browserPasskeyStart = strpos($passkeyAuth, "if (\$action==='browser-login')");
+$browserPasskeyEnd = strpos($passkeyAuth, "if (\$action==='login')", $browserPasskeyStart === false ? 0 : $browserPasskeyStart);
 $browserPasskeyCode = $browserPasskeyStart !== false && $browserPasskeyEnd !== false
     ? substr($passkeyAuth, $browserPasskeyStart, $browserPasskeyEnd - $browserPasskeyStart)
     : '';
