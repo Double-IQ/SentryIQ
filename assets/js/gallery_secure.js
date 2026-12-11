@@ -697,6 +697,14 @@
         recoveryIdentity = null;
     }
 
+    // A SentryIQ Vault lock is authoritative for the page: Gallery keeps its own
+    // independent encrypted root/keyring, but must not remain unlocked afterward.
+    if (root.SentryIQVaultKeySession && typeof root.SentryIQVaultKeySession.subscribe === 'function') {
+        root.SentryIQVaultKeySession.subscribe(function (state) {
+            if (state && state.state === 'locked') lock();
+        });
+    }
+
     root.SentryIQSecureGallery = Object.freeze({
         unlock: unlock,
         prepareIdentity: prepareIdentity,
