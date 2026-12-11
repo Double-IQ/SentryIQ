@@ -52,6 +52,12 @@ $csrf = sentryiq_csrf_token();
 
     <section id="browser-vault-dashboard" hidden>
         <p><button type="button" id="browser-vault-open-gallery" class="btn">Open Secure Gallery</button></p>
+        <h3>Encrypted Documents</h3>
+        <form id="browser-vault-document-upload" autocomplete="off">
+            <div class="form-group"><label for="browser-vault-document-file">Choose a document</label><input id="browser-vault-document-file" type="file" required></div>
+            <button type="submit" class="btn btn-primary">Encrypt &amp; Upload</button>
+        </form>
+        <div id="browser-vault-document-list"></div>
         <iframe id="browser-vault-gallery-frame" title="SentryIQ Secure Gallery" hidden style="width:100%;min-height:900px;border:1px solid #334155;border-radius:12px;"></iframe>
         <h3>Vault Records</h3>
         <div id="browser-vault-record-list"></div>
@@ -82,5 +88,8 @@ $csrf = sentryiq_csrf_token();
 <script src="assets/js/vault_browser_controller.js"></script>
 <script src="assets/js/vault_browser_login.js"></script>
 <script src="assets/js/vault_browser_login_ui.js"></script>
+<script src="assets/js/documents_crypto.js"></script>
+<script src="assets/js/documents_ciphertext_client.js"></script>
+<script src="assets/js/documents_browser_ui.js"></script>
 </body>
 </html>
