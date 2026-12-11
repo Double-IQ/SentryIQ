@@ -219,7 +219,14 @@
                 code: code
             }, csrf);
         } catch (error) {
-            emit('pending-2fa', error && error.message ? error.message : 'verification-failed');
+            if (error && (error.status === 400 || error.status === 429)) {
+                if (masterKey) masterKey.fill(0);
+                masterKey = null;
+                snapshot = null;
+                emit('locked', error.message || 'verification-expired');
+            } else {
+                emit('pending-2fa', error && error.message ? error.message : 'verification-failed');
+            }
             throw error;
         }
         if (!result || result.protocol !== 'SENTRYIQ-BROWSER-AUTH-V1' || result.status !== 'authenticated' || typeof result.csrf_token !== 'string') {
