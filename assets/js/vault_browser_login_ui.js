@@ -98,6 +98,7 @@
             var pending = await window.SentryIQVaultBrowserLogin.unlockWithPassword(password);
             byId('browser-vault-2fa-form').hidden = false;
             byId('browser-vault-password-form').hidden = true;
+            byId('browser-vault-passkey').hidden = true;
             byId('browser-vault-recovery-toggle').hidden = true;
             setStatus('Vault key verified in this browser. Enter the email verification code to continue.');
             byId('browser-vault-2fa-code').focus();
@@ -143,6 +144,7 @@
             byId('browser-vault-2fa-form').hidden = false;
             byId('browser-vault-password-form').hidden = true;
             byId('browser-vault-recovery-form').hidden = true;
+            byId('browser-vault-passkey').hidden = true;
             byId('browser-vault-recovery-toggle').hidden = true;
             setStatus('Recovery key verified in this browser. Enter the email verification code to continue.');
             byId('browser-vault-2fa-code').focus();
@@ -217,6 +219,7 @@
             dashboard.hidden = true;
             unlockSection.hidden = false;
             byId('browser-vault-password-form').hidden = false;
+            byId('browser-vault-passkey').hidden = false;
             byId('browser-vault-recovery-toggle').hidden = false;
             byId('browser-vault-2fa-form').hidden = true;
             byId('browser-vault-recovery-form').hidden = true;
@@ -238,6 +241,7 @@
                 dashboard.hidden = true;
                 unlockSection.hidden = false;
                 byId('browser-vault-password-form').hidden = false;
+                byId('browser-vault-passkey').hidden = false;
                 byId('browser-vault-2fa-form').hidden = true;
                 byId('browser-vault-recovery-toggle').hidden = false;
                 byId('browser-vault-recovery-form').hidden = true;
