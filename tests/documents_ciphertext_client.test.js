@@ -58,7 +58,7 @@ test('upload body is ciphertext and includes a canonical encoded envelope header
         atob, btoa, TextEncoder, TextDecoder, Uint8Array, ArrayBuffer,
         document: { querySelector: () => ({ getAttribute: () => 'test-csrf-token-123456789' }) },
         fetch: async (url, options) => {
-            captured = { url, options };
+            captured = { url, options, bodyBytes: new Uint8Array(options.body) };
             return { ok: true, status: 201, json: async () => ({ protocol: 'SENTRYIQ-DOCUMENT-CIPHERTEXT-V1', id }) };
         },
         SentryIQDocumentsCrypto: fakeCrypto
@@ -70,7 +70,7 @@ test('upload body is ciphertext and includes a canonical encoded envelope header
         objectId: id, role: 'metadata', domainEpoch: 2, rootKeyId: 'documents-root-01', dekId: 'document-dek-0001'
     });
     assert.equal(captured.options.method, 'POST');
-    assert.deepEqual(Array.from(captured.options.body), [7, 8, 9]);
+    assert.deepEqual(Array.from(captured.bodyBytes), [7, 8, 9]);
     assert.equal(captured.options.headers['X-CSRF-Token'], 'test-csrf-token-123456789');
     const decoded = JSON.parse(new TextDecoder().decode(
         Uint8Array.from(atob(captured.options.headers['X-SentryIQ-Document-Envelope'].replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - captured.options.headers['X-SentryIQ-Document-Envelope'].length % 4) % 4)), c => c.charCodeAt(0))
