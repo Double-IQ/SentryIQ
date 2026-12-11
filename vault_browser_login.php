@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/security_bootstrap.php';
 sentryiq_security_bootstrap();
+$dataDirectory = sentryiq_data_dir();
+if ($dataDirectory === '' || !is_dir($dataDirectory) || !is_file($dataDirectory . '/vault_engine.php') || is_link($dataDirectory . '/vault_engine.php')) {
+    header('Location: first_run.php');
+    exit;
+}
 $csrf = sentryiq_csrf_token();
 ?>
 <!DOCTYPE html>
