@@ -30,6 +30,7 @@ try {
 
     $password = 'transaction-test-password';
     vaultTransactionAssert(vault_initialize($password, [
+        ['type'=>'system_config','app_username'=>'owner','2fa_email'=>'owner@example.test','documents_root_salt'=>str_repeat('A',43),'documents_root_key_id'=>'docs-root-key-01'],
         ['id'=>'initial','label'=>'Initial','password'=>'one'],
     ]), 'Vault fixture initialization must succeed.');
 
@@ -59,6 +60,9 @@ try {
     $ids = array_column($final, 'id');
     vaultTransactionAssert(in_array('writer-a', $ids, true), 'Committed writer A update must remain present.');
     vaultTransactionAssert(!in_array('writer-b', $ids, true), 'Stale writer B update must not overwrite committed data.');
+    $systemConfig = array_values(array_filter($final, static fn(array $record): bool => ($record['type'] ?? '') === 'system_config'))[0] ?? [];
+    vaultTransactionAssert(($systemConfig['documents_root_salt'] ?? '') === str_repeat('A', 43), 'Legacy record normalization must preserve Documents root salt metadata.');
+    vaultTransactionAssert(($systemConfig['documents_root_key_id'] ?? '') === 'docs-root-key-01', 'Legacy record normalization must preserve Documents root-key ID metadata.');
 
     $stored = vault_read_envelope();
     vaultTransactionAssert(is_array($stored['envelope']['recovery_wrap'] ?? null), 'Record writes must preserve the recovery wrapper.');
