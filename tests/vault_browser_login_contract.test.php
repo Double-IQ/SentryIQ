@@ -16,6 +16,7 @@ function browserLoginContractAssert(bool $condition, string $message): void
 
 browserLoginContractAssert(str_contains($login, 'unwrapVaultKey(snapshot.envelope, password'), 'Password VMK unwrap must run in browser crypto.');
 browserLoginContractAssert(str_contains($login, 'unwrapRecoveryKey(snapshot.envelope, recoveryKey'), 'Recovery VMK unwrap must run in browser crypto.');
+browserLoginContractAssert(str_contains($login, 'unlockWithRegisteredPasskey') && str_contains($login, 'action: \'browser-login\''), 'Passkey assertions must return an encrypted VMK wrapper for client unwrap.');
 browserLoginContractAssert(str_contains($login, 'createChallengeProof(masterKey, snapshot.challenge)'), 'Browser must prove VMK possession without posting the VMK.');
 browserLoginContractAssert(str_contains($login, 'action: \'verify-key\''), 'Browser login must submit the key-possession proof.');
 browserLoginContractAssert(str_contains($login, 'action: \'verify-2fa\''), 'Browser login must complete email second factor.');
