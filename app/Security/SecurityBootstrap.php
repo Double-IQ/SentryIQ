@@ -128,7 +128,7 @@ function sentryiq_authenticated_session_expired(array $session, int $now): bool
     return $lastActivity <= 0 || $lastActivity > $now + 5 || ($now - $lastActivity) > SENTRYIQ_IDLE_TIMEOUT;
 }
 
-function sentryiq_build_content_security_policy(bool $galleryRoute, string $b2Host = ''): string
+function sentryiq_build_content_security_policy(bool $galleryRoute, string $b2Host = '', bool $allowSameOriginFrame = false): string
 {
     $imgSources = "'self' data:" . ($galleryRoute ? ' blob:' : '');
     $connectSources = "'self'";
@@ -136,7 +136,8 @@ function sentryiq_build_content_security_policy(bool $galleryRoute, string $b2Ho
         $connectSources .= ' https://' . $b2Host;
     }
 
-    return "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; img-src "
+    $frameAncestors = $allowSameOriginFrame ? "'self'" : "'none'";
+    return "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors " . $frameAncestors . "; form-action 'self'; img-src "
         . $imgSources
         . "; style-src 'self'; script-src 'self'; connect-src "
         . $connectSources;
@@ -195,7 +196,9 @@ function sentryiq_security_bootstrap(): void
     header('Pragma: no-cache');
     header('Expires: 0');
     header('X-Content-Type-Options: nosniff');
-    header('X-Frame-Options: DENY');
+    $embeddedGalleryRoute = $script === 'gallery.php' && (string)($_GET['embedded'] ?? '') === '1';
+    if ($embeddedGalleryRoute) header('X-Frame-Options: SAMEORIGIN');
+    else header('X-Frame-Options: DENY');
     header('Referrer-Policy: no-referrer');
     header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()');
     $script = basename((string)($_SERVER['SCRIPT_FILENAME'] ?? ''));
@@ -209,7 +212,7 @@ function sentryiq_security_bootstrap(): void
             $b2Host = '';
         }
     }
-    header('Content-Security-Policy: ' . sentryiq_build_content_security_policy($galleryCspRoute, $b2Host));
+    header('Content-Security-Policy: ' . sentryiq_build_content_security_policy($galleryCspRoute, $b2Host, $embeddedGalleryRoute));
     $passkeyPath = $script === 'passkey.php' || $script === 'passkey_login.php' || $script === 'passkey_setup.php' || $script === 'passkey_auth.php';
     $passwordFallback = isset($_GET['password']) && $_GET['password'] === '1';
 
