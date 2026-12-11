@@ -27,6 +27,77 @@
         return btoa(binary).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
     }
 
+    function cborLength(bytes, offset, additional) {
+        if (additional < 24) return { length: additional, offset: offset };
+        var count = additional === 24 ? 1 : additional === 25 ? 2 : additional === 26 ? 4 : additional === 27 ? 8 : 0;
+        if (!count || offset + count > bytes.length) throw new Error('Passkey attestation CBOR length is invalid.');
+        var length = 0;
+        for (var i = 0; i < count; i++) {
+            length = length * 256 + bytes[offset++];
+            if (!Number.isSafeInteger(length)) throw new Error('Passkey attestation CBOR is oversized.');
+        }
+        return { length: length, offset: offset };
+    }
+
+    function cborSkip(bytes, offset) {
+        if (offset >= bytes.length) throw new Error('Passkey attestation CBOR is truncated.');
+        var initial = bytes[offset++];
+        var major = initial >> 5;
+        var additional = initial & 31;
+        var size = cborLength(bytes, offset, additional);
+        offset = size.offset;
+        if (major === 0 || major === 1) return offset;
+        if (major === 2 || major === 3) {
+            if (offset + size.length > bytes.length) throw new Error('Passkey attestation CBOR string is truncated.');
+            return offset + size.length;
+        }
+        if (major === 4) {
+            for (var i = 0; i < size.length; i++) offset = cborSkip(bytes, offset);
+            return offset;
+        }
+        if (major === 5) {
+            for (var j = 0; j < size.length * 2; j++) offset = cborSkip(bytes, offset);
+            return offset;
+        }
+        if (major === 6) return cborSkip(bytes, offset);
+        if (major === 7) {
+            var extra = additional === 24 ? 1 : additional === 25 ? 2 : additional === 26 ? 4 : additional === 27 ? 8 : 0;
+            if (offset + extra > bytes.length) throw new Error('Passkey attestation CBOR simple value is truncated.');
+            return offset + extra;
+        }
+        throw new Error('Unsupported passkey attestation CBOR value.');
+    }
+
+    function extractAuthenticatorData(attestationObject) {
+        var bytes = new Uint8Array(attestationObject);
+        if (bytes.length < 40) throw new Error('Passkey attestation object is too small.');
+        var offset = 0;
+        var initial = bytes[offset++];
+        if ((initial >> 5) !== 5) throw new Error('Passkey attestation CBOR root must be a map.');
+        var mapSize = cborLength(bytes, offset, initial & 31);
+        offset = mapSize.offset;
+        for (var i = 0; i < mapSize.length; i++) {
+            var keyStart = offset;
+            var keyInitial = bytes[offset++];
+            if ((keyInitial >> 5) !== 3) throw new Error('Passkey attestation CBOR map key must be text.');
+            var keySize = cborLength(bytes, offset, keyInitial & 31);
+            offset = keySize.offset;
+            if (offset + keySize.length > bytes.length) throw new Error('Passkey attestation CBOR key is truncated.');
+            var key = new TextDecoder().decode(bytes.slice(offset, offset + keySize.length));
+            offset += keySize.length;
+            if (key === 'authData') {
+                var valueInitial = bytes[offset++];
+                if ((valueInitial >> 5) !== 2) throw new Error('Passkey authenticator data must be a CBOR byte string.');
+                var valueSize = cborLength(bytes, offset, valueInitial & 31);
+                offset = valueSize.offset;
+                if (offset + valueSize.length > bytes.length) throw new Error('Passkey authenticator data is truncated.');
+                return bytes.slice(offset, offset + valueSize.length);
+            }
+            offset = cborSkip(bytes, offset);
+        }
+        throw new Error('Passkey attestation object did not contain authenticator data.');
+    }
+
     function derToPem(buffer) {
         var bytes = new Uint8Array(buffer);
         var binary = '';
@@ -370,7 +441,7 @@
                 csrf_token: document.querySelector('meta[name="csrf-token"]').content,
                 rawId: credentialId,
                 clientDataJSON: encodeB64url(response.clientDataJSON),
-                authenticatorData: encodeB64url(response.getAuthenticatorData ? response.getAuthenticatorData() : response.authenticatorData),
+                authenticatorData: encodeB64url(response.getAuthenticatorData ? response.getAuthenticatorData() : extractAuthenticatorData(response.attestationObject)),
                 publicKey: encodeB64url(new TextEncoder().encode(publicKeyPem)),
                 wrap: wrap
             };
