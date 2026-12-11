@@ -61,7 +61,7 @@ function harness(options) {
             },
             encryptVaultRecords: async (records, vmk, envelope) => {
                 assert.equal(vmk.length, 32);
-                assert.equal(records.length, 1);
+                assert.ok(Array.isArray(records));
                 return { version: 3, ciphertext: 'replacement-ciphertext', key_wrap: envelope.key_wrap };
             }
         }
@@ -96,5 +96,19 @@ test('browser controller reports stale revision conflicts and does not overwrite
     await controller.unlock(new Uint8Array(32).fill(8));
     await assert.rejects(controller.saveRecords([{ id: 'new-record' }]), error => error.status === 409);
     assert.equal(controller.getRecords()[0].password, 'secret-value');
+    controller.lock('test-lock');
+});
+
+test('browser Vault controller exposes bounded add, update, and delete record operations', async () => {
+    const { controller, calls } = harness();
+    await controller.unlock(new Uint8Array(32).fill(9));
+    await controller.addRecord({ id: 'entry-2', label: 'second' });
+    await controller.updateRecord('entry-2', { id: 'entry-2', label: 'updated' });
+    await controller.deleteRecord('entry-2');
+    assert.equal(controller.getRecords().length, 1);
+    assert.equal(calls.filter(call => call.request.method === 'PUT').length, 3);
+    await assert.rejects(controller.addRecord({ id: 'entry-1' }), /already exists/);
+    await assert.rejects(controller.updateRecord('missing', { id: 'missing' }), /not found/);
+    await assert.rejects(controller.deleteRecord('missing'), /not found/);
     controller.lock('test-lock');
 });
