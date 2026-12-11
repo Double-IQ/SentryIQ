@@ -39,6 +39,7 @@ jobs:
           node --check assets/js/passkey_client_key.js
           node --check assets/js/vault_client_key.js
           node --check assets/js/vault_key_session.js
+          node --check assets/js/vault_browser_controller.js
           node --check assets/js/vault_argon2id_adapter.js
           node --check assets/js/vault_records_crypto.js
           node --check tests/vault_records_crypto.test.js
