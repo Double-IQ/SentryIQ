@@ -241,6 +241,9 @@
             var records = await root.SentryIQVaultBrowserController.unlock(keyForController);
             emit('unlocked', { count: records.length });
             return records;
+        } catch (error) {
+            emit('locked', error && error.message ? error.message : 'vault-load-failed');
+            throw error;
         } finally {
             masterKey.fill(0);
             masterKey = null;
