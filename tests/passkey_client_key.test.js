@@ -66,9 +66,9 @@ test('browser can create the PHP-compatible passkey VMK wrap without sending PRF
     const prfOriginal = new Uint8Array(prf);
     const credentialId = b64url(crypto.getRandomValues(new Uint8Array(24)));
     const wrap = await SentryIQPasskeyClientKey.wrapVaultKey(vmk, prf, salt, credentialId);
-    assert.equal(decodeBase64Url(wrap.nonce).length, 12);
-    assert.equal(decodeBase64Url(wrap.ciphertext).length, 32);
-    assert.equal(decodeBase64Url(wrap.tag).length, 16);
+    assert.equal(Buffer.from(wrap.nonce, 'base64url').length, 12);
+    assert.equal(Buffer.from(wrap.ciphertext, 'base64url').length, 32);
+    assert.equal(Buffer.from(wrap.tag, 'base64url').length, 16);
     const actual = await SentryIQPasskeyClientKey.unwrapVaultKey(wrap, prf, salt, credentialId);
     assert.deepEqual(Buffer.from(actual), Buffer.from(vmk));
     assert.deepEqual(Buffer.from(prf), Buffer.from(prfOriginal), 'Caller-owned PRF output remains unchanged.');
