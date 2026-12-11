@@ -54,6 +54,7 @@ jobs:
           node --check assets/js/documents_crypto.js
           node --check assets/js/documents_ciphertext_client.js
           node --check tests/documents_crypto.test.js
+          node --check tests/documents_ciphertext_client.test.js
           node --check assets/js/vault_page.js
           node --check assets/js/vault_page_init.js
           node --check assets/js/vault_dashboard.js
@@ -75,7 +76,7 @@ jobs:
           node --check tests/gallery_storage_endpoint.test.js
 
       - name: Test browser-side Gallery security and recovery
-        run: node --test tests/passkey_client_key.test.js tests/vault_key_session.test.js tests/vault_client_key.test.js tests/vault_argon2id_adapter.test.js tests/vault_argon2id_interop.test.js tests/vault_records_crypto.test.js tests/documents_crypto.test.js tests/gallery_crypto.test.js tests/gallery_session_guard.test.js tests/gallery_csp.test.js tests/gallery_memory.test.js tests/gallery_upload_boundary.test.js tests/gallery_device_management.test.js tests/gallery_recovery_flow.test.js tests/gallery_rotation_ui.test.js tests/gallery_rotation_flow.test.js tests/gallery_storage_endpoint.test.js
+        run: node --test tests/documents_ciphertext_client.test.js tests/passkey_client_key.test.js tests/vault_key_session.test.js tests/vault_client_key.test.js tests/vault_argon2id_adapter.test.js tests/vault_argon2id_interop.test.js tests/vault_records_crypto.test.js tests/documents_crypto.test.js tests/gallery_crypto.test.js tests/gallery_session_guard.test.js tests/gallery_csp.test.js tests/gallery_memory.test.js tests/gallery_upload_boundary.test.js tests/gallery_device_management.test.js tests/gallery_recovery_flow.test.js tests/gallery_rotation_ui.test.js tests/gallery_rotation_flow.test.js tests/gallery_storage_endpoint.test.js
 
       - name: Set up PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
