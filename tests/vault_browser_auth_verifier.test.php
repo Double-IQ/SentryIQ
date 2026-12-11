@@ -20,6 +20,16 @@ try {
     chmod($runtime . '/sentryiq_config.php', 0600);
     require $runtime . '/vault_engine.php';
 
+    $vectorKey = implode('', array_map('chr', range(0, 31)));
+    $vectorChallenge = implode('', array_map('chr', range(32, 63)));
+    $vectorVerifier = vault_browser_auth_derive_verifier($vectorKey);
+    $vectorProof = hash_hmac('sha256', $vectorChallenge, $vectorVerifier, true);
+    $encodeVector = static fn(string $value): string => rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
+    if ($encodeVector($vectorVerifier) !== 'x_7D2JS8Zkzwi5DdHNenE0iHZbpES2RtAbxKz6F-zIo'
+        || $encodeVector($vectorProof) !== 'jeZUc8lOEUYM-ytyNQsfKK86N_-w4guXtPcu5Bduxw0') {
+        throw new RuntimeException('PHP browser-auth HKDF/HMAC interoperability vector changed.');
+    }
+
     $password = 'browser-auth-test-password';
     if (!vault_initialize($password, [['id'=>'fixture','label'=>'Verifier fixture']])) {
         throw new RuntimeException('Vault fixture initialization and verifier provisioning must succeed.');
