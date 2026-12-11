@@ -52,6 +52,7 @@ jobs:
           node --check assets/js/welcome.js
           node --check assets/js/documents.js
           node --check assets/js/documents_crypto.js
+          node --check assets/js/documents_ciphertext_client.js
           node --check tests/documents_crypto.test.js
           node --check assets/js/vault_page.js
           node --check assets/js/vault_page_init.js
