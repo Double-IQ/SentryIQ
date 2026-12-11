@@ -499,6 +499,17 @@
         }
     });
 
+    window.SentryIQVaultBrowserLogin.subscribe(function (session) {
+        if (session.state === 'locked' && dashboard.hidden && !unlockSection.hidden) {
+            byId('browser-vault-password-form').hidden = false;
+            byId('browser-vault-passkey').hidden = false;
+            byId('browser-vault-recovery-toggle').hidden = false;
+            byId('browser-vault-recovery-form').hidden = true;
+            byId('browser-vault-2fa-form').hidden = true;
+            setStatus(session.detail || 'Unlock again to continue.');
+        }
+    });
+
     window.SentryIQVaultKeySession.subscribe(function (session) {
         if (session.state === 'unlocked') {
             sendVaultKeyToGalleryFrame();
