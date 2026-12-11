@@ -51,6 +51,8 @@ $csrf = sentryiq_csrf_token();
     </section>
 
     <section id="browser-vault-dashboard" hidden>
+        <p><button type="button" id="browser-vault-open-gallery" class="btn">Open Secure Gallery</button></p>
+        <iframe id="browser-vault-gallery-frame" title="SentryIQ Secure Gallery" hidden style="width:100%;min-height:900px;border:1px solid #334155;border-radius:12px;"></iframe>
         <h3>Vault Records</h3>
         <div id="browser-vault-record-list"></div>
         <h3 id="browser-vault-record-form-heading">Add Record</h3>
