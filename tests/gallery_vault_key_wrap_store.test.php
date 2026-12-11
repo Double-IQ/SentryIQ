@@ -61,6 +61,15 @@ try {
     }
     unlink($path);
     rename($backup, $path);
+    unlink($path);
+    symlink($directory . '/missing-target', $path);
+    try {
+        $store->read();
+        throw new RuntimeException('Broken Gallery Vault-key wrapper symlink must be rejected.');
+    } catch (RuntimeException $error) {
+        if ($error->getMessage() === 'Broken Gallery Vault-key wrapper symlink must be rejected.') throw $error;
+    }
+    unlink($path);
 
     echo "Gallery Vault-key wrapper store tests passed.\\n";
 } finally {
