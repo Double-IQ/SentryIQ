@@ -725,6 +725,41 @@
         }
     }
 
+    function getRootKeyCopy() {
+        if (!(unlockedRootKey instanceof Uint8Array) || unlockedRootKey.length !== 32) {
+            throw new Error('Gallery root key is not currently unlocked.');
+        }
+        return new Uint8Array(unlockedRootKey);
+    }
+
+    async function linkToVaultKey(vaultMasterKey) {
+        const generation = sessionGeneration;
+        const rootKey = getRootKeyCopy();
+        const vmk = vaultMasterKey instanceof Uint8Array ? new Uint8Array(vaultMasterKey) : new Uint8Array(vaultMasterKey || []);
+        if (vmk.length !== 32) {
+            rootKey.fill(0);
+            vmk.fill(0);
+            throw new Error('Vault Master Key must be 32 bytes to link Gallery.');
+        }
+        try {
+            const envelope = await cryptoApi().wrapRootKeyForVault(rootKey, vmk);
+            assertSessionGeneration(generation, { rootKey: rootKey });
+            const response = await fetch('gallery_passkey.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({ action: 'save-vault-wrap', csrf_token: csrfToken(), envelope: envelope })
+            });
+            await readJson(response);
+            assertSessionGeneration(generation, { rootKey: rootKey });
+            return { status: 'linked' };
+        } finally {
+            clearSecret(rootKey);
+            clearSecret(vmk);
+        }
+    }
+
     function lock() {
         sessionGeneration++;
         Array.from(transientSecrets).forEach(clearSecret);
@@ -763,6 +798,8 @@
     root.SentryIQSecureGallery = Object.freeze({
         unlock: unlock,
         unlockWithVaultKey: unlockWithVaultKey,
+        getRootKeyCopy: getRootKeyCopy,
+        linkToVaultKey: linkToVaultKey,
         prepareIdentity: prepareIdentity,
         completeIdentitySetup: completeIdentitySetup,
         unlockWithRecovery: unlockWithRecovery,
