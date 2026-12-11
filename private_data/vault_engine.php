@@ -661,6 +661,102 @@ function vault_unlock(string $password): array|false
     return ['key'=>$vmk,'records'=>normalize_vault_records($records),'kdf'=>$parts['kdf']];
 }
 
+function vault_browser_auth_verifier_path(): string
+{
+    return SENTRYIQ_DATA_DIR . '/vault_browser_auth_verifier.bin';
+}
+
+function vault_browser_auth_derive_verifier(string $masterKey): string
+{
+    if (strlen($masterKey) !== 32) throw new RuntimeException('Invalid Vault Master Key for browser authentication.');
+    return hash_hkdf('sha256', $masterKey, 32, 'SentryIQ browser login verifier v1', 'SentryIQ browser auth salt v1');
+}
+
+/**
+ * Persist a one-way, random-key-derived browser authentication verifier.
+ * This verifier can authorize a browser session but is not the Vault Master Key
+ * and cannot decrypt the Vault or Documents payloads.
+ */
+function vault_browser_auth_ensure_verifier(string $masterKey): bool
+{
+    if (strlen($masterKey) !== 32 || !ensure_sentryiq_data_directory()) return false;
+    $path = vault_browser_auth_verifier_path();
+    $expected = vault_browser_auth_derive_verifier($masterKey);
+    try {
+        return vault_with_envelope_lock(static function () use ($path, $expected): bool {
+            if (is_link($path)) return false;
+            if (is_file($path)) {
+                $handle = @fopen($path, 'rb');
+                if (!is_resource($handle)) return false;
+                try {
+                    $opened = fstat($handle);
+                    $linked = @lstat($path);
+                    $stored = stream_get_contents($handle, 33);
+                    if (!is_array($opened) || !is_array($linked)
+                        || (($linked['mode'] & 0170000) !== 0100000)
+                        || $opened['dev'] !== $linked['dev'] || $opened['ino'] !== $linked['ino']
+                        || (((int)$opened['mode'] & 0077) !== 0)
+                        || !is_string($stored) || strlen($stored) !== 32) return false;
+                } finally { fclose($handle); }
+                return hash_equals($expected, $stored);
+            }
+            $temporary = $path . '.tmp-' . bin2hex(random_bytes(12));
+            $handle = @fopen($temporary, 'xb');
+            if (!is_resource($handle)) return false;
+            $ok = false;
+            try {
+                if (!@chmod($temporary, 0600)) return false;
+                $written = 0;
+                while ($written < 32) {
+                    $count = fwrite($handle, substr($expected, $written));
+                    if (!is_int($count) || $count <= 0) return false;
+                    $written += $count;
+                }
+                if (!fflush($handle)) return false;
+                if (function_exists('fsync') && !@fsync($handle)) return false;
+                $opened = fstat($handle);
+                $linked = @lstat($temporary);
+                if (!is_array($opened) || !is_array($linked)
+                    || (($linked['mode'] & 0170000) !== 0100000)
+                    || $opened['dev'] !== $linked['dev'] || $opened['ino'] !== $linked['ino']
+                    || (int)$opened['size'] !== 32 || (((int)$opened['mode'] & 0077) !== 0)) return false;
+                $ok = true;
+            } finally {
+                fclose($handle);
+                if (!$ok) @unlink($temporary);
+            }
+            if (!$ok || is_link($path) || file_exists($path) || !@rename($temporary, $path)) {
+                @unlink($temporary);
+                return false;
+            }
+            @chmod($path, 0600);
+            return true;
+        });
+    } catch (Throwable) {
+        return false;
+    }
+}
+
+function vault_browser_auth_verify_proof(string $challenge, string $proof): bool
+{
+    if (strlen($challenge) !== 32 || strlen($proof) !== 32) return false;
+    $path = vault_browser_auth_verifier_path();
+    if (is_link($path) || !is_file($path)) return false;
+    $handle = @fopen($path, 'rb');
+    if (!is_resource($handle)) return false;
+    try {
+        $opened = fstat($handle);
+        $linked = @lstat($path);
+        $verifier = stream_get_contents($handle, 33);
+        if (!is_array($opened) || !is_array($linked)
+            || (($linked['mode'] & 0170000) !== 0100000)
+            || $opened['dev'] !== $linked['dev'] || $opened['ino'] !== $linked['ino']
+            || (((int)$opened['mode'] & 0077) !== 0)
+            || !is_string($verifier) || strlen($verifier) !== 32) return false;
+    } finally { fclose($handle); }
+    return hash_equals(hash_hmac('sha256', $challenge, $verifier, true), $proof);
+}
+
 function vault_initialize(string $password, array $records = []): bool
 {
     unset($GLOBALS['SENTRYIQ_VAULT_READ_REVISION']);
@@ -672,7 +768,12 @@ function vault_initialize(string $password, array $records = []): bool
         $kdf=vault_kdf_metadata($salt,SENTRYIQ_KDF_OPSLIMIT,SENTRYIQ_KDF_MEMLIMIT);
         $vmk=random_bytes(32);
         $wrapped=vault_wrap_vmk_with_password($vmk,$password,$kdf);
-        return vault_write_encrypted_records(normalize_vault_records($records),$vmk,$kdf,$wrapped);
+        if (!vault_write_encrypted_records(normalize_vault_records($records),$vmk,$kdf,$wrapped)) return false;
+        if (!vault_browser_auth_ensure_verifier($vmk)) {
+            @unlink(DATA_FILE);
+            return false;
+        }
+        return true;
     } catch(Throwable $exception) {
         error_log('SentryIQ vault initialization failure: '.$exception::class.': '.$exception->getMessage());
         return false;
