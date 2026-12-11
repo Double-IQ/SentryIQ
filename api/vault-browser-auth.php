@@ -75,6 +75,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'challenge') {
     if ($throttle->blocked('browser_vmk_auth', $ip, 5, 900)) {
         browser_auth_json(429, ['error' => 'authentication_rate_limited']);
     }
+    if (!$throttle->claimCooldown('browser_vmk_challenge', $ip, 10)) {
+        browser_auth_json(429, ['error' => 'challenge_cooldown']);
+    }
     $verifierPath = $dataDirectory . '/vault_browser_auth_verifier.bin';
     if (is_link($verifierPath) || !is_file($verifierPath)) {
         browser_auth_json(503, ['error' => 'browser_auth_not_provisioned']);
@@ -101,7 +104,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     browser_auth_json(405, ['error' => 'method_not_allowed']);
 }
 
-$raw = file_get_contents('php://input');
+$contentLength = (int)($_SERVER['CONTENT_LENGTH'] ?? 0);
+if ($contentLength <= 0 || $contentLength > 8192) browser_auth_json(413, ['error' => 'request_too_large']);
+$raw = file_get_contents('php://input', false, null, 0, 8193);
+if (!is_string($raw) || strlen($raw) > 8192) browser_auth_json(413, ['error' => 'request_too_large']);
 try { $request = is_string($raw) ? json_decode($raw, true, 16, JSON_THROW_ON_ERROR) : null; }
 catch (Throwable) { browser_auth_json(400, ['error' => 'invalid_json']); }
 if (!is_array($request)) browser_auth_json(400, ['error' => 'invalid_request']);
@@ -110,6 +116,15 @@ $dataDirectory = browser_auth_runtime();
 $throttle = browser_auth_store();
 $ip = browser_auth_visitor_ip();
 $action = (string)($request['action'] ?? '');
+$requestKeys = array_keys($request); sort($requestKeys);
+$allowedKeys = match ($action) {
+    'verify-key' => ['action', 'csrf_token', 'email', 'proof', 'username'],
+    'verify-2fa' => ['action', 'code', 'csrf_token'],
+    'lock' => ['action', 'csrf_token'],
+    default => [],
+};
+sort($allowedKeys);
+if ($allowedKeys === [] || $requestKeys !== $allowedKeys) browser_auth_json(400, ['error' => 'invalid_request_fields']);
 
 if ($action === 'verify-key') {
     if ($throttle->blocked('browser_vmk_auth', $ip, 5, 900)) browser_auth_json(429, ['error' => 'authentication_rate_limited']);
