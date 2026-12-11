@@ -1,0 +1,242 @@
+(function () {
+    'use strict';
+
+    var listNode = document.getElementById('browser-vault-document-list');
+    var fileInput = document.getElementById('browser-vault-document-file');
+    var uploadForm = document.getElementById('browser-vault-document-upload');
+    var documents = [];
+    var loading = false;
+
+    function bytesToB64url(bytes) {
+        var binary = '';
+        for (var i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+        return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+    }
+
+    function b64urlToBytes(value) {
+        if (typeof value !== 'string' || !/^[A-Za-z0-9_-]+$/.test(value)) throw new Error('Documents root salt encoding is invalid.');
+        var binary = atob(value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4));
+        var output = new Uint8Array(binary.length);
+        for (var i = 0; i < binary.length; i++) output[i] = binary.charCodeAt(i);
+        if (bytesToB64url(output) !== value) throw new Error('Documents root salt is not canonical.');
+        return output;
+    }
+
+    function randomId() {
+        return Array.from(window.crypto.getRandomValues(new Uint8Array(16)))
+            .map(function (byte) { return byte.toString(16).padStart(2, '0'); }).join('');
+    }
+
+    async function documentsRootKey() {
+        var records = window.SentryIQVaultBrowserController.getRecords();
+        var system = records.find(function (record) { return record && record.type === 'system_config'; });
+        if (!system || typeof system.id !== 'string') throw new Error('Encrypted Documents need the Vault system configuration record.');
+        var saltEncoded = String(system.documents_root_salt || '');
+        var rootKeyId = String(system.documents_root_key_id || '');
+        if (!saltEncoded || !rootKeyId) {
+            var salt = window.crypto.getRandomValues(new Uint8Array(32));
+            saltEncoded = bytesToB64url(salt);
+            rootKeyId = bytesToB64url(window.crypto.getRandomValues(new Uint8Array(16)));
+            system.documents_root_salt = saltEncoded;
+            system.documents_root_key_id = rootKeyId;
+            await window.SentryIQVaultBrowserController.updateRecord(system.id, system);
+            salt.fill(0);
+        }
+        var rootSalt = b64urlToBytes(saltEncoded);
+        if (rootSalt.length !== 32 || !/^[A-Za-z0-9_-]{8,64}$/.test(rootKeyId)) {
+            rootSalt.fill(0);
+            throw new Error('Encrypted Documents root-key metadata is invalid.');
+        }
+        var vmk = window.SentryIQVaultKeySession.getMasterKey();
+        if (!vmk) { rootSalt.fill(0); throw new Error('Vault is locked.'); }
+        try {
+            return await window.SentryIQDocumentsCrypto.deriveRootKeyFromVaultVmk(vmk, rootSalt, rootKeyId);
+        } finally {
+            vmk.fill(0);
+            rootSalt.fill(0);
+        }
+    }
+
+    function setMessage(message) {
+        var node = document.createElement('p');
+        node.textContent = message;
+        listNode.replaceChildren(node);
+    }
+
+    function render() {
+        listNode.replaceChildren();
+        if (documents.length === 0) {
+            setMessage('No encrypted Documents found.');
+            return;
+        }
+        documents.forEach(function (item) {
+            var row = document.createElement('article');
+            row.className = 'vault-browser-document';
+            var title = document.createElement('h4');
+            title.textContent = item.filename || 'Encrypted document';
+            row.appendChild(title);
+            var detail = document.createElement('p');
+            detail.textContent = (item.size || 0) + ' bytes · ' + new Date(item.createdAt || 0).toLocaleString();
+            row.appendChild(detail);
+            var download = document.createElement('button');
+            download.type = 'button';
+            download.className = 'btn';
+            download.textContent = 'Decrypt & Download';
+            download.addEventListener('click', function () { downloadDocument(item); });
+            row.appendChild(download);
+            var remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'btn';
+            remove.textContent = 'Delete';
+            remove.addEventListener('click', function () { deleteDocument(item); });
+            row.appendChild(remove);
+            listNode.appendChild(row);
+        });
+    }
+
+    async function initialize() {
+        if (loading) return;
+        loading = true;
+        setMessage('Loading encrypted document metadata in this browser…');
+        try {
+            var entries = await window.SentryIQEncryptedDocumentsClient.list();
+            var metadataEntries = entries.filter(function (entry) { return entry.envelope.role === 'metadata'; });
+            var contentById = new Map(entries.filter(function (entry) { return entry.envelope.role === 'content'; }).map(function (entry) { return [entry.id, entry]; }));
+            var rootKey = await documentsRootKey();
+            var recovered = [];
+            try {
+                for (var i = 0; i < metadataEntries.length; i++) {
+                    var entry = metadataEntries[i];
+                    var plaintext = await window.SentryIQEncryptedDocumentsClient.downloadMetadata(entry.id, rootKey);
+                    var serialized = '';
+                    try {
+                        serialized = new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(plaintext));
+                        var metadata = JSON.parse(serialized);
+                        var contentId = metadata && metadata.contentObjectId;
+                        if (!metadata || typeof contentId !== 'string' || !contentById.has(contentId) ||
+                            typeof metadata.filename !== 'string' || metadata.filename.length > 1024) continue;
+                        recovered.push({
+                            metadataId: entry.id,
+                            contentId: contentId,
+                            filename: metadata.filename,
+                            mimeType: typeof metadata.mimeType === 'string' && metadata.mimeType.length <= 256 ? metadata.mimeType : 'application/octet-stream',
+                            size: Number(metadata.size) || contentById.get(contentId).size,
+                            createdAt: Number(metadata.createdAt) || entry.created_at,
+                            contentEnvelope: contentById.get(contentId).envelope
+                        });
+                    } finally {
+                        new Uint8Array(plaintext).fill(0);
+                        serialized = '';
+                    }
+                }
+            } finally { rootKey.fill(0); }
+            documents = recovered;
+            render();
+        } catch (error) {
+            documents = [];
+            setMessage(error && error.message ? error.message : 'Unable to load encrypted Documents.');
+        } finally { loading = false; }
+    }
+
+    async function uploadDocument(file) {
+        if (!file) throw new Error('Choose a document to upload.');
+        var rootKey = await documentsRootKey();
+        var contentId = randomId();
+        var metadataId = randomId();
+        var rootKeyId = window.SentryIQVaultBrowserController.getRecords().find(function (record) {
+            return record && record.type === 'system_config';
+        }).documents_root_key_id;
+        var domainEpoch = 1;
+        var contentDekId = bytesToB64url(window.crypto.getRandomValues(new Uint8Array(16)));
+        var metadataDekId = bytesToB64url(window.crypto.getRandomValues(new Uint8Array(16)));
+        var contentBytes = new Uint8Array(await file.arrayBuffer());
+        var metadataBytes = new TextEncoder().encode(JSON.stringify({
+            contentObjectId: contentId,
+            filename: file.name,
+            mimeType: file.type || 'application/octet-stream',
+            size: file.size,
+            createdAt: Date.now()
+        }));
+        var contentContext = { objectId: contentId, role: 'content', domainEpoch: domainEpoch, rootKeyId: rootKeyId, dekId: contentDekId };
+        var metadataContext = { objectId: metadataId, role: 'metadata', domainEpoch: domainEpoch, rootKeyId: rootKeyId, dekId: metadataDekId };
+        var contentCreated = false;
+        try {
+            await window.SentryIQEncryptedDocumentsClient.upload(contentId, contentBytes, rootKey, contentContext);
+            contentCreated = true;
+            await window.SentryIQEncryptedDocumentsClient.upload(metadataId, metadataBytes, rootKey, metadataContext);
+        } catch (error) {
+            if (contentCreated) {
+                try { await window.SentryIQEncryptedDocumentsClient.remove(contentId); } catch (_) {}
+            }
+            throw error;
+        } finally {
+            rootKey.fill(0);
+            contentBytes.fill(0);
+            metadataBytes.fill(0);
+        }
+    }
+
+    async function downloadDocument(item) {
+        setMessage('Decrypting document in this browser…');
+        var rootKey = await documentsRootKey();
+        try {
+            var plaintext = await window.SentryIQEncryptedDocumentsClient.download(item.contentId, rootKey);
+            var blob = new Blob([plaintext], { type: item.mimeType || 'application/octet-stream' });
+            var url = URL.createObjectURL(blob);
+            var anchor = document.createElement('a');
+            anchor.href = url;
+            anchor.download = item.filename || 'document';
+            document.body.appendChild(anchor);
+            anchor.click();
+            anchor.remove();
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+            new Uint8Array(plaintext).fill(0);
+            setMessage('Document decrypted and downloaded. The browser plaintext buffer was cleared.');
+        } catch (error) {
+            setMessage(error && error.message ? error.message : 'Unable to decrypt document.');
+        } finally { rootKey.fill(0); }
+    }
+
+    async function deleteDocument(item) {
+        if (!window.confirm('Delete this encrypted document and its encrypted metadata?')) return;
+        setMessage('Deleting encrypted document objects…');
+        try {
+            await window.SentryIQEncryptedDocumentsClient.remove(item.contentId);
+            await window.SentryIQEncryptedDocumentsClient.remove(item.metadataId);
+            documents = documents.filter(function (entry) { return entry.metadataId !== item.metadataId; });
+            render();
+            setMessage('Encrypted document and metadata deleted.');
+        } catch (error) {
+            setMessage(error && error.message ? error.message : 'Unable to delete encrypted document.');
+        }
+    }
+
+    uploadForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        var file = fileInput.files && fileInput.files[0];
+        var button = event.submitter;
+        if (button) button.disabled = true;
+        try {
+            setMessage('Encrypting document and metadata locally before upload…');
+            await uploadDocument(file);
+            fileInput.value = '';
+            await initialize();
+            setMessage('Document encrypted and uploaded. Server storage contains ciphertext and opaque IDs only.');
+        } catch (error) {
+            setMessage(error && error.message ? error.message : 'Encrypted document upload failed.');
+        } finally { if (button) button.disabled = false; }
+    });
+
+    window.SentryIQVaultKeySession.subscribe(function (session) {
+        if (session.state === 'locked') {
+            documents = [];
+            listNode.replaceChildren();
+            fileInput.value = '';
+        }
+    });
+
+    window.SentryIQEncryptedDocumentsUI = Object.freeze({
+        initialize: initialize,
+        clear: function () { documents = []; listNode.replaceChildren(); fileInput.value = ''; }
+    });
+}());
