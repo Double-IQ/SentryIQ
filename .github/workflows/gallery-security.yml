@@ -40,6 +40,8 @@ jobs:
           node --check assets/js/vault_client_key.js
           node --check assets/js/vault_key_session.js
           node --check assets/js/vault_browser_auth.js
+          node --check assets/js/vault_browser_login.js
+          node --check assets/js/vault_browser_login_ui.js
           node --check tests/vault_browser_auth.test.js
           node --check assets/js/vault_browser_controller.js
           node --check tests/vault_browser_controller.test.js
