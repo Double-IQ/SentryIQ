@@ -144,6 +144,9 @@ jobs:
       - name: Test browser Vault authentication API and session contract
         run: php tests/vault_browser_auth_api_contract.test.php
 
+      - name: Test browser Vault login and client CRUD contract
+        run: php tests/vault_browser_login_contract.test.php
+
       - name: Test document upload display-name bounds
         run: php tests/document_original_name.test.php
 
