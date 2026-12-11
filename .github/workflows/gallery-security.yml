@@ -139,6 +139,9 @@ jobs:
       - name: Test browser Vault authentication verifier and challenge proofs
         run: php tests/vault_browser_auth_verifier.test.php
 
+      - name: Test browser Vault authentication API and session contract
+        run: php tests/vault_browser_auth_api_contract.test.php
+
       - name: Test document upload display-name bounds
         run: php tests/document_original_name.test.php
 
