@@ -10,7 +10,7 @@ function documentsCipherApiAssert(bool $condition, string $message): void
     if (!$condition) throw new RuntimeException($message);
 }
 
-documentsCipherApiAssert(str_contains($source, 'sentryiq_require_auth();'), 'Encrypted Documents API must require the existing authenticated gate.');
+documentsCipherApiAssert(str_contains($source, 'sentryiq_require_browser_auth();'), 'Encrypted Documents API must require the existing authenticated gate.');
 documentsCipherApiAssert(str_contains($source, 'sentryiq_docs_cipher_csrf();'), 'Every mutation must validate CSRF.');
 documentsCipherApiAssert(str_contains($source, 'EncryptedDocumentEnvelope::validate'), 'The endpoint must validate the strict ciphertext envelope.');
 documentsCipherApiAssert(str_contains($source, 'MAX_CIPHERTEXT_BYTES'), 'Ciphertext size must remain bounded.');
