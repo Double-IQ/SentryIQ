@@ -70,8 +70,8 @@
     }
 
     function deriveArgon2id() {
-        if (!root.Sodium || !root.SentryIQVaultArgon2id) throw new Error('Pinned browser Argon2id is unavailable.');
-        return root.SentryIQVaultArgon2id.createAdapter(root.Sodium);
+        if (!root.sodium || !root.SentryIQVaultArgon2id) throw new Error('Pinned browser Argon2id is unavailable.');
+        return root.SentryIQVaultArgon2id.createAdapter(root.sodium);
     }
 
     function getSystemConfig(records) {
