@@ -236,3 +236,30 @@ test('photo objects decrypt only with the correct key and authenticated context'
     gallery.clearSecret(unlocked.rootKey);
     gallery.clearSecret(prf);
 });
+
+test('Gallery root key can be wrapped by the Sentry Vault VMK and unlocked only with that VMK', async () => {
+    const galleryRootKey = crypto.getRandomValues(new Uint8Array(32));
+    const vaultMasterKey = crypto.getRandomValues(new Uint8Array(32));
+    const wrapper = await gallery.wrapRootKeyForVault(galleryRootKey, vaultMasterKey);
+    assert.equal(wrapper.version, 1);
+    assert.equal(wrapper.algorithm, 'A256GCM');
+    assert.equal(wrapper.ciphertext.length, 64);
+    const recovered = await gallery.unwrapRootKeyFromVault(wrapper, vaultMasterKey);
+    assert.deepEqual(Buffer.from(recovered), Buffer.from(galleryRootKey));
+    const wrongVmk = crypto.getRandomValues(new Uint8Array(32));
+    await assert.rejects(gallery.unwrapRootKeyFromVault(wrapper, wrongVmk), /Unable to unlock/);
+    wrongVmk.fill(0);
+    recovered.fill(0);
+    vaultMasterKey.fill(0);
+    galleryRootKey.fill(0);
+});
+
+test('Gallery Vault-key wrapper rejects unknown fields and malformed ciphertext encoding', async () => {
+    const galleryRootKey = crypto.getRandomValues(new Uint8Array(32));
+    const vaultMasterKey = crypto.getRandomValues(new Uint8Array(32));
+    const wrapper = await gallery.wrapRootKeyForVault(galleryRootKey, vaultMasterKey);
+    await assert.rejects(gallery.unwrapRootKeyFromVault({ ...wrapper, extra: true }, vaultMasterKey), /fields are invalid/);
+    await assert.rejects(gallery.unwrapRootKeyFromVault({ ...wrapper, ciphertext: 'bad' }, vaultMasterKey), /encoding or length/);
+    galleryRootKey.fill(0);
+    vaultMasterKey.fill(0);
+});
