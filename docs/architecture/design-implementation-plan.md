@@ -543,3 +543,8 @@ Added browser-authenticated passkey registration options and a registration endp
 ## 2026-12-11 legacy plaintext Documents migration path
 
 Added a browser-authenticated migration API to enumerate/download the old server-side Documents without changing their existing stored format, and remove the legacy file/index entry only after the browser has encrypted both content and metadata and confirmed the ciphertext upload. The browser Documents UI now offers per-file “Encrypt & Migrate”, records the source legacy ID inside encrypted metadata to make retries idempotent, and keeps the original plaintext file if encryption/upload fails. The legacy API excludes already encrypted objects. Migration contract checks are added to CI, still unrun.
+
+
+## 2026-12-11 browser Vault UI parity expansion
+
+Expanded the browser Vault dashboard with searchable record cards, category and folder filters, credential/secure-note record types, local cryptographic password generation, and encrypted account username/2FA-email settings updates. All record/settings mutations continue through browser AES-GCM encryption and the shared revision CAS endpoint. Contract checks cover these controls; the final test run remains pending.
