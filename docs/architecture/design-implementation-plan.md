@@ -538,3 +538,8 @@ Added HKDF derivation of a 32-byte Documents root key from the browser VMK using
 ## 2026-12-11 browser-only passkey enrollment
 
 Added browser-authenticated passkey registration options and a registration endpoint that verifies WebAuthn client data, challenge, origin/RP, attested credential ID, ES256 public key and counter metadata. The browser obtains the authenticator PRF result and creates the AES-GCM VMK wrapper locally using the passkey PRF, credential ID AAD and stored PRF salt; the server stores only the credential public key and encrypted wrapper. The browser Vault UI now supports registering a passkey after fresh browser authentication. Registration and wrapper interop checks are included in the final test set, not run yet.
+
+
+## 2026-12-11 legacy plaintext Documents migration path
+
+Added a browser-authenticated migration API to enumerate/download the old server-side Documents without changing their existing stored format, and remove the legacy file/index entry only after the browser has encrypted both content and metadata and confirmed the ciphertext upload. The browser Documents UI now offers per-file “Encrypt & Migrate”, records the source legacy ID inside encrypted metadata to make retries idempotent, and keeps the original plaintext file if encryption/upload fails. The legacy API excludes already encrypted objects. Migration contract checks are added to CI, still unrun.
