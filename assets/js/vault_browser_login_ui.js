@@ -210,6 +210,32 @@
 
     byId('browser-vault-record-cancel').addEventListener('click', clearRecordForm);
 
+    var galleryFrame = byId('browser-vault-gallery-frame');
+
+    function sendVaultKeyToGalleryFrame() {
+        if (!galleryFrame || !galleryFrame.contentWindow || galleryFrame.hidden) return;
+        var vmk = window.SentryIQVaultKeySession.getMasterKey();
+        if (!vmk) return;
+        try {
+            galleryFrame.contentWindow.postMessage({
+                type: 'sentryiq-vault-key-unlock',
+                key: Array.from(vmk)
+            }, window.location.origin);
+        } finally { vmk.fill(0); }
+    }
+
+    byId('browser-vault-open-gallery').addEventListener('click', function () {
+        galleryFrame.hidden = !galleryFrame.hidden;
+        if (galleryFrame.hidden) return;
+        if (!galleryFrame.src || galleryFrame.src === 'about:blank') {
+            galleryFrame.addEventListener('load', sendVaultKeyToGalleryFrame, { once: true });
+            galleryFrame.src = 'gallery.php?embedded=1';
+        } else {
+            sendVaultKeyToGalleryFrame();
+        }
+        this.textContent = galleryFrame.hidden ? 'Open Secure Gallery' : 'Hide Secure Gallery';
+    });
+
     byId('browser-vault-lock').addEventListener('click', async function () {
         this.disabled = true;
         try {
@@ -234,6 +260,9 @@
 
     window.SentryIQVaultKeySession.subscribe(function (session) {
         if (session.state === 'locked') {
+            if (galleryFrame && galleryFrame.contentWindow && !galleryFrame.hidden) {
+                galleryFrame.contentWindow.postMessage({ type: 'sentryiq-vault-key-lock' }, window.location.origin);
+            }
             activeRecords = [];
             recordList.replaceChildren();
             clearRecordForm();
