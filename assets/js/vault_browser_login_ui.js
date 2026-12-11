@@ -109,6 +109,25 @@
         }
     });
 
+    byId('browser-vault-passkey').addEventListener('click', async function () {
+        this.disabled = true;
+        try {
+            await ensureChallenge();
+            await window.SentryIQVaultBrowserLogin.unlockWithRegisteredPasskey();
+            byId('browser-vault-2fa-form').hidden = false;
+            byId('browser-vault-password-form').hidden = true;
+            byId('browser-vault-passkey').hidden = true;
+            byId('browser-vault-recovery-toggle').hidden = true;
+            byId('browser-vault-recovery-form').hidden = true;
+            setStatus('Passkey unwrapped the Vault key in this browser. Enter the email verification code to continue.');
+            byId('browser-vault-2fa-code').focus();
+        } catch (error) {
+            setStatus(error && error.message ? error.message : 'Browser passkey unlock failed.');
+        } finally {
+            this.disabled = false;
+        }
+    });
+
     byId('browser-vault-recovery-toggle').addEventListener('click', function () {
         byId('browser-vault-recovery-form').hidden = !byId('browser-vault-recovery-form').hidden;
     });
