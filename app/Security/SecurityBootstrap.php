@@ -320,6 +320,12 @@ function sentryiq_require_fresh_auth(): void
 function sentryiq_mark_authenticated(string $key, string $username): void
 {
     if (strlen($key) !== 32) throw new RuntimeException('Invalid vault key.');
+    $dataDirectory = sentryiq_data_dir();
+    $vaultEngine = $dataDirectory !== '' ? $dataDirectory . '/vault_engine.php' : '';
+    if ($vaultEngine !== '' && is_file($vaultEngine) && !is_link($vaultEngine)) require_once $vaultEngine;
+    if (function_exists('vault_browser_auth_ensure_verifier') && !vault_browser_auth_ensure_verifier($key)) {
+        if (function_exists('log_security_event')) log_security_event('BROWSER_AUTH_VERIFIER_UNAVAILABLE', get_visitor_ip(), $username);
+    }
     session_regenerate_id(true);
     $_SESSION['master_key'] = $key;
     $_SESSION['app_username'] = $username;
