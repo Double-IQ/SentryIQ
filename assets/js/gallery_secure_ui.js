@@ -127,6 +127,25 @@
         }
     }
 
+    async function linkGalleryToVaultIfAvailable() {
+        if (!window.SentryIQVaultKeySession || !window.SentryIQVaultKeySession.isUnlocked()) return;
+        const vmk = window.SentryIQVaultKeySession.getMasterKey();
+        if (!vmk) return;
+        try {
+            await SentryIQSecureGallery.linkToVaultKey(vmk);
+            setStatus('secure-gallery-workspace-status', 'Gallery root key is now wrapped by the SentryIQ Vault key. Future Vault unlocks can unlock Gallery automatically.', 'success');
+        } catch (error) {
+            setStatus('secure-gallery-workspace-status', error.message || 'Unable to link Gallery to the Vault key.', 'error');
+        } finally {
+            vmk.fill(0);
+        }
+    }
+
+    window.addEventListener('sentryiq-gallery-vault-unlocked', function () {
+        showWorkspace();
+        refreshPhotos();
+    });
+
     function showWorkspace() {
         startSessionGuard();
         unlockPanel.hidden = true;
@@ -136,6 +155,7 @@
         refreshDevices();
         refreshRotationControls();
         setStatus('secure-gallery-workspace-status', 'Gallery unlocked in this browser. It will lock after 15 minutes of inactivity or 60 seconds in the background.', 'success');
+        linkGalleryToVaultIfAvailable();
     }
 
     function showRecovery(message) {
