@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/security_bootstrap.php';
+sentryiq_security_bootstrap();
+$csrf = sentryiq_csrf_token();
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="csrf-token" content="<?php echo htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8'); ?>">
+<meta name="sentryiq-vault-auth-mode" content="browser-vmk-proof">
+<title>SentryIQ — Browser Vault Unlock</title>
+<link rel="stylesheet" href="assets/css/sentryiq.css">
+</head>
+<body>
+<main class="box" id="browser-vault-shell">
+    <img class="sentryiq-brand-banner" src="assets/images/sentryiq-logo-wide.webp" width="1952" height="588" alt="SentryIQ">
+    <h2>🔐 Browser Vault Unlock</h2>
+    <p>Your Vault Master Key is unwrapped and record data is decrypted in this browser. The VMK is not posted to PHP or stored in the PHP session.</p>
+    <p id="browser-vault-status" role="status" aria-live="polite">Ready to unlock.</p>
+
+    <section id="browser-vault-unlock">
+        <form id="browser-vault-password-form" autocomplete="off">
+            <div class="form-group">
+                <label for="browser-vault-password">Master Vault Password</label>
+                <input id="browser-vault-password" type="password" class="input-field" maxlength="4096" autocomplete="current-password" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Unlock in Browser</button>
+        </form>
+        <p><button type="button" id="browser-vault-recovery-toggle" class="btn">Use Recovery Key</button></p>
+        <form id="browser-vault-recovery-form" autocomplete="off" hidden>
+            <div class="form-group">
+                <label for="browser-vault-recovery">64-Character Recovery Key</label>
+                <input id="browser-vault-recovery" type="text" class="input-field" maxlength="256" autocapitalize="characters" spellcheck="false" autocomplete="off" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Recover in Browser</button>
+        </form>
+        <form id="browser-vault-2fa-form" autocomplete="off" hidden>
+            <p>A six-digit verification code has been sent to the address stored in your encrypted Vault configuration.</p>
+            <div class="form-group">
+                <label for="browser-vault-2fa-code">Verification Code</label>
+                <input id="browser-vault-2fa-code" type="text" class="input-field" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Verify &amp; Open Vault</button>
+        </form>
+    </section>
+
+    <section id="browser-vault-dashboard" hidden>
+        <h3>Vault Records</h3>
+        <div id="browser-vault-record-list"></div>
+        <h3 id="browser-vault-record-form-heading">Add Record</h3>
+        <form id="browser-vault-record-form" autocomplete="off">
+            <input type="hidden" id="browser-vault-record-id">
+            <div class="form-group"><label for="browser-vault-record-label">Label</label><input id="browser-vault-record-label" class="input-field" maxlength="256" required></div>
+            <div class="form-group"><label for="browser-vault-record-username">Username</label><input id="browser-vault-record-username" class="input-field" maxlength="1024"></div>
+            <div class="form-group"><label for="browser-vault-record-password">Password / Secret</label><input id="browser-vault-record-password" type="password" class="input-field" maxlength="4096"></div>
+            <div class="form-group"><label for="browser-vault-record-url">URL</label><input id="browser-vault-record-url" type="url" class="input-field" maxlength="2048"></div>
+            <div class="form-group"><label for="browser-vault-record-category">Category</label><input id="browser-vault-record-category" class="input-field" maxlength="128"></div>
+            <div class="form-group"><label for="browser-vault-record-folder">Folder</label><input id="browser-vault-record-folder" class="input-field" maxlength="128"></div>
+            <div class="form-group"><label for="browser-vault-record-notes">Notes</label><textarea id="browser-vault-record-notes" class="input-field" maxlength="12000"></textarea></div>
+            <button type="submit" class="btn btn-primary">Save Encrypted Record</button>
+            <button type="button" id="browser-vault-record-cancel" class="btn" hidden>Cancel Edit</button>
+        </form>
+        <p><button type="button" id="browser-vault-lock" class="btn">🔒 Lock Vault</button></p>
+    </section>
+</main>
+
+<script src="assets/vendor/libsodium.js-0.8.4-sumo.js"></script>
+<script src="assets/js/vault_argon2id_adapter.js"></script>
+<script src="assets/js/vault_client_key.js"></script>
+<script src="assets/js/passkey_client_key.js"></script>
+<script src="assets/js/vault_records_crypto.js"></script>
+<script src="assets/js/vault_key_session.js"></script>
+<script src="assets/js/vault_browser_auth.js"></script>
+<script src="assets/js/vault_browser_controller.js"></script>
+<script src="assets/js/vault_browser_login.js"></script>
+<script src="assets/js/vault_browser_login_ui.js"></script>
+</body>
+</html>
