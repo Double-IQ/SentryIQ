@@ -166,6 +166,7 @@
             unlockSection.hidden = true;
             dashboard.hidden = false;
             renderRecords(records);
+            await window.SentryIQEncryptedDocumentsUI.initialize();
             setStatus('Vault unlocked in this browser. Server APIs received ciphertext and a VMK possession proof only.');
         } catch (error) {
             setStatus(error && error.message ? error.message : 'Email verification failed.');
