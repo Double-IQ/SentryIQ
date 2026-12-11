@@ -33,6 +33,7 @@ $csrf = sentryiq_csrf_token();
             <button type="button" id="browser-vault-passkey" class="btn">Unlock with Passkey</button>
         </form>
         <p><button type="button" id="browser-vault-recovery-toggle" class="btn">Use Recovery Key</button></p>
+        <p><a href="index.php?password=1">Legacy server-side login (compatibility fallback)</a></p>
         <form id="browser-vault-recovery-form" autocomplete="off" hidden>
             <div class="form-group">
                 <label for="browser-vault-recovery">64-Character Recovery Key</label>
