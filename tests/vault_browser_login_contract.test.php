@@ -6,7 +6,8 @@ $login = file_get_contents(__DIR__ . '/../assets/js/vault_browser_login.js');
 $ui = file_get_contents(__DIR__ . '/../assets/js/vault_browser_login_ui.js');
 $page = file_get_contents(__DIR__ . '/../vault_browser_login.php');
 $authApi = file_get_contents(__DIR__ . '/../api/vault-browser-auth.php');
-foreach ([$login, $ui, $page, $authApi] as $source) {
+$passkeyAuth = file_get_contents(__DIR__ . '/../app/Auth/PasskeyAuth.php');
+foreach ([$login, $ui, $page, $authApi, $passkeyAuth] as $source) {
     if (!is_string($source)) throw new RuntimeException('Unable to read browser login contract source.');
 }
 function browserLoginContractAssert(bool $condition, string $message): void
@@ -17,6 +18,13 @@ function browserLoginContractAssert(bool $condition, string $message): void
 browserLoginContractAssert(str_contains($login, 'unwrapVaultKey(snapshot.envelope, password'), 'Password VMK unwrap must run in browser crypto.');
 browserLoginContractAssert(str_contains($login, 'unwrapRecoveryKey(snapshot.envelope, recoveryKey'), 'Recovery VMK unwrap must run in browser crypto.');
 browserLoginContractAssert(str_contains($login, 'unlockWithRegisteredPasskey') && str_contains($login, 'action: \'browser-login\''), 'Passkey assertions must return an encrypted VMK wrapper for client unwrap.');
+$browserPasskeyStart = strpos($passkeyAuth, 'if ($action===\\'browser-login\\')');
+$browserPasskeyEnd = strpos($passkeyAuth, 'if ($action===\\'login\\')', $browserPasskeyStart === false ? 0 : $browserPasskeyStart);
+$browserPasskeyCode = $browserPasskeyStart !== false && $browserPasskeyEnd !== false
+    ? substr($passkeyAuth, $browserPasskeyStart, $browserPasskeyEnd - $browserPasskeyStart)
+    : '';
+browserLoginContractAssert(str_contains($browserPasskeyCode, 'openssl_verify') && str_contains($browserPasskeyCode, 'wrap'=>(array)($record['wrap']??[])'), 'Browser passkey API must verify assertion and return only encrypted VMK wrap.');
+browserLoginContractAssert(!str_contains($browserPasskeyCode, 'pk_unwrap(') && !str_contains($browserPasskeyCode, 'sentryiq_mark_authenticated('), 'Browser passkey API must not unwrap or store the VMK server-side.');
 browserLoginContractAssert(str_contains($login, 'createChallengeProof(masterKey, snapshot.challenge)'), 'Browser must prove VMK possession without posting the VMK.');
 browserLoginContractAssert(str_contains($login, 'action: \'verify-key\''), 'Browser login must submit the key-possession proof.');
 browserLoginContractAssert(str_contains($login, 'action: \'verify-2fa\''), 'Browser login must complete email second factor.');
