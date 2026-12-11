@@ -134,6 +134,9 @@ jobs:
       - name: Test serialized Vault record transactions and stale snapshots
         run: php tests/vault_record_transaction.test.php
 
+      - name: Test browser Vault authentication verifier and challenge proofs
+        run: php tests/vault_browser_auth_verifier.test.php
+
       - name: Test document upload display-name bounds
         run: php tests/document_original_name.test.php
 
