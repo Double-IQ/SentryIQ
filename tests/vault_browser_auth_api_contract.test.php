@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+$auth = file_get_contents(__DIR__ . '/../api/vault-browser-auth.php');
+$bootstrap = file_get_contents(__DIR__ . '/../app/Security/SecurityBootstrap.php');
+$vaultApi = file_get_contents(__DIR__ . '/../api/vault-envelope.php');
+$documentsApi = file_get_contents(__DIR__ . '/../api/documents-ciphertext.php');
+foreach ([$auth, $bootstrap, $vaultApi, $documentsApi] as $source) {
+    if (!is_string($source)) throw new RuntimeException('Unable to read browser auth contract sources.');
+}
+function browserAuthContractAssert(bool $condition, string $message): void
+{
+    if (!$condition) throw new RuntimeException($message);
+}
+
+browserAuthContractAssert(str_contains($auth, 'vault_browser_auth_verify_proof($challenge, $proof)'), 'Server must verify the VMK-derived HMAC proof.');
+browserAuthContractAssert(str_contains($auth, 'claimCooldown(\'browser_vmk_challenge\''), 'Challenge issuance must be rate-limited.');
+browserAuthContractAssert(str_contains($auth, 'Content-Length') && str_contains($auth, '8192'), 'Browser auth JSON requests must be bounded.');
+browserAuthContractAssert(str_contains($auth, 'browser_vmk_pending_code') && str_contains($auth, 'verification_expired'), 'Email 2FA must expire and clear pending codes.');
+browserAuthContractAssert(str_contains($auth, 'session_regenerate_id(true)'), 'Successful browser authentication must rotate the session ID.');
+browserAuthContractAssert(str_contains($auth, "$_SESSION['browser_authenticated'] = true"), 'Successful browser auth must establish a browser-only session marker.');
+browserAuthContractAssert(str_contains($auth, "unset($_SESSION['master_key']"), 'Browser-only authentication must not retain the VMK in the PHP session.');
+browserAuthContractAssert(str_contains($bootstrap, 'function sentryiq_require_browser_auth'), 'Ciphertext routes need a separate browser proof auth gate.');
+browserAuthContractAssert(str_contains($bootstrap, '$hasBrowserAuth'), 'Browser auth sessions must honor idle and absolute session expiry.');
+browserAuthContractAssert(str_contains($vaultApi, 'sentryiq_require_browser_auth();'), 'Vault ciphertext endpoint must accept browser-proof sessions.');
+browserAuthContractAssert(str_contains($documentsApi, 'sentryiq_require_browser_auth();'), 'Documents ciphertext endpoint must accept browser-proof sessions.');
+
+echo "Browser Vault authentication API contract checks passed.\\n";
