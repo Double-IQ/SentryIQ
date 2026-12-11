@@ -104,6 +104,7 @@ if ($method === 'GET' && isset($_GET['id'])) {
     }
     try {
         $envelope = EncryptedDocumentEnvelope::validate($metadata['envelope'], (int)$opened['size']);
+    if (($envelope['object_id'] ?? null) !== $id) throw new RuntimeException('Stored envelope object ID mismatch.');
     } catch (Throwable) {
         fclose($handle);
         sentryiq_docs_cipher_json(500, ['error' => 'document_envelope_invalid']);
@@ -170,10 +171,13 @@ if ($method === 'POST') {
         sentryiq_docs_cipher_json(400, ['error' => 'ciphertext_upload_invalid']);
     }
     fclose($input); fclose($output);
-    if (is_link($target) || file_exists($target) || !@rename($temporary, $target)) {
+    // link() is an atomic create-only commit: a concurrent upload cannot replace
+    // an already committed ciphertext for the same opaque object identifier.
+    if (is_link($target) || file_exists($target) || !@link($temporary, $target)) {
         @unlink($temporary);
         sentryiq_docs_cipher_json(409, ['error' => 'document_commit_failed']);
     }
+    @unlink($temporary);
     @chmod($target, 0600);
     try {
         $store->put($id, ['encrypted_client_side' => true, 'envelope' => $validated, 'size' => $copied, 'created_at' => time()]);
