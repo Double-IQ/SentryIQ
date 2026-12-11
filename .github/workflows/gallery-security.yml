@@ -39,6 +39,8 @@ jobs:
           node --check assets/js/passkey_client_key.js
           node --check assets/js/vault_client_key.js
           node --check assets/js/vault_key_session.js
+          node --check assets/js/vault_browser_auth.js
+          node --check tests/vault_browser_auth.test.js
           node --check assets/js/vault_browser_controller.js
           node --check tests/vault_browser_controller.test.js
           node --check assets/js/vault_argon2id_adapter.js
@@ -77,7 +79,7 @@ jobs:
           node --check tests/gallery_storage_endpoint.test.js
 
       - name: Test browser-side Gallery security and recovery
-        run: node --test tests/vault_browser_controller.test.js tests/documents_ciphertext_client.test.js tests/passkey_client_key.test.js tests/vault_key_session.test.js tests/vault_client_key.test.js tests/vault_argon2id_adapter.test.js tests/vault_argon2id_interop.test.js tests/vault_records_crypto.test.js tests/documents_crypto.test.js tests/gallery_crypto.test.js tests/gallery_session_guard.test.js tests/gallery_csp.test.js tests/gallery_memory.test.js tests/gallery_upload_boundary.test.js tests/gallery_device_management.test.js tests/gallery_recovery_flow.test.js tests/gallery_rotation_ui.test.js tests/gallery_rotation_flow.test.js tests/gallery_storage_endpoint.test.js
+        run: node --test tests/vault_browser_auth.test.js tests/vault_browser_controller.test.js tests/documents_ciphertext_client.test.js tests/passkey_client_key.test.js tests/vault_key_session.test.js tests/vault_client_key.test.js tests/vault_argon2id_adapter.test.js tests/vault_argon2id_interop.test.js tests/vault_records_crypto.test.js tests/documents_crypto.test.js tests/gallery_crypto.test.js tests/gallery_session_guard.test.js tests/gallery_csp.test.js tests/gallery_memory.test.js tests/gallery_upload_boundary.test.js tests/gallery_device_management.test.js tests/gallery_recovery_flow.test.js tests/gallery_rotation_ui.test.js tests/gallery_rotation_flow.test.js tests/gallery_storage_endpoint.test.js
 
       - name: Set up PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
