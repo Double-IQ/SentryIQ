@@ -34,7 +34,7 @@
         }
         const settings = options || {};
         const ttl = settings.ttlMs === undefined ? DEFAULT_TTL_MS : settings.ttlMs;
-        if (!Number.isSafeInteger(ttl) || ttl < 1000 || ttl > 24 * 60 * 60 * 1000) {
+        if (!Number.isSafeInteger(ttl) || ttl < 1000 || ttl > 12 * 60 * 60 * 1000) {
             throw new RangeError('Vault key session lifetime is outside the allowed range.');
         }
 
