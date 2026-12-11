@@ -51,6 +51,7 @@ $csrf = sentryiq_csrf_token();
     </section>
 
     <section id="browser-vault-dashboard" hidden>
+<p><button type="button" id="browser-vault-register-passkey" class="btn">Register Passkey for Future Unlocks</button></p>
         <p><button type="button" id="browser-vault-open-gallery" class="btn">Open Secure Gallery</button></p>
         <h3>Encrypted Documents</h3>
         <form id="browser-vault-document-upload" autocomplete="off">
