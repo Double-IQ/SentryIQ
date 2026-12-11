@@ -2,9 +2,11 @@
     'use strict';
 
     var listNode = document.getElementById('browser-vault-document-list');
+    var legacyListNode = document.getElementById('browser-vault-legacy-document-list');
     var fileInput = document.getElementById('browser-vault-document-file');
     var uploadForm = document.getElementById('browser-vault-document-upload');
     var documents = [];
+    var legacyDocuments = [];
     var loading = false;
 
     function bytesToB64url(bytes) {
@@ -122,7 +124,8 @@
                             mimeType: typeof metadata.mimeType === 'string' && metadata.mimeType.length <= 256 ? metadata.mimeType : 'application/octet-stream',
                             size: Number(metadata.size) || contentById.get(contentId).size,
                             createdAt: Number(metadata.createdAt) || entry.created_at,
-                            contentEnvelope: contentById.get(contentId).envelope
+                            contentEnvelope: contentById.get(contentId).envelope,
+                            legacySourceId: typeof metadata.legacySourceId === 'string' ? metadata.legacySourceId : ''
                         });
                     } finally {
                         new Uint8Array(plaintext).fill(0);
@@ -132,10 +135,137 @@
             } finally { rootKey.fill(0); }
             documents = recovered;
             render();
+            await loadLegacyDocuments();
         } catch (error) {
             documents = [];
+            legacyDocuments = [];
+            renderLegacyDocuments();
             setMessage(error && error.message ? error.message : 'Unable to load encrypted Documents.');
         } finally { loading = false; }
+    }
+
+    function renderLegacyDocuments() {
+        legacyListNode.replaceChildren();
+        if (legacyDocuments.length === 0) {
+            var empty = document.createElement('p');
+            empty.textContent = 'No legacy plaintext Documents remain to migrate.';
+            legacyListNode.appendChild(empty);
+            return;
+        }
+        legacyDocuments.forEach(function (item) {
+            var row = document.createElement('article');
+            row.className = 'vault-browser-document';
+            var title = document.createElement('h4');
+            title.textContent = item.name || 'Legacy document';
+            row.appendChild(title);
+            var detail = document.createElement('p');
+            detail.textContent = (item.size || 0) + ' bytes · ' + new Date(item.created_at || 0).toLocaleString() + ' · Legacy server copy';
+            row.appendChild(detail);
+            var migrate = document.createElement('button');
+            migrate.type = 'button';
+            migrate.className = 'btn btn-primary';
+            migrate.textContent = 'Encrypt & Migrate';
+            migrate.addEventListener('click', function () { migrateLegacyDocument(item); });
+            row.appendChild(migrate);
+            legacyListNode.appendChild(row);
+        });
+    }
+
+    async function loadLegacyDocuments() {
+        var response = await window.fetch('api/documents-legacy.php?action=list', {
+            credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }
+        });
+        var payload;
+        try { payload = await response.json(); } catch (_) { throw new Error('Legacy Documents index is invalid.'); }
+        if (!response.ok || !payload || payload.protocol !== 'SENTRYIQ-LEGACY-DOCUMENTS-V1' || !Array.isArray(payload.documents)) {
+            throw new Error(payload && payload.error ? payload.error : 'Unable to list legacy Documents.');
+        }
+        legacyDocuments = payload.documents.filter(function (item) {
+            return item && /^[a-f0-9]{32}$/.test(item.id) && typeof item.name === 'string';
+        });
+        renderLegacyDocuments();
+    }
+
+    async function migrateLegacyDocument(item) {
+        if (documents.some(function (document) { return document.legacySourceId === item.id; })) {
+            try {
+                await window.fetch('api/documents-legacy.php', {
+                    method: 'POST', credentials: 'same-origin', cache: 'no-store',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content },
+                    body: JSON.stringify({ action: 'delete', id: item.id, csrf_token: document.querySelector('meta[name="csrf-token"]').content })
+                }).then(async function (response) {
+                    var result = await response.json();
+                    if (!response.ok || !result || result.deleted !== true) throw new Error(result.error || 'Legacy copy deletion failed.');
+                });
+                await initialize();
+                setMessage('The encrypted migration already exists; the legacy plaintext copy has now been removed.');
+            } catch (error) { setMessage(error && error.message ? error.message : 'Unable to remove legacy copy.'); }
+            return;
+        }
+        setMessage('Downloading legacy file into this browser for immediate encryption…');
+        var rootKey = null;
+        var plaintext = null;
+        var contentId = randomId();
+        var metadataId = randomId();
+        var contentCreated = false;
+        var metadataCreated = false;
+        try {
+            var response = await window.fetch('api/documents-legacy.php?id=' + encodeURIComponent(item.id), {
+                credentials: 'same-origin', cache: 'no-store'
+            });
+            if (!response.ok) throw new Error('Legacy document download failed (' + response.status + ').');
+            var header = response.headers.get('X-SentryIQ-Legacy-Document-Metadata');
+            if (!header || header.length > 8192) throw new Error('Legacy document metadata header is missing or oversized.');
+            var decoded = b64urlToBytes(header);
+            var metadata;
+            try { metadata = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(decoded)); }
+            catch (_) { throw new Error('Legacy document metadata is invalid.'); }
+            plaintext = new Uint8Array(await response.arrayBuffer());
+            rootKey = await documentsRootKey();
+            var system = window.SentryIQVaultBrowserController.getRecords().find(function (record) { return record && record.type === 'system_config'; });
+            var rootKeyId = String(system.documents_root_key_id || '');
+            var domainEpoch = 1;
+            var contentDekId = bytesToB64url(window.crypto.getRandomValues(new Uint8Array(16)));
+            var metadataDekId = bytesToB64url(window.crypto.getRandomValues(new Uint8Array(16)));
+            var encryptedMetadata = new TextEncoder().encode(JSON.stringify({
+                contentObjectId: contentId,
+                filename: String(metadata.name || item.name || 'document'),
+                mimeType: String(metadata.mime || 'application/octet-stream'),
+                size: plaintext.length,
+                createdAt: Number(item.created_at) || Date.now(),
+                legacySourceId: item.id
+            }));
+            await window.SentryIQEncryptedDocumentsClient.upload(contentId, plaintext, rootKey, {
+                objectId: contentId, role: 'content', domainEpoch: domainEpoch, rootKeyId: rootKeyId, dekId: contentDekId
+            });
+            contentCreated = true;
+            await window.SentryIQEncryptedDocumentsClient.upload(metadataId, encryptedMetadata, rootKey, {
+                objectId: metadataId, role: 'metadata', domainEpoch: domainEpoch, rootKeyId: rootKeyId, dekId: metadataDekId
+            });
+            metadataCreated = true;
+            encryptedMetadata.fill(0);
+            var csrf = document.querySelector('meta[name="csrf-token"]').content;
+            var deleteResponse = await window.fetch('api/documents-legacy.php', {
+                method: 'POST', credentials: 'same-origin', cache: 'no-store',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                body: JSON.stringify({ action: 'delete', id: item.id, csrf_token: csrf })
+            });
+            var deleted;
+            try { deleted = await deleteResponse.json(); } catch (_) { throw new Error('Legacy deletion response is invalid.'); }
+            if (!deleteResponse.ok || !deleted || deleted.deleted !== true) {
+                throw new Error('Encrypted copy saved, but the old plaintext file could not be removed. Retry migration to remove it safely.');
+            }
+            await initialize();
+            setMessage('Legacy document encrypted in the browser, uploaded as ciphertext, and its old server plaintext copy deleted.');
+        } catch (error) {
+            if (!metadataCreated && contentCreated) {
+                try { await window.SentryIQEncryptedDocumentsClient.remove(contentId); } catch (_) {}
+            }
+            setMessage(error && error.message ? error.message : 'Legacy document migration failed; original server copy was kept.');
+        } finally {
+            if (rootKey) rootKey.fill(0);
+            if (plaintext) plaintext.fill(0);
+        }
     }
 
     async function uploadDocument(file) {
@@ -230,13 +360,15 @@
     window.SentryIQVaultKeySession.subscribe(function (session) {
         if (session.state === 'locked') {
             documents = [];
+            legacyDocuments = [];
             listNode.replaceChildren();
+            legacyListNode.replaceChildren();
             fileInput.value = '';
         }
     });
 
     window.SentryIQEncryptedDocumentsUI = Object.freeze({
         initialize: initialize,
-        clear: function () { documents = []; listNode.replaceChildren(); fileInput.value = ''; }
+        clear: function () { documents = []; legacyDocuments = []; listNode.replaceChildren(); legacyListNode.replaceChildren(); fileInput.value = ''; }
     });
 }());
