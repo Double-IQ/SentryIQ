@@ -224,8 +224,8 @@ function sentryiq_security_bootstrap(): void
             header('Location: passkey_setup.php');
             exit;
         }
-        if (!$authenticated && sentryiq_has_registered_passkey()) {
-            header('Location: passkey_login.php');
+        if (!$authenticated) {
+            header('Location: vault_browser_login.php');
             exit;
         }
     }
