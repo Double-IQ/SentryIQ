@@ -97,14 +97,16 @@
                 throw new Error('Vault account verification email or username is invalid.');
             }
             var proof = await root.SentryIQVaultBrowserAuth.createChallengeProof(masterKey, snapshot.challenge);
-            var result = await jsonRequest('api/vault-browser-auth.php', 'POST', {
-                action: 'verify-key',
-                csrf_token: csrf,
-                proof: bytesToB64url(proof),
-                username: username,
-                email: email
-            }, csrf);
-            proof.fill(0);
+            var result;
+            try {
+                result = await jsonRequest('api/vault-browser-auth.php', 'POST', {
+                    action: 'verify-key',
+                    csrf_token: csrf,
+                    proof: bytesToB64url(proof),
+                    username: username,
+                    email: email
+                }, csrf);
+            } finally { proof.fill(0); }
             if (!result || result.protocol !== 'SENTRYIQ-BROWSER-AUTH-V1' || result.status !== 'pending_2fa') {
                 throw new Error('Browser VMK proof was not accepted for second-factor verification.');
             }
@@ -151,12 +153,19 @@
         if (!masterKey || state !== 'pending-2fa') throw new Error('Browser VMK proof must succeed before email verification.');
         if (typeof code !== 'string' || !/^[0-9]{6}$/.test(code)) throw new TypeError('Enter the six-digit verification code.');
         emit('verifying-2fa');
-        var result = await jsonRequest('api/vault-browser-auth.php', 'POST', {
-            action: 'verify-2fa',
-            csrf_token: csrf,
-            code: code
-        }, csrf);
+        var result;
+        try {
+            result = await jsonRequest('api/vault-browser-auth.php', 'POST', {
+                action: 'verify-2fa',
+                csrf_token: csrf,
+                code: code
+            }, csrf);
+        } catch (error) {
+            emit('pending-2fa', error && error.message ? error.message : 'verification-failed');
+            throw error;
+        }
         if (!result || result.protocol !== 'SENTRYIQ-BROWSER-AUTH-V1' || result.status !== 'authenticated' || typeof result.csrf_token !== 'string') {
+            emit('pending-2fa', 'verification-failed');
             throw new Error('Browser Vault second-factor verification failed.');
         }
         csrf = result.csrf_token;
