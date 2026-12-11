@@ -128,7 +128,7 @@ function sentryiq_authenticated_session_expired(array $session, int $now): bool
     return $lastActivity <= 0 || $lastActivity > $now + 5 || ($now - $lastActivity) > SENTRYIQ_IDLE_TIMEOUT;
 }
 
-function sentryiq_build_content_security_policy(bool $galleryRoute, string $b2Host = '', bool $allowSameOriginFrame = false): string
+function sentryiq_build_content_security_policy(bool $galleryRoute, string $b2Host = '', bool $allowSameOriginFrame = false, bool $allowWasm = false): string
 {
     $imgSources = "'self' data:" . ($galleryRoute ? ' blob:' : '');
     $connectSources = "'self'";
@@ -137,9 +137,10 @@ function sentryiq_build_content_security_policy(bool $galleryRoute, string $b2Ho
     }
 
     $frameAncestors = $allowSameOriginFrame ? "'self'" : "'none'";
+    $scriptSources = $allowWasm ? "'self' 'wasm-unsafe-eval'" : "'self'";
     return "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors " . $frameAncestors . "; form-action 'self'; img-src "
         . $imgSources
-        . "; style-src 'self'; script-src 'self'; connect-src "
+        . "; style-src 'self'; script-src " . $scriptSources . "; connect-src "
         . $connectSources;
 }
 function sentryiq_security_bootstrap(): void
@@ -212,7 +213,8 @@ function sentryiq_security_bootstrap(): void
             $b2Host = '';
         }
     }
-    header('Content-Security-Policy: ' . sentryiq_build_content_security_policy($galleryCspRoute, $b2Host, $embeddedGalleryRoute));
+    $browserArgonRoute = $script === 'vault_browser_login.php';
+    header('Content-Security-Policy: ' . sentryiq_build_content_security_policy($galleryCspRoute, $b2Host, $embeddedGalleryRoute, $browserArgonRoute));
     $passkeyPath = $script === 'passkey.php' || $script === 'passkey_login.php' || $script === 'passkey_setup.php' || $script === 'passkey_auth.php';
     $passwordFallback = isset($_GET['password']) && $_GET['password'] === '1';
 
