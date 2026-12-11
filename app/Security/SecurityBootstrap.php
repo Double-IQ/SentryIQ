@@ -117,9 +117,9 @@ function sentryiq_brand_head_inject(string $buffer): string
 
 function sentryiq_authenticated_session_expired(array $session, int $now): bool
 {
-    if (!isset($session['master_key']) || !is_string($session['master_key']) || strlen($session['master_key']) !== 32) {
-        return false;
-    }
+    $hasServerKey = isset($session['master_key']) && is_string($session['master_key']) && strlen($session['master_key']) === 32;
+    $hasBrowserAuth = ($session['browser_authenticated'] ?? false) === true && ($session['auth_mode'] ?? '') === 'browser-vmk-proof';
+    if (!$hasServerKey && !$hasBrowserAuth) return false;
     $authenticatedAt = (int)($session['authenticated_at'] ?? 0);
     $lastActivity = (int)($session['last_activity'] ?? 0);
     if ($authenticatedAt <= 0 || $authenticatedAt > $now + 5 || ($now - $authenticatedAt) > SENTRYIQ_ABSOLUTE_SESSION_TIMEOUT) {
@@ -225,7 +225,9 @@ function sentryiq_security_bootstrap(): void
         }
     }
 
-    if (isset($_SESSION['master_key'])) {
+    $hasServerAuth = isset($_SESSION['master_key']) && is_string($_SESSION['master_key']) && strlen($_SESSION['master_key']) === 32;
+    $hasBrowserAuth = ($_SESSION['browser_authenticated'] ?? false) === true && ($_SESSION['auth_mode'] ?? '') === 'browser-vmk-proof';
+    if ($hasServerAuth || $hasBrowserAuth) {
         if (sentryiq_authenticated_session_expired($_SESSION, time())) {
             sentryiq_lock_vault();
             return;
@@ -289,6 +291,23 @@ function sentryiq_require_csrf(): void
         http_response_code(403);
         exit('Security validation failed.');
     }
+}
+
+function sentryiq_require_browser_auth(): void
+{
+    $serverAuthenticated = isset($_SESSION['master_key']) && is_string($_SESSION['master_key']) && strlen($_SESSION['master_key']) === 32;
+    $browserAuthenticated = ($_SESSION['browser_authenticated'] ?? false) === true
+        && ($_SESSION['auth_mode'] ?? '') === 'browser-vmk-proof';
+    if (!$serverAuthenticated && !$browserAuthenticated) {
+        http_response_code(403);
+        exit('Browser Vault authentication required.');
+    }
+    if (sentryiq_authenticated_session_expired($_SESSION, time())) {
+        sentryiq_lock_vault();
+        http_response_code(403);
+        exit('Browser Vault session expired.');
+    }
+    $_SESSION['last_activity'] = time();
 }
 
 function sentryiq_require_auth(): void
