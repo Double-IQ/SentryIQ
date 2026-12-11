@@ -1,0 +1,23 @@
+<?php
+
+declare(strict_types=1);
+
+$api = file_get_contents(__DIR__ . '/../api/documents-legacy.php');
+$ui = file_get_contents(__DIR__ . '/../assets/js/documents_browser_ui.js');
+foreach ([$api, $ui] as $source) {
+    if (!is_string($source)) throw new RuntimeException('Unable to read legacy Documents migration contract source.');
+}
+function legacyDocumentsMigrationAssert(bool $condition, string $message): void
+{
+    if (!$condition) throw new RuntimeException($message);
+}
+
+legacyDocumentsMigrationAssert(str_contains($api, 'sentryiq_require_browser_auth();'), 'Legacy migration endpoints must require a verified browser Vault session.');
+legacyDocumentsMigrationAssert(str_contains($api, 'encrypted_client_side') && str_contains($api, 'X-SentryIQ-Legacy-Document-Metadata'), 'Legacy listing must skip new ciphertext objects and expose migration metadata only to the authenticated browser.');
+legacyDocumentsMigrationAssert(str_contains($api, '$store->remove($id)') && str_contains($api, '@unlink($meta[\'path\'])'), 'Legacy deletion must remove the metadata entry and file after migration.');
+legacyDocumentsMigrationAssert(str_contains($ui, 'api/documents-legacy.php?action=list') && str_contains($ui, 'Encrypt & Migrate'), 'Browser UI must enumerate legacy files and offer migration.');
+legacyDocumentsMigrationAssert(str_contains($ui, 'legacySourceId: item.id') && str_contains($ui, 'old server plaintext copy deleted'), 'Migration must record the encrypted source mapping and confirm old plaintext removal.');
+legacyDocumentsMigrationAssert(str_contains($ui, 'EncryptedDocumentsClient.upload(contentId, plaintext'), 'Legacy plaintext must be encrypted locally before upload.');
+legacyDocumentsMigrationAssert(str_contains($ui, 'action: \'delete\''), 'Legacy source deletion must be CSRF-protected after successful encrypted upload.');
+
+echo "Legacy Documents browser migration contract checks passed.\\n";
