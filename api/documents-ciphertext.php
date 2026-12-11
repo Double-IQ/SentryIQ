@@ -10,7 +10,7 @@ use SentryIQCloud\Documents\DocumentStore;
 use SentryIQCloud\Documents\EncryptedDocumentEnvelope;
 
 sentryiq_security_bootstrap();
-sentryiq_require_auth();
+sentryiq_require_browser_auth();
 
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
