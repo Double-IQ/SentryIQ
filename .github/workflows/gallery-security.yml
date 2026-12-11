@@ -120,6 +120,9 @@ jobs:
       - name: Test Gallery Vault-key wrapper store
         run: php tests/gallery_vault_key_wrap_store.test.php
 
+      - name: Test Gallery Vault-key auto-unlock contract
+        run: php tests/gallery_vault_wrap_api_contract.test.php
+
       - name: Test shared Gallery rotation lock
         run: php tests/gallery_rotation_lock.test.php
 
