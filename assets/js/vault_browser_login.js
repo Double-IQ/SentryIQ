@@ -262,6 +262,14 @@
         return function () { listeners.delete(listener); };
     }
 
+    if (root.addEventListener) root.addEventListener('pagehide', function () {
+        if (masterKey) masterKey.fill(0);
+        masterKey = null;
+        snapshot = null;
+        csrf = '';
+        emit('locked', 'pagehide');
+    });
+
     root.SentryIQVaultBrowserLogin = Object.freeze({
         begin: begin,
         unlockWithPassword: unlockWithPassword,
