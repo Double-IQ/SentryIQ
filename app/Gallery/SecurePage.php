@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/security_bootstrap.php';
 sentryiq_security_bootstrap();
-sentryiq_require_auth();
+sentryiq_require_browser_auth();
 
 $csrf = sentryiq_csrf_token();
 $dataDirectory = sentryiq_data_dir();
