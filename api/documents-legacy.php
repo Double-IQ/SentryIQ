@@ -56,6 +56,10 @@ try {
     legacy_docs_json(503, ['error' => 'documents_unavailable']);
 }
 $filesDirectory = $dataDirectory . '/documents/files';
+if (!is_dir($filesDirectory) || is_link($filesDirectory) || realpath($filesDirectory) !== $filesDirectory
+    || (((fileperms($filesDirectory) ?: 0) & 0077) !== 0)) {
+    legacy_docs_json(503, ['error' => 'legacy_document_storage_unsafe']);
+}
 $action = (string)($_GET['action'] ?? '');
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'list') {
