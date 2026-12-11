@@ -477,3 +477,12 @@ The legacy PHP Vault writer now serializes record-envelope updates with the same
 The existing category, folder, add/edit/delete, and settings handlers load through `load_passwords()` and save through the guarded writer, so concurrent stale submissions fail closed instead of losing a successful update. This is optimistic compare-and-swap protection (one concurrent stale request may need to retry), not a browser-side zero-knowledge migration. The browser ciphertext endpoint and legacy PHP writers now coordinate on one lock and revision model. Added `tests/vault_record_transaction.test.php` for initialization, concurrent-snapshot stale-write rejection, preservation of the winning update, and recovery-wrapper preservation; wired it into PHP Syntax and Gallery Security CI.
 
 **Remaining boundary:** authentication and record decryption remain server-side; browser CRUD is not enabled. This does not claim zero-knowledge operation. The cPanel PHP runtime and deployment-specific filesystem behavior still require production preflight before release.
+
+
+## 2026-12-11 shared browser Vault key-session lifecycle
+
+Added `assets/js/vault_key_session.js` as the in-memory lifecycle owner for the browser-unwrapped Vault Master Key. It accepts only a 32-byte `Uint8Array`, keeps a private copy, returns independent copies to crypto consumers, supports bounded expiry (15 minutes by default; configurable from 1 second to 24 hours), zeroes its owned key buffer on lock/replacement/expiry, and notifies subscribers of unlock/lock state without exposing key bytes. It locks on `pagehide` so a page restored from the back/forward cache cannot silently retain an unlocked VMK.
+
+Added `tests/vault_key_session.test.js` for copy isolation, key validation, lifetime bounds, notifications, replacement/expiry behavior, and pagehide locking. The Gallery Security workflow syntax-checks and runs this suite.
+
+**Integration boundary:** this is the shared browser key-session primitive only. It is not yet wired into password/passkey/recovery/2FA login, the Vault CRUD UI, Gallery's existing independent keyring, or server session expiry. It does not by itself make Gallery unlock or establish zero-knowledge operation. The next integration must connect all authentication methods to this single lifecycle and make Gallery subscribe to it while preserving Gallery's own encrypted key material and lock behavior. No production login behavior or stored data is changed.
