@@ -7,6 +7,7 @@
     let expiresAt = 0;
     let expiryTimer = null;
     const listeners = new Set();
+    let lockChannel = null;
 
     function notify(state, reason) {
         const snapshot = Object.freeze({ state: state, reason: reason, expiresAt: expiresAt });
@@ -20,12 +21,16 @@
         expiryTimer = null;
     }
 
-    function lock(reason) {
+    function lock(reason, broadcast) {
         clearTimer();
         if (masterKey !== null) masterKey.fill(0);
         masterKey = null;
         expiresAt = 0;
-        notify('locked', typeof reason === 'string' && reason ? reason : 'manual');
+        const lockReason = typeof reason === 'string' && reason ? reason : 'manual';
+        if (lockChannel && broadcast !== false) {
+            try { lockChannel.postMessage({ type: 'sentryiq-vault-lock', reason: lockReason }); } catch (_) {}
+        }
+        notify('locked', lockReason);
     }
 
     function unlock(key, options) {
@@ -70,6 +75,18 @@
         if (typeof listener !== 'function') throw new TypeError('A key-session listener is required.');
         listeners.add(listener);
         return function unsubscribe() { listeners.delete(listener); };
+    }
+
+    // Lock notifications cross same-origin tabs without ever transmitting key bytes.
+    if (root && root.document && typeof root.BroadcastChannel === 'function') {
+        try {
+            lockChannel = new root.BroadcastChannel('sentryiq-vault-key-session-v1');
+            lockChannel.onmessage = function (event) {
+                if (event && event.data && event.data.type === 'sentryiq-vault-lock') {
+                    lock(event.data.reason || 'remote-lock', false);
+                }
+            };
+        } catch (_) { lockChannel = null; }
     }
 
     // A page entering the back/forward cache must not retain a live in-memory VMK.
