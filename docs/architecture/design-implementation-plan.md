@@ -481,7 +481,7 @@ The existing category, folder, add/edit/delete, and settings handlers load throu
 
 ## 2026-12-11 shared browser Vault key-session lifecycle
 
-Added `assets/js/vault_key_session.js` as the in-memory lifecycle owner for the browser-unwrapped Vault Master Key. It accepts only a 32-byte `Uint8Array`, keeps a private copy, returns independent copies to crypto consumers, supports bounded expiry (15 minutes by default; configurable from 1 second to 24 hours), zeroes its owned key buffer on lock/replacement/expiry, and notifies subscribers of unlock/lock state without exposing key bytes. It locks on `pagehide` so a page restored from the back/forward cache cannot silently retain an unlocked VMK.
+Added `assets/js/vault_key_session.js` as the in-memory lifecycle owner for the browser-unwrapped Vault Master Key. It accepts only a 32-byte `Uint8Array`, keeps a private copy, returns independent copies to crypto consumers, supports bounded expiry (15 minutes by default; configurable from 1 second to 12 hours), zeroes its owned key buffer on lock/replacement/expiry, and notifies subscribers of unlock/lock state without exposing key bytes. It locks on `pagehide` so a page restored from the back/forward cache cannot silently retain an unlocked VMK.
 
 Added `tests/vault_key_session.test.js` for copy isolation, key validation, lifetime bounds, notifications, replacement/expiry behavior, and pagehide locking. The Gallery Security workflow syntax-checks and runs this suite.
 
