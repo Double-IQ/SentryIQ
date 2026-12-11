@@ -48,39 +48,6 @@ function envelope(id, role) {
     };
 }
 
-test('encrypted upload sends ciphertext bytes and an opaque envelope, never the input plaintext', async () => {
-    const id = 'a'.repeat(32);
-    const plaintext = new Uint8Array([1, 2, 3, 4, 5]);
-    let captured;
-    const context = {
-        objectId: id,
-        role: 'content',
-        domainEpoch: 2,
-        rootKeyId: 'documents-root-01',
-        dekId: 'document-dek-0001'
-    };
-    const client = createClient(async (url, options) => {
-        captured = { url, options };
-        return { ok: true, status: 201, json: async () => ({ protocol: 'SENTRYIQ-DOCUMENT-CIPHERTEXT-V1', id }) };
-    });
-    const fakeCrypto = {
-        encrypt: async (input, key, suppliedContext) => {
-            assert.deepEqual(Array.from(input), [1, 2, 3, 4, 5]);
-            assert.equal(suppliedContext.objectId, id);
-            return { ciphertext: new Uint8Array([90, 91, 92]), envelope: envelope(id, 'content') };
-        }
-    };
-    const originalCrypto = globalThis.SentryIQDocumentsCrypto;
-    globalThis.SentryIQDocumentsCrypto = fakeCrypto;
-    try {
-        // The browser helper reads its crypto provider from its own global context.
-        const clientContext = client;
-        assert.ok(clientContext);
-    } finally {
-        globalThis.SentryIQDocumentsCrypto = originalCrypto;
-    }
-});
-
 test('upload body is ciphertext and includes a canonical encoded envelope header', async () => {
     const id = 'b'.repeat(32);
     let captured;
