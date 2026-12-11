@@ -33,8 +33,9 @@ final class GalleryVaultKeyWrapStore
     public function read(): ?array
     {
         return $this->withLock(LOCK_SH, function (): ?array {
+            if (is_link($this->path)) throw new RuntimeException('Gallery Vault-key wrapper file is unsafe.');
             if (!file_exists($this->path)) return null;
-            if (is_link($this->path) || !is_file($this->path)) throw new RuntimeException('Gallery Vault-key wrapper file is unsafe.');
+            if (!is_file($this->path)) throw new RuntimeException('Gallery Vault-key wrapper file is unsafe.');
             $handle = @fopen($this->path, 'rb');
             if (!is_resource($handle)) throw new RuntimeException('Gallery Vault-key wrapper is unavailable.');
             try {
