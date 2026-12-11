@@ -11,6 +11,29 @@
 
     function setStatus(message) { status.textContent = message || ''; }
 
+    function decodeB64url(value) {
+        if (typeof value !== 'string' || !/^[A-Za-z0-9_-]+$/.test(value)) throw new Error('Passkey registration data is invalid.');
+        var binary = atob(value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4));
+        var bytes = new Uint8Array(binary.length);
+        for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return bytes;
+    }
+
+    function encodeB64url(buffer) {
+        var bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+        var binary = '';
+        for (var i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+        return btoa(binary).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+    }
+
+    function derToPem(buffer) {
+        var bytes = new Uint8Array(buffer);
+        var binary = '';
+        for (var i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+        var base64 = btoa(binary);
+        return '-----BEGIN PUBLIC KEY-----\\n' + (base64.match(/.{1,64}/g) || []).join('\\n') + '\\n-----END PUBLIC KEY-----\\n';
+    }
+
     function clearRecordForm() {
         ['browser-vault-record-id', 'browser-vault-record-label', 'browser-vault-record-username',
             'browser-vault-record-password', 'browser-vault-record-url', 'browser-vault-record-category',
@@ -224,6 +247,73 @@
             }, window.location.origin);
         } finally { vmk.fill(0); }
     }
+
+    byId('browser-vault-register-passkey').addEventListener('click', async function () {
+        this.disabled = true;
+        var vmk = window.SentryIQVaultKeySession.getMasterKey();
+        if (!vmk) {
+            setStatus('Unlock the Vault before registering a passkey.');
+            this.disabled = false;
+            return;
+        }
+        var prfOutput = null;
+        try {
+            if (!window.PublicKeyCredential || !navigator.credentials) throw new Error('Passkeys are not available in this browser.');
+            setStatus('Preparing passkey registration…');
+            var optionsResponse = await fetch('passkey_auth.php?action=browser-register-options', {
+                credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }
+            });
+            var options = await optionsResponse.json();
+            if (!optionsResponse.ok || !options || options.status !== 'ok' || !options.options) {
+                throw new Error(options && options.message ? options.message : 'Unable to start browser passkey registration.');
+            }
+            var publicKey = options.options;
+            publicKey.challenge = decodeB64url(publicKey.challenge).buffer;
+            publicKey.user.id = decodeB64url(publicKey.user.id).buffer;
+            if (!publicKey.extensions || !publicKey.extensions.prf || !publicKey.extensions.prf.eval) {
+                throw new Error('Passkey PRF extension is required to wrap the Vault key.');
+            }
+            var salt = decodeB64url(publicKey.extensions.prf.eval.first);
+            publicKey.extensions.prf.eval.first = salt.buffer;
+            var credential = await navigator.credentials.create({ publicKey: publicKey });
+            if (!credential) throw new Error('Passkey registration was cancelled.');
+            var response = credential.response;
+            var extensionResults = credential.getClientExtensionResults ? credential.getClientExtensionResults() : {};
+            var prfValue = extensionResults && extensionResults.prf && extensionResults.prf.results
+                ? extensionResults.prf.results.first : null;
+            if (!prfValue) throw new Error('This authenticator did not return passkey PRF output.');
+            prfOutput = new Uint8Array(prfValue);
+            if (prfOutput.length !== 32 || !response.getPublicKey) throw new Error('Passkey PRF or public-key response is invalid.');
+            var publicKeyPem = derToPem(response.getPublicKey());
+            var credentialId = encodeB64url(credential.rawId);
+            var wrap = await window.SentryIQPasskeyClientKey.wrapVaultKey(vmk, prfOutput, salt, credentialId);
+            var registration = {
+                action: 'browser-register',
+                csrf_token: document.querySelector('meta[name="csrf-token"]').content,
+                rawId: credentialId,
+                clientDataJSON: encodeB64url(response.clientDataJSON),
+                authenticatorData: encodeB64url(response.getAuthenticatorData ? response.getAuthenticatorData() : response.authenticatorData),
+                publicKey: encodeB64url(new TextEncoder().encode(publicKeyPem)),
+                wrap: wrap
+            };
+            var registerResponse = await fetch('passkey_auth.php', {
+                method: 'POST', credentials: 'same-origin', cache: 'no-store',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify(registration)
+            });
+            var result = await registerResponse.json();
+            if (!registerResponse.ok || !result || result.status !== 'ok') {
+                throw new Error(result && result.message ? result.message : 'Passkey registration failed.');
+            }
+            setStatus('Passkey registered. Its PRF output and Vault key wrapper were handled in this browser; PHP stored only the encrypted wrapper.');
+        } catch (error) {
+            setStatus(error && error.message ? error.message : 'Passkey registration failed.');
+        } finally {
+            if (prfOutput) prfOutput.fill(0);
+            vmk.fill(0);
+            this.disabled = false;
+        }
+    });
 
     byId('browser-vault-open-gallery').addEventListener('click', function () {
         galleryFrame.hidden = !galleryFrame.hidden;
