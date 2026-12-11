@@ -19,8 +19,8 @@ browserAuthContractAssert(str_contains($auth, 'claimCooldown(\'browser_vmk_chall
 browserAuthContractAssert(str_contains($auth, 'Content-Length') && str_contains($auth, '8192'), 'Browser auth JSON requests must be bounded.');
 browserAuthContractAssert(str_contains($auth, 'browser_vmk_pending_code') && str_contains($auth, 'verification_expired'), 'Email 2FA must expire and clear pending codes.');
 browserAuthContractAssert(str_contains($auth, 'session_regenerate_id(true)'), 'Successful browser authentication must rotate the session ID.');
-browserAuthContractAssert(str_contains($auth, "$_SESSION['browser_authenticated'] = true"), 'Successful browser auth must establish a browser-only session marker.');
-browserAuthContractAssert(str_contains($auth, "unset($_SESSION['master_key']"), 'Browser-only authentication must not retain the VMK in the PHP session.');
+browserAuthContractAssert(str_contains($auth, '$_SESSION[\'browser_authenticated\'] = true'), 'Successful browser auth must establish a browser-only session marker.');
+browserAuthContractAssert(str_contains($auth, 'unset($_SESSION[\'master_key\']'), 'Browser-only authentication must not retain the VMK in the PHP session.');
 browserAuthContractAssert(str_contains($bootstrap, 'function sentryiq_require_browser_auth'), 'Ciphertext routes need a separate browser proof auth gate.');
 browserAuthContractAssert(str_contains($bootstrap, '$hasBrowserAuth'), 'Browser auth sessions must honor idle and absolute session expiry.');
 browserAuthContractAssert(str_contains($vaultApi, 'sentryiq_require_browser_auth();'), 'Vault ciphertext endpoint must accept browser-proof sessions.');
