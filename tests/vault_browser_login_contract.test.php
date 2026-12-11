@@ -33,6 +33,7 @@ browserLoginContractAssert(!str_contains($login, 'master_key:'), 'Browser login 
 browserLoginContractAssert(str_contains($ui, 'SentryIQVaultBrowserController.addRecord(record)'), 'Browser UI must use encrypted client CRUD.');
 browserLoginContractAssert(str_contains($ui, 'SentryIQVaultBrowserController.updateRecord(id, record)'), 'Browser UI must use encrypted client edit.');
 browserLoginContractAssert(str_contains($ui, 'SentryIQVaultBrowserController.deleteRecord'), 'Browser UI must use encrypted client delete.');
+browserLoginContractAssert(str_contains($ui, 'action: \'browser-register\'') && str_contains($ui, 'wrapVaultKey(vmk, prfOutput, salt, credentialId)'), 'Passkey enrollment must wrap the VMK in browser before storage.');
 browserLoginContractAssert(str_contains($page, 'libsodium.js-0.8.4-sumo.js') && str_contains($page, 'vault_browser_login_ui.js'), 'Browser login page must load pinned local crypto and UI scripts.');
 browserLoginContractAssert(str_contains($authApi, '$_SESSION[\'browser_authenticated\'] = true'), 'Browser login API must establish the browser-only session.');
 browserLoginContractAssert(str_contains($authApi, 'unset($_SESSION[\'master_key\']'), 'Browser login API must clear the server VMK session value.');
