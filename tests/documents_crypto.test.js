@@ -76,3 +76,17 @@ test('Documents encryption refuses invalid identifiers, roles, epochs and key si
     await assert.rejects(documents.encrypt(plaintext, new Uint8Array(16), context), /32 bytes/);
     rootKey.fill(0);
 });
+
+test('Documents root key derives from the browser Vault VMK with domain-separated HKDF', async () => {
+    const vmk = crypto.getRandomValues(new Uint8Array(32));
+    const salt = crypto.getRandomValues(new Uint8Array(32));
+    const rootKeyId = 'documents-root-key-01';
+    const rootOne = await SentryIQDocumentsCrypto.deriveRootKeyFromVaultVmk(vmk, salt, rootKeyId);
+    const rootTwo = await SentryIQDocumentsCrypto.deriveRootKeyFromVaultVmk(vmk, salt, rootKeyId);
+    assert.equal(rootOne.byteLength, 32);
+    assert.deepEqual(Buffer.from(rootOne), Buffer.from(rootTwo));
+    const differentId = await SentryIQDocumentsCrypto.deriveRootKeyFromVaultVmk(vmk, salt, 'documents-root-key-02');
+    assert.notDeepEqual(Buffer.from(rootOne), Buffer.from(differentId));
+    await assert.rejects(SentryIQDocumentsCrypto.deriveRootKeyFromVaultVmk(new Uint8Array(31), salt, rootKeyId), /32 bytes/);
+    rootOne.fill(0); rootTwo.fill(0); differentId.fill(0); vmk.fill(0); salt.fill(0);
+});
