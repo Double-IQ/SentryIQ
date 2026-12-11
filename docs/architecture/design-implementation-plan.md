@@ -533,3 +533,8 @@ The browser Vault page now embeds the existing Gallery page in a same-origin ifr
 ## 2026-12-11 browser-only encrypted Documents UI and VMK-derived root key
 
 Added HKDF derivation of a 32-byte Documents root key from the browser VMK using a random 32-byte salt and domain-separated root-key ID. The salt and root-key ID are saved inside the encrypted Vault system-config record; legacy PHP record normalization now preserves these fields. The browser Vault page now has file upload/list/download/delete controls: file bytes are AES-GCM encrypted before upload, filenames/MIME/creation metadata are separately encrypted as metadata-role objects, and the server receives only opaque IDs, ciphertext envelopes, ciphertext bytes, sizes and timestamps. Downloads decrypt metadata and file content in browser memory and clear working buffers. Documents UI and root-key derivation tests are staged in CI, still unrun.
+
+
+## 2026-12-11 browser-only passkey enrollment
+
+Added browser-authenticated passkey registration options and a registration endpoint that verifies WebAuthn client data, challenge, origin/RP, attested credential ID, ES256 public key and counter metadata. The browser obtains the authenticator PRF result and creates the AES-GCM VMK wrapper locally using the passkey PRF, credential ID AAD and stored PRF salt; the server stores only the credential public key and encrypted wrapper. The browser Vault UI now supports registering a passkey after fresh browser authentication. Registration and wrapper interop checks are included in the final test set, not run yet.
