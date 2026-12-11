@@ -7,7 +7,8 @@ $ui = file_get_contents(__DIR__ . '/../assets/js/vault_browser_login_ui.js');
 $page = file_get_contents(__DIR__ . '/../vault_browser_login.php');
 $authApi = file_get_contents(__DIR__ . '/../api/vault-browser-auth.php');
 $passkeyAuth = file_get_contents(__DIR__ . '/../app/Auth/PasskeyAuth.php');
-foreach ([$login, $ui, $page, $authApi, $passkeyAuth] as $source) {
+$bootstrap = file_get_contents(__DIR__ . '/../app/Security/SecurityBootstrap.php');
+foreach ([$login, $ui, $page, $authApi, $passkeyAuth, $bootstrap] as $source) {
     if (!is_string($source)) throw new RuntimeException('Unable to read browser login contract source.');
 }
 function browserLoginContractAssert(bool $condition, string $message): void
@@ -35,6 +36,7 @@ browserLoginContractAssert(str_contains($ui, 'SentryIQVaultBrowserController.upd
 browserLoginContractAssert(str_contains($ui, 'SentryIQVaultBrowserController.deleteRecord'), 'Browser UI must use encrypted client delete.');
 browserLoginContractAssert(str_contains($ui, 'action: \'browser-register\'') && str_contains($ui, 'wrapVaultKey(vmk, prfOutput, salt, credentialId)'), 'Passkey enrollment must wrap the VMK in browser before storage.');
 browserLoginContractAssert(str_contains($page, 'libsodium.js-0.8.4-sumo.js') && str_contains($page, 'vault_browser_login_ui.js'), 'Browser login page must load pinned local crypto and UI scripts.');
+browserLoginContractAssert(str_contains($bootstrap, "header('Location: vault_browser_login.php')"), 'Locked default Vault entry must route to browser-only unlock.');
 browserLoginContractAssert(str_contains($authApi, '$_SESSION[\'browser_authenticated\'] = true'), 'Browser login API must establish the browser-only session.');
 browserLoginContractAssert(str_contains($authApi, 'unset($_SESSION[\'master_key\']'), 'Browser login API must clear the server VMK session value.');
 
