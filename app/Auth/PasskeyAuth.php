@@ -181,7 +181,7 @@ try {
     // Serialize every passkey-store read/modify/write operation with Gallery's
     // signature-counter updates. Reload only after acquiring the shared lock.
     $passkeyStoreLock = null;
-    if (in_array($action, ['register', 'delete', 'login'], true)) {
+    if (in_array($action, ['register', 'delete', 'login', 'browser-login'], true)) {
         $passkeyStoreLock = pk_lock_store();
         $store = pk_store();
     }
@@ -225,6 +225,40 @@ try {
             });
         }
         $store['credentials']=$remaining; pk_save($store); pk_log_security_event('PASSKEY_REMOVED',pk_visitor_ip(),(string)($_SESSION['app_username']??'unknown'),['credential_id'=>$credentialId]); passkey_auth_json(['status'=>'ok']);
+    }
+    if ($action==='browser-login') {
+        $challenge=\\SentryIQ\\Auth\\WebAuthnChallenge::consume($_SESSION,'login',time());
+        $salt=pk_unb64((string)($store['prf_salt']??''));
+        if ($challenge===false||strlen($challenge)!==32||$salt===false||strlen($salt)!==32) throw new RuntimeException('Passkey login session expired.');
+        $rawId=pk_unb64((string)($request['rawId']??'')); $clientData=pk_unb64((string)($request['clientDataJSON']??'')); $authData=pk_unb64((string)($request['authenticatorData']??'')); $signature=pk_unb64((string)($request['signature']??''));
+        if ($rawId===false||$clientData===false||$authData===false||$signature===false) throw new RuntimeException('Incomplete browser passkey assertion.');
+        pk_validate_client($clientData,'webauthn.get',$challenge,$origin['origin']);
+        $auth=pk_auth_data($authData,$origin['rp_id'],false);
+        $id=pk_b64($rawId); $found=null;
+        foreach ((array)($store['credentials']??[]) as $index=>$record) {
+            if (is_array($record)&&hash_equals((string)($record['credential_id']??''),$id)) {$found=[$index,$record];break;}
+        }
+        if ($found===null) throw new RuntimeException('Unknown passkey.');
+        [$index,$record]=$found;
+        $publicKey=pk_unb64((string)($record['public_key']??''));
+        if ($publicKey===false) throw new RuntimeException('Stored passkey public key is invalid.');
+        $key=@openssl_pkey_get_public($publicKey);
+        if ($key===false) throw new RuntimeException('Stored passkey public key is invalid.');
+        $clientHash=hash('sha256',$clientData,true);
+        if (openssl_verify($authData.$clientHash,$signature,$key,OPENSSL_ALGO_SHA256)!==1) throw new RuntimeException('Passkey signature verification failed.');
+        $previous=(int)($record['sign_count']??0);
+        if ($auth['counter']!==0&&$previous!==0&&$auth['counter']<=$previous) throw new RuntimeException('Passkey signature counter validation failed.');
+        $store['credentials'][$index]['sign_count']=max($previous,$auth['counter']);
+        pk_save($store);
+        unset($_SESSION['pk_login_challenge']);
+        pk_log_security_event('PASSKEY_BROWSER_ASSERTION_VERIFIED',pk_visitor_ip(),(string)($record['username']??'unknown'));
+        passkey_auth_json([
+            'status'=>'ok',
+            'credentialId'=>$id,
+            'username'=>(string)($record['username']??'unknown'),
+            'wrap'=>(array)($record['wrap']??[]),
+            'salt'=>pk_b64($salt)
+        ]);
     }
     if ($action==='login') {
         $challenge=\SentryIQ\Auth\WebAuthnChallenge::consume($_SESSION,'login',time()); $salt=pk_unb64((string)($store['prf_salt']??'')); if ($challenge===false||strlen($challenge)!==32||$salt===false||strlen($salt)!==32) throw new RuntimeException('Passkey login session expired.');
