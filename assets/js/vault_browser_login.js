@@ -149,6 +149,64 @@
         return completeKeyUnlock(vmk);
     }
 
+    async function unlockWithRegisteredPasskey() {
+        if (!snapshot) throw new Error('Start browser authentication before unlocking.');
+        if (!root.PublicKeyCredential || !root.navigator || !root.navigator.credentials) {
+            throw new Error('Passkeys are not available in this browser.');
+        }
+        emit('passkey-authenticating');
+        var optionsResponse = await root.fetch('passkey_auth.php?action=login-options', {
+            credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }
+        });
+        var options;
+        try { options = await optionsResponse.json(); } catch (_) { throw new Error('Passkey options response is invalid.'); }
+        if (!optionsResponse.ok || !options || options.status !== 'ok' || !options.options) {
+            throw new Error(options && options.message ? options.message : 'Unable to start passkey authentication.');
+        }
+        var publicKey = options.options;
+        publicKey.challenge = b64urlToBytes(publicKey.challenge).buffer;
+        if (!publicKey.extensions || !publicKey.extensions.prf || !publicKey.extensions.prf.eval) {
+            throw new Error('The registered passkey does not support the Vault PRF key unwrap.');
+        }
+        publicKey.extensions.prf.eval.first = b64urlToBytes(publicKey.extensions.prf.eval.first).buffer;
+        var credential = await root.navigator.credentials.get({ publicKey: publicKey });
+        if (!credential) throw new Error('Passkey authentication was cancelled.');
+        var extensionResults = credential.getClientExtensionResults ? credential.getClientExtensionResults() : {};
+        var prfValue = extensionResults && extensionResults.prf && extensionResults.prf.results
+            ? extensionResults.prf.results.first : null;
+        if (!prfValue) throw new Error('This passkey did not return the required PRF output.');
+        var prfOutput = new Uint8Array(prfValue);
+        if (prfOutput.length !== 32) { prfOutput.fill(0); throw new Error('Passkey PRF output must be 32 bytes.'); }
+        var response = credential.response;
+        var assertion = {
+            action: 'browser-login',
+            csrf_token: csrf,
+            rawId: bytesToB64url(credential.rawId),
+            clientDataJSON: bytesToB64url(response.clientDataJSON),
+            authenticatorData: bytesToB64url(response.authenticatorData),
+            signature: bytesToB64url(response.signature)
+        };
+        var verified;
+        try {
+            var verifyResponse = await root.fetch('passkey_auth.php', {
+                method: 'POST', credentials: 'same-origin', cache: 'no-store',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrf },
+                body: JSON.stringify(assertion)
+            });
+            try { verified = await verifyResponse.json(); } catch (_) { throw new Error('Passkey verification response is invalid.'); }
+            if (!verifyResponse.ok || !verified || verified.status !== 'ok' ||
+                !verified.wrap || typeof verified.salt !== 'string' || typeof verified.credentialId !== 'string') {
+                throw new Error(verified && verified.message ? verified.message : 'Passkey assertion verification failed.');
+            }
+            var vmk = await root.SentryIQPasskeyClientKey.unwrapVaultKey(
+                verified.wrap, prfOutput, verified.salt, verified.credentialId
+            );
+            return await completeKeyUnlock(vmk);
+        } finally {
+            prfOutput.fill(0);
+        }
+    }
+
     async function verifyCode(code) {
         if (!masterKey || state !== 'pending-2fa') throw new Error('Browser VMK proof must succeed before email verification.');
         if (typeof code !== 'string' || !/^[0-9]{6}$/.test(code)) throw new TypeError('Enter the six-digit verification code.');
@@ -209,6 +267,7 @@
         unlockWithPassword: unlockWithPassword,
         unlockWithRecovery: unlockWithRecovery,
         unlockWithPasskey: unlockWithPasskey,
+        unlockWithRegisteredPasskey: unlockWithRegisteredPasskey,
         verifyCode: verifyCode,
         lock: lock,
         subscribe: subscribe,
