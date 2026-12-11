@@ -65,19 +65,30 @@ $csrf = sentryiq_csrf_token();
         <div id="browser-vault-legacy-document-list"></div>
         <iframe id="browser-vault-gallery-frame" title="SentryIQ Secure Gallery" hidden style="width:100%;min-height:900px;border:1px solid #334155;border-radius:12px;"></iframe>
         <h3>Vault Records</h3>
+        <div class="form-group"><label for="browser-vault-record-search">Search</label><input id="browser-vault-record-search" class="input-field" maxlength="256" placeholder="Search labels, usernames, URLs, notes"></div>
+        <div class="form-group"><label for="browser-vault-record-category-filter">Category</label><select id="browser-vault-record-category-filter" class="input-field"><option value="">All categories</option></select></div>
+        <div class="form-group"><label for="browser-vault-record-folder-filter">Folder</label><select id="browser-vault-record-folder-filter" class="input-field"><option value="">All folders</option></select></div>
         <div id="browser-vault-record-list"></div>
         <h3 id="browser-vault-record-form-heading">Add Record</h3>
         <form id="browser-vault-record-form" autocomplete="off">
             <input type="hidden" id="browser-vault-record-id">
             <div class="form-group"><label for="browser-vault-record-label">Label</label><input id="browser-vault-record-label" class="input-field" maxlength="256" required></div>
+            <div class="form-group"><label for="browser-vault-record-type">Record Type</label><select id="browser-vault-record-type" class="input-field"><option value="password">Credential</option><option value="secure_note">Secure Note</option></select></div>
             <div class="form-group"><label for="browser-vault-record-username">Username</label><input id="browser-vault-record-username" class="input-field" maxlength="1024"></div>
             <div class="form-group"><label for="browser-vault-record-password">Password / Secret</label><input id="browser-vault-record-password" type="password" class="input-field" maxlength="4096"></div>
+            <button type="button" id="browser-vault-generate-password" class="btn">Generate Password</button>
             <div class="form-group"><label for="browser-vault-record-url">URL</label><input id="browser-vault-record-url" type="url" class="input-field" maxlength="2048"></div>
             <div class="form-group"><label for="browser-vault-record-category">Category</label><input id="browser-vault-record-category" class="input-field" maxlength="128"></div>
             <div class="form-group"><label for="browser-vault-record-folder">Folder</label><input id="browser-vault-record-folder" class="input-field" maxlength="128"></div>
             <div class="form-group"><label for="browser-vault-record-notes">Notes</label><textarea id="browser-vault-record-notes" class="input-field" maxlength="12000"></textarea></div>
             <button type="submit" class="btn btn-primary">Save Encrypted Record</button>
             <button type="button" id="browser-vault-record-cancel" class="btn" hidden>Cancel Edit</button>
+        </form>
+        <h3>Vault Settings</h3>
+        <form id="browser-vault-settings-form" autocomplete="off">
+            <div class="form-group"><label for="browser-vault-settings-username">Account Username</label><input id="browser-vault-settings-username" class="input-field" maxlength="128" required></div>
+            <div class="form-group"><label for="browser-vault-settings-email">2FA Email</label><input id="browser-vault-settings-email" type="email" class="input-field" maxlength="254" required></div>
+            <button type="submit" class="btn btn-primary">Save Encrypted Settings</button>
         </form>
         <p><button type="button" id="browser-vault-lock" class="btn">🔒 Lock Vault</button></p>
     </section>
