@@ -38,7 +38,7 @@ test('stores a private VMK copy and returns independent caller copies', () => {
 test('rejects invalid key material and unsafe session lifetimes', () => {
     assert.throws(() => api.unlock(new Uint8Array(31)), /32-byte/);
     assert.throws(() => api.unlock(key(), { ttlMs: 999 }), /lifetime/);
-    assert.throws(() => api.unlock(key(), { ttlMs: 86400001 }), /lifetime/);
+    assert.throws(() => api.unlock(key(), { ttlMs: 43200001 }), /lifetime/);
     assert.equal(api.isUnlocked(), false);
 });
 
