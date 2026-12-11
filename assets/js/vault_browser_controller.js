@@ -103,11 +103,16 @@
         }
     }
 
+    function cloneRecords(value) {
+        if (!Array.isArray(value)) throw new TypeError('Vault records must be an array.');
+        return JSON.parse(JSON.stringify(value));
+    }
+
     function getRecords() {
         if (!root.SentryIQVaultKeySession.isUnlocked() || !Array.isArray(records)) {
             throw new Error('Vault is locked.');
         }
-        return records.map(function (record) { return Object.assign({}, record); });
+        return cloneRecords(records);
     }
 
     async function saveRecords(nextRecords) {
@@ -118,14 +123,17 @@
         if (busy) throw new Error('A Vault operation is already in progress.');
         busy = true;
         emit('saving');
+        var safeRecords;
+        try { safeRecords = cloneRecords(nextRecords); }
+        catch (error) { busy = false; throw error; }
         var key = root.SentryIQVaultKeySession.getMasterKey();
         if (!key) { busy = false; throw new Error('Vault is locked.'); }
         try {
-            var replacement = await root.SentryIQVaultRecordsCrypto.encryptVaultRecords(nextRecords, key, envelope);
+            var replacement = await root.SentryIQVaultRecordsCrypto.encryptVaultRecords(safeRecords, key, envelope);
             var result = await request('PUT', { revision: revision, envelope: replacement }, csrfToken());
             envelope = replacement;
             revision = result.revision;
-            records = nextRecords.map(function (record) { return Object.assign({}, record); });
+            records = safeRecords;
             emit('saved', { count: records.length, revision: revision });
             return getRecords();
         } catch (error) {
@@ -139,6 +147,35 @@
             key.fill(0);
             busy = false;
         }
+    }
+
+    async function addRecord(record) {
+        if (!record || typeof record !== 'object' || Array.isArray(record) || typeof record.id !== 'string' || record.id.length < 1 || record.id.length > 128) {
+            throw new TypeError('A Vault record with a bounded unique ID is required.');
+        }
+        var next = getRecords();
+        if (next.some(function (item) { return item && item.id === record.id; })) throw new Error('Vault record ID already exists.');
+        next.push(cloneRecords([record])[0]);
+        return saveRecords(next);
+    }
+
+    async function updateRecord(id, replacement) {
+        if (typeof id !== 'string' || id.length < 1 || id.length > 128 || !replacement || typeof replacement !== 'object' || Array.isArray(replacement) || replacement.id !== id) {
+            throw new TypeError('A matching Vault record ID and replacement are required.');
+        }
+        var next = getRecords();
+        var index = next.findIndex(function (item) { return item && item.id === id; });
+        if (index < 0) throw new Error('Vault record was not found.');
+        next[index] = cloneRecords([replacement])[0];
+        return saveRecords(next);
+    }
+
+    async function deleteRecord(id) {
+        if (typeof id !== 'string' || id.length < 1 || id.length > 128) throw new TypeError('A bounded Vault record ID is required.');
+        var next = getRecords();
+        var filtered = next.filter(function (item) { return !item || item.id !== id; });
+        if (filtered.length === next.length) throw new Error('Vault record was not found.');
+        return saveRecords(filtered);
     }
 
     function lock(reason) {
@@ -162,6 +199,9 @@
         lock: lock,
         getRecords: getRecords,
         saveRecords: saveRecords,
+        addRecord: addRecord,
+        updateRecord: updateRecord,
+        deleteRecord: deleteRecord,
         subscribe: subscribe,
         isBusy: function () { return busy; }
     });
