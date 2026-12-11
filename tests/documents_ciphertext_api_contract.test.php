@@ -15,7 +15,7 @@ documentsCipherApiAssert(str_contains($source, 'sentryiq_docs_cipher_csrf();'), 
 documentsCipherApiAssert(str_contains($source, 'EncryptedDocumentEnvelope::validate'), 'The endpoint must validate the strict ciphertext envelope.');
 documentsCipherApiAssert(str_contains($source, 'MAX_CIPHERTEXT_BYTES'), 'Ciphertext size must remain bounded.');
 documentsCipherApiAssert(str_contains($source, 'X-SentryIQ-Document-Envelope'), 'Download must return the encryption envelope separately from opaque bytes.');
-documentsCipherApiAssert(str_contains($source, "@link($temporary, $target)"), 'Create-only hard-link commit must prevent overwrite races.');
+documentsCipherApiAssert(str_contains($source, '@link($temporary, $target)'), 'Create-only hard-link commit must prevent overwrite races.');
 documentsCipherApiAssert(str_contains($source, 'is_link($directory)'), 'Storage paths must reject symbolic links.');
 documentsCipherApiAssert(str_contains($source, "'encrypted_client_side' => true"), 'Stored metadata must mark ciphertext-only objects.');
 documentsCipherApiAssert(!str_contains($source, "'original_name'"), 'Server metadata must not persist cleartext document names.');
