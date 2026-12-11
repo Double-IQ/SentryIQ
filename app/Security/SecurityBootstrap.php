@@ -224,7 +224,8 @@ function sentryiq_security_bootstrap(): void
             header('Location: passkey_setup.php');
             exit;
         }
-        if (!$authenticated) {
+        if (!$authenticated && $dataDir !== '' && is_dir($dataDir)
+            && is_file($dataDir . '/vault_engine.php') && !is_link($dataDir . '/vault_engine.php')) {
             header('Location: vault_browser_login.php');
             exit;
         }
