@@ -225,12 +225,14 @@ function sentryiq_security_bootstrap(): void
     // narrowly scoped to an explicit migration session and only while absent.
     $browserVerifierPath = $dataDir !== '' ? $dataDir . '/vault_browser_auth_verifier.bin' : '';
     $browserVerifierMissing = $browserVerifierPath !== '' && !is_link($browserVerifierPath) && !is_file($browserVerifierPath);
-    if ($script === 'index.php' && $browserVerifierMissing
+    $browserVaultDataAvailable = $dataDir !== '' && is_file($dataDir . '/passwords.enc') && !is_link($dataDir . '/passwords.enc');
+    if ($script === 'index.php' && $browserVerifierMissing && $browserVaultDataAvailable
         && (($_GET['browser_auth_migration'] ?? '') === '1')) {
         $_SESSION['browser_auth_migration'] = true;
     }
     $browserAuthMigration = $script === 'index.php'
         && $browserVerifierMissing
+        && $browserVaultDataAvailable
         && ($_SESSION['browser_auth_migration'] ?? false) === true;
 
     if ($script === 'vault_browser_login.php' && $dataDir !== '' && is_dir($dataDir)
