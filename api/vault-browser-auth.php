@@ -215,7 +215,14 @@ if ($action === 'lock') {
     $browserAuthenticated = ($_SESSION['browser_authenticated'] ?? false) === true;
     if (!$browserAuthenticated) browser_auth_json(403, ['error' => 'authentication_required']);
     sentryiq_lock_vault();
-    browser_auth_json(200, ['protocol' => 'SENTRYIQ-BROWSER-AUTH-V1', 'status' => 'locked']);
+    unset($_SESSION['browser_authenticated'], $_SESSION['auth_mode'], $_SESSION['app_username'],
+        $_SESSION['authenticated_at'], $_SESSION['last_activity'], $_SESSION['browser_vmk_challenge'],
+        $_SESSION['browser_vmk_challenge_started_at'], $_SESSION['browser_vmk_pending_code'],
+        $_SESSION['browser_vmk_pending_email'], $_SESSION['browser_vmk_pending_username'],
+        $_SESSION['browser_vmk_pending_started_at'], $_SESSION['browser_vmk_2fa_attempts']);
+    session_regenerate_id(true);
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    browser_auth_json(200, ['protocol' => 'SENTRYIQ-BROWSER-AUTH-V1', 'status' => 'locked', 'csrf_token' => $_SESSION['csrf_token']]);
 }
 
 browser_auth_json(400, ['error' => 'unknown_action']);
