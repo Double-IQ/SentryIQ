@@ -15,7 +15,7 @@ function browserAuthContractAssert(bool $condition, string $message): void
 }
 
 browserAuthContractAssert(str_contains($auth, 'vault_browser_auth_verify_proof($challenge, $proof)'), 'Server must verify the VMK-derived HMAC proof.');
-browserAuthContractAssert(str_contains($auth, "'verify-key' => ['action', 'csrf_token', 'proof', 'username']"), 'Browser proof requests must not supply their own 2FA destination.');
+browserAuthContractAssert(str_contains($auth, "'verify-key' => ['action', 'csrf_token', 'proof']"), 'Browser proof requests must contain only the proof and CSRF fields, never a client identity or 2FA destination.');
 browserAuthContractAssert(str_contains($auth, 'defined(\'TWO_FA_EMAIL\') ? trim((string)TWO_FA_EMAIL) :'), 'Browser proof 2FA destination must be server-configured.');
 browserAuthContractAssert(str_contains($auth, 'browser_auth_2fa_destination_not_configured'), 'Missing server-side 2FA destination must fail explicitly after valid VMK proof.');
 browserAuthContractAssert(str_contains($auth, 'claimCooldown(\'browser_vmk_challenge\''), 'Challenge issuance must be rate-limited.');
