@@ -16,6 +16,18 @@
         });
     }
 
+    function wipePlaintext(value, seen) {
+        if (!value || typeof value !== 'object') return;
+        var visited = seen || new WeakSet();
+        if (visited.has(value)) return;
+        visited.add(value);
+        if (value instanceof Uint8Array) { value.fill(0); return; }
+        Object.keys(value).forEach(function (key) {
+            if (typeof value[key] === 'string') value[key] = '';
+            else if (value[key] && typeof value[key] === 'object') wipePlaintext(value[key], visited);
+        });
+    }
+
     function requireDependencies() {
         if (!root.SentryIQVaultKeySession || !root.SentryIQVaultRecordsCrypto) {
             throw new Error('Browser Vault key session and record crypto must be loaded first.');
@@ -66,15 +78,7 @@
     }
 
     function clearPlaintext(reason) {
-        if (Array.isArray(records)) {
-            records.forEach(function (record) {
-                if (record && typeof record === 'object') {
-                    Object.keys(record).forEach(function (key) {
-                        if (typeof record[key] === 'string') record[key] = '';
-                    });
-                }
-            });
-        }
+        if (Array.isArray(records)) wipePlaintext(records);
         records = null;
         envelope = null;
         revision = null;
