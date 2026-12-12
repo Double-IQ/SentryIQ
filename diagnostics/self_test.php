@@ -9,7 +9,11 @@ sentryiq_security_bootstrap();
 $root = dirname(__DIR__);
 $configFile = $root . '/sentryiq_config.php';
 $installed = is_file($configFile) && !is_link($configFile);
-$authenticated = isset($_SESSION['master_key']) && is_string($_SESSION['master_key']) && strlen($_SESSION['master_key']) === 32;
+$serverAuthenticated = isset($_SESSION['master_key']) && is_string($_SESSION['master_key']) && strlen($_SESSION['master_key']) === 32;
+$browserAuthenticated = ($_SESSION['browser_authenticated'] ?? false) === true
+    && ($_SESSION['auth_mode'] ?? '') === 'browser-vmk-proof';
+$authenticated = $serverAuthenticated || $browserAuthenticated;
+if ($installed && $browserAuthenticated) sentryiq_require_browser_auth();
 
 if ($installed && !$authenticated) {
     http_response_code(403);
@@ -424,6 +428,8 @@ $csrf = function_exists('sentryiq_csrf_token') ? sentryiq_csrf_token() : '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['diagnostic_log']) && $dataDir !== '' && is_dir($dataDir) && !is_link($dataDir)) {
     sentryiq_require_csrf();
+    if ($browserAuthenticated) sentryiq_require_browser_fresh_auth();
+    else sentryiq_require_auth();
     $raw = (string)($_POST['diagnostic_log'] ?? '');
     if (strlen($raw) > 262144) {
         http_response_code(413);
