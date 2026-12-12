@@ -197,12 +197,12 @@ function sentryiq_security_bootstrap(): void
     header('Pragma: no-cache');
     header('Expires: 0');
     header('X-Content-Type-Options: nosniff');
+    $script = basename((string)($_SERVER['SCRIPT_FILENAME'] ?? ''));
     $embeddedGalleryRoute = $script === 'gallery.php' && (string)($_GET['embedded'] ?? '') === '1';
     if ($embeddedGalleryRoute) header('X-Frame-Options: SAMEORIGIN');
     else header('X-Frame-Options: DENY');
     header('Referrer-Policy: no-referrer');
     header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()');
-    $script = basename((string)($_SERVER['SCRIPT_FILENAME'] ?? ''));
     $galleryCspRoute = in_array($script, ['gallery.php', 'gallery_secure.php', 'gallery_b2_diagnostic.php'], true);
     $b2Host = '';
     if ($galleryCspRoute && $dataDir !== '') {
