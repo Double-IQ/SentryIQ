@@ -116,7 +116,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['complete_first_run'])
         $iconCacheTarget = $directory . '/vault_icon_cache.php';
         $kdfPolicyTarget = $directory . '/VaultKdfPolicy.php';
         $secureConfig = $directory . '/sentryiq_config.php';
-        $pointerConfig = "<?php\\nreturn [\\n    'data_dir' => " . var_export($directory, true) . ",\\n    'base_url' => " . var_export($baseUrl, true) . ",\\n];\\n";
+        $pointerConfig = "<?php\nreturn [\n    'data_dir' => " . var_export($directory, true) . ",\n    'base_url' => " . var_export($baseUrl, true) . ",\n];\n";
         try {
             @unlink($engineTarget); @unlink($templateTarget); @unlink($iconCacheTarget); @unlink($kdfPolicyTarget);
             if (!@copy($sourcePrivateDir . '/vault_engine.php', $engineTarget)) throw new RuntimeException('runtime_copy_failed');
