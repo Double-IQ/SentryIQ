@@ -66,7 +66,7 @@ $csrf = sentryiq_csrf_token();
         </form>
         <div id="browser-vault-document-list"></div>
         <h3>Legacy Documents — Encrypt &amp; Migrate</h3>
-        <p>These older files are still stored in plaintext on the server. Migrate them to browser-encrypted storage, then the old server copy is securely removed from the document index and filesystem.</p>
+        <p>These older files are still stored in plaintext on the server. Migrate them to browser-encrypted storage, then the old server copy is removed from the active document index and storage path.</p>
         <div id="browser-vault-legacy-document-list"></div>
         <iframe id="browser-vault-gallery-frame" class="browser-vault-gallery-frame" title="SentryIQ Secure Gallery" hidden></iframe>
         <h3>Vault Records</h3>
