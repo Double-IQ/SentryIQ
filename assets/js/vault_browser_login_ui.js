@@ -115,7 +115,7 @@
         var binary = '';
         for (var i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
         var base64 = btoa(binary);
-        return '-----BEGIN PUBLIC KEY-----\\n' + (base64.match(/.{1,64}/g) || []).join('\\n') + '\\n-----END PUBLIC KEY-----\\n';
+        return '-----BEGIN PUBLIC KEY-----\n' + (base64.match(/.{1,64}/g) || []).join('\n') + '\n-----END PUBLIC KEY-----\n';
     }
 
     function clearRecordForm() {
