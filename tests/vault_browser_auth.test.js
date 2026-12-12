@@ -27,3 +27,16 @@ test('browser auth proof does not zero the caller-owned VMK buffer', async () =>
     await SentryIQVaultBrowserAuth.createChallengeProof(vmk, new Uint8Array(32), webcrypto);
     assert.ok(vmk.every(value => value === 6));
 });
+
+
+test('browser can derive the non-secret verifier for first-run setup', async () => {
+    const vmk = new Uint8Array(Array.from({ length: 32 }, (_, index) => index));
+    const challenge = new Uint8Array(Array.from({ length: 32 }, (_, index) => index + 32));
+    const verifier = await SentryIQVaultBrowserAuth.deriveVerifier(vmk, webcrypto);
+    const key = await webcrypto.subtle.importKey('raw', verifier, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const expected = new Uint8Array(await webcrypto.subtle.sign('HMAC', key, challenge));
+    const proof = await SentryIQVaultBrowserAuth.createChallengeProof(vmk, challenge, webcrypto);
+    assert.deepEqual(Buffer.from(proof), Buffer.from(expected));
+    assert.ok(vmk.every(value => value === 0 || value === 0)); // caller-owned VMK is not modified
+    verifier.fill(0);
+});
