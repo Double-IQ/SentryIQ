@@ -84,7 +84,11 @@
                 type: 'system_config',
                 app_username: username,
                 '2fa_email': email,
-                imap_password: ''
+                documents_root_salt: '',
+                documents_root_key_id: '',
+                imap_password: '',
+                categories: [],
+                folders: {}
             }];
             var envelope = await root.SentryIQVaultRecordsCrypto.encryptInitialVaultRecords(
                 records, vmk, passwordWrap.kdf, passwordWrap.key_wrap, recoveryWrap
