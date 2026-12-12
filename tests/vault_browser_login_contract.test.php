@@ -30,6 +30,12 @@ browserLoginContractAssert(!str_contains($browserPasskeyCode, 'pk_unwrap(') && !
 browserLoginContractAssert(str_contains($passkeyAuth, 'browser-register-options') && str_contains($passkeyAuth, "if (\$action==='browser-register')"), 'Browser passkey enrollment must use the separate proof-authenticated registration flow.');
 browserLoginContractAssert(str_contains($passkeysPage, 'sentryiq_require_browser_auth();') && str_contains($passkeysPage, 'passkey-message'), 'Passkey management must remain available under the browser-only session.');
 browserLoginContractAssert(str_contains($page, 'href="passkeys.php"') && str_contains($passkeyAuth, 'Fresh browser Vault authentication is required before passkey removal.'), 'The browser Vault must expose fresh-authenticated passkey removal.');
+$passkeyDeleteStart = strpos($passkeyAuth, "if (\$action==='delete')");
+$passkeyDeleteEnd = strpos($passkeyAuth, "if (\$action==='browser-login')", $passkeyDeleteStart === false ? 0 : $passkeyDeleteStart);
+$passkeyDeleteCode = $passkeyDeleteStart !== false && $passkeyDeleteEnd !== false
+    ? substr($passkeyAuth, $passkeyDeleteStart, $passkeyDeleteEnd - $passkeyDeleteStart)
+    : '';
+browserLoginContractAssert(str_contains($passkeyDeleteCode, 'sentryiq_require_browser_auth();') && !str_contains($passkeyDeleteCode, 'sentryiq_require_auth();'), 'Passkey removal must use the browser-proof session, not a PHP-held VMK.');
 browserLoginContractAssert(str_contains($passkeyAuth, "\$contentLength>65536") && str_contains($passkeyAuth, "0,65537"), 'Passkey assertion and registration request bodies must be size bounded.');
 browserLoginContractAssert(str_contains($passkeyAuth, '$registrationLock=pk_lock_store()') && str_contains($passkeyAuth, 'Concurrent first-time registrations'), 'First-time passkey registrations must share a stable PRF salt under the passkey-store lock.');
 browserLoginContractAssert(str_contains($login, 'createChallengeProof(masterKey, snapshot.challenge)'), 'Browser must prove VMK possession without posting the VMK.');
