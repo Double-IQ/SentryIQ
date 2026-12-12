@@ -92,7 +92,7 @@ $csrf = sentryiq_csrf_token();
         <h3>Vault Settings</h3>
         <form id="browser-vault-settings-form" autocomplete="off">
             <div class="form-group"><label for="browser-vault-settings-username">Account Username</label><input id="browser-vault-settings-username" class="input-field" maxlength="128" required></div>
-            <div class="form-group"><label for="browser-vault-settings-email">2FA Email</label><input id="browser-vault-settings-email" type="email" class="input-field" maxlength="254" required></div>
+            <div class="form-group"><label for="browser-vault-settings-email">Profile / legacy 2FA email</label><input id="browser-vault-settings-email" type="email" class="input-field" maxlength="254" required><small>Browser-only unlock codes go to the server-configured security address, not this encrypted profile field.</small></div>
             <button type="submit" class="btn btn-primary">Save Encrypted Settings</button>
         </form>
         <p><button type="button" id="browser-vault-lock" class="btn">🔒 Lock Vault</button></p>
