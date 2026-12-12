@@ -152,12 +152,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['complete_first_run'])
             if (!$pointerConfigLoaded) throw new RuntimeException('pointer_config_verification_failed');
             if (!first_run_cleanup()) throw new RuntimeException('first_run_cleanup_failed');
 
+            if (!session_regenerate_id(true)) throw new RuntimeException('setup_session_rotation_failed');
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
             $_SESSION['first_run_setup_pending'] = true;
             $_SESSION['first_run_setup_username'] = $username;
             $_SESSION['first_run_setup_email'] = $email;
             first_run_log('INSTALL_RUNTIME_READY_FOR_BROWSER_CRYPTO', ['format_version' => SENTRYIQ_VAULT_VERSION]);
             @unlink($directory . '/install_debug.log');
-            unset($_SESSION['csrf_token']);
             header('Location: vault_browser_setup.php');
             exit;
         } catch (Throwable $exception) {
