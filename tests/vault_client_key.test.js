@@ -111,3 +111,43 @@ test('browser recovery unwrap rejects wrong key and malformed recovery envelope'
     await assert.rejects(() => SentryIQVaultClientKey.unwrapRecoveryKey(fixture.envelope, 'FFFF'.repeat(16), fixture.derive));
     await assert.rejects(() => SentryIQVaultClientKey.unwrapRecoveryKey({}, 'ABCD'.repeat(16), fixture.derive), /missing or unsupported/);
 });
+
+
+test('browser creates PHP-compatible password and recovery wrappers without server-side key derivation', async () => {
+    const vmk = webcrypto.getRandomValues(new Uint8Array(32));
+    const derivedBuffers = [];
+    const derive = async (input, salt, ops, mem) => {
+        const output = createHmac('sha256', Buffer.from(salt))
+            .update(Buffer.from(input))
+            .update(Buffer.from('setup-test:' + ops + ':' + mem))
+            .digest();
+        derivedBuffers.push(output);
+        return output;
+    };
+    const passwordWrap = await SentryIQVaultClientKey.wrapVaultKey(
+        vmk, 'correct horse battery staple', derive, webcrypto
+    );
+    const recoveryKey = 'A1B2'.repeat(16);
+    const recoveryWrap = await SentryIQVaultClientKey.wrapRecoveryKey(
+        vmk, recoveryKey, derive, webcrypto
+    );
+    const envelope = {
+        kdf: passwordWrap.kdf,
+        key_wrap: passwordWrap.key_wrap,
+        recovery_wrap: recoveryWrap
+    };
+    const passwordUnwrapped = await SentryIQVaultClientKey.unwrapVaultKey(
+        envelope, 'correct horse battery staple', derive, webcrypto
+    );
+    const recoveryUnwrapped = await SentryIQVaultClientKey.unwrapRecoveryKey(
+        envelope, recoveryKey, derive, webcrypto
+    );
+    assert.deepEqual(Buffer.from(passwordUnwrapped), Buffer.from(vmk));
+    assert.deepEqual(Buffer.from(recoveryUnwrapped), Buffer.from(vmk));
+    assert.equal(passwordWrap.key_wrap.cipher, 'aes-256-gcm');
+    assert.equal(recoveryWrap.cipher, 'aes-256-gcm');
+    assert.ok(derivedBuffers.every(buffer => buffer.every(byte => byte === 0)));
+    passwordUnwrapped.fill(0);
+    recoveryUnwrapped.fill(0);
+    vmk.fill(0);
+});
