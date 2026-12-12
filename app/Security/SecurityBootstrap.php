@@ -254,13 +254,14 @@ function sentryiq_security_bootstrap(): void
         // Retire pre-cutover server-key sessions globally. Only the browser
         // unlock page and its proof endpoint may replace such a session with a
         // fresh cookie-backed browser-auth session.
-        if (in_array($script, ['vault_browser_login.php', 'vault-browser-auth.php'], true)) {
+        if (in_array($script, ['vault_browser_login.php', 'vault-browser-auth.php'], true) || $browserAuthMigration) {
             $cookieName = session_name();
             sentryiq_lock_vault();
             unset($_COOKIE[$cookieName]);
             session_id('');
             session_start();
             $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+            if ($browserAuthMigration) $_SESSION['browser_auth_migration'] = true;
         } else {
             sentryiq_lock_vault();
             http_response_code(403);
