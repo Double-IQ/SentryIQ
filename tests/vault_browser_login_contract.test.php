@@ -36,7 +36,7 @@ browserLoginContractAssert(str_contains($login, 'VaultBrowserController.unlock(k
 browserLoginContractAssert(!str_contains($login, 'master_key:'), 'Browser login must not serialize the VMK into request payloads.');
 browserLoginContractAssert(str_contains($ui, 'SentryIQVaultBrowserController.addRecord(record)'), 'Browser UI must use encrypted client CRUD.');
 browserLoginContractAssert(str_contains($ui, "BEGIN PUBLIC KEY-----\\n") && !str_contains($ui, "BEGIN PUBLIC KEY-----\\\\n"), 'Browser passkey public key must be encoded as PEM with real line breaks.');
-browserLoginContractAssert(str_contains($ui, "replace(/\\\\+/g, '-')") && str_contains($ui, "replace(/\\\\//g, '_')"), 'Browser passkey credential fields must use correct base64url alphabet conversion.');
+browserLoginContractAssert(str_contains($ui, "replace(/\\+/g, '-')") && str_contains($ui, "replace(/\\//g, '_')"), 'Browser passkey credential fields must use correct base64url alphabet conversion.');
 browserLoginContractAssert(str_contains($ui, 'SentryIQVaultBrowserController.updateRecord(id, record)'), 'Browser UI must use encrypted client edit.');
 browserLoginContractAssert(str_contains($ui, 'SentryIQVaultBrowserController.deleteRecord'), 'Browser UI must use encrypted client delete.');
 browserLoginContractAssert(str_contains($ui, 'browser-vault-record-search') && str_contains($ui, 'browser-vault-record-category-filter') && str_contains($ui, 'browser-vault-record-folder-filter'), 'Browser Vault UI must support search, category and folder filtering.');
