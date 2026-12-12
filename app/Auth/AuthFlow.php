@@ -131,6 +131,12 @@ function sentryiq_complete_browser_auth_migration(string &$vmk, string $username
     }
     if (function_exists('sodium_memzero')) sodium_memzero($vmk);
     else $vmk = str_repeat("\0", 32);
+    $copyToken = (string)($_SESSION['copy_code_token'] ?? '');
+    $dataDirectory = sentryiq_data_dir();
+    if ($dataDirectory !== '' && preg_match('/^[a-f0-9]{64}$/D', $copyToken) === 1) {
+        $tokenPath = $dataDirectory . '/token_' . $copyToken . '.json';
+        if (!is_link($tokenPath)) @unlink($tokenPath);
+    }
     log_security_event('BROWSER_AUTH_VERIFIER_MIGRATED', get_visitor_ip(), $username);
     sentryiq_lock_vault();
     header('Location: vault_browser_login.php?migration=complete', true, 302);
