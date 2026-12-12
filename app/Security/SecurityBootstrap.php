@@ -217,6 +217,19 @@ function sentryiq_security_bootstrap(): void
     header('Content-Security-Policy: ' . sentryiq_build_content_security_policy($galleryCspRoute, $b2Host, $embeddedGalleryRoute, $browserArgonRoute));
     $passkeyPath = $script === 'passkey.php' || $script === 'passkey_login.php' || $script === 'passkey_setup.php' || $script === 'passkey_auth.php';
 
+    // Existing Vaults created before browser-proof authentication need one
+    // final owner-verified legacy unlock to seed the non-VMK verifier. Keep this
+    // narrowly scoped to an explicit migration session and only while absent.
+    $browserVerifierPath = $dataDir !== '' ? $dataDir . '/vault_browser_auth_verifier.bin' : '';
+    $browserVerifierMissing = $browserVerifierPath !== '' && !is_link($browserVerifierPath) && !is_file($browserVerifierPath);
+    if ($script === 'index.php' && $browserVerifierMissing
+        && (($_GET['browser_auth_migration'] ?? '') === '1')) {
+        $_SESSION['browser_auth_migration'] = true;
+    }
+    $browserAuthMigration = $script === 'index.php'
+        && $browserVerifierMissing
+        && ($_SESSION['browser_auth_migration'] ?? false) === true;
+
     // The canonical Vault entry is browser-only. Preserve the one-time first-run
     // recovery-key display, then discard any legacy PHP-held VMK session before
     // routing the owner into browser-side unlock.
@@ -225,7 +238,7 @@ function sentryiq_security_bootstrap(): void
         $showFirstRunRecovery = (($_GET['setup'] ?? '') === 'complete')
             && isset($_SESSION['first_run_recovery_key'])
             && is_string($_SESSION['first_run_recovery_key']);
-        if (!$showFirstRunRecovery) {
+        if (!$showFirstRunRecovery && !$browserAuthMigration) {
             $hasLegacyServerKey = isset($_SESSION['master_key'])
                 && is_string($_SESSION['master_key'])
                 && strlen($_SESSION['master_key']) === 32;
