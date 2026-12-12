@@ -59,7 +59,7 @@
         for (var offset = 0; offset < bytes.length; offset += 0x8000) {
             binary += String.fromCharCode.apply(null, bytes.subarray(offset, offset + 0x8000));
         }
-        return btoa(binary).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+        return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
     }
 
     async function wrapVaultKey(vaultMasterKey, prfOutput, salt, credentialId, cryptoProvider) {
