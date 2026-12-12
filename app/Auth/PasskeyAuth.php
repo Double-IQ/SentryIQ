@@ -222,6 +222,9 @@ try {
     $raw=file_get_contents('php://input',false,null,0,65537); if (!is_string($raw)||strlen($raw)>65536) throw new RuntimeException('Passkey request is too large.');
     $request=json_decode($raw,true,32,JSON_THROW_ON_ERROR); if (!is_array($request)) throw new RuntimeException('Invalid passkey request.');
     $action=(string)($request['action']??'');
+    if (in_array($action,['register','login'],true)) {
+        throw new RuntimeException('Server-side passkey VMK handling is disabled. Use browser-only passkey unlock and enrollment.');
+    }
     // Serialize every passkey-store read/modify/write operation with Gallery's
     // signature-counter updates. Reload only after acquiring the shared lock.
     $passkeyStoreLock = null;
