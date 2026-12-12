@@ -137,6 +137,7 @@
             var result = await request('PUT', { revision: revision, envelope: replacement }, csrfToken());
             envelope = replacement;
             revision = result.revision;
+            wipePlaintext(records);
             records = safeRecords;
             emit('saved', { count: records.length, revision: revision });
             return getRecords();
@@ -149,6 +150,7 @@
             throw error;
         } finally {
             key.fill(0);
+            if (records !== safeRecords) wipePlaintext(safeRecords);
             busy = false;
         }
     }
