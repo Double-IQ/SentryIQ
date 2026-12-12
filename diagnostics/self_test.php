@@ -364,7 +364,7 @@ $browserTests = [
         ['tag'=>'script','prefix'=>'assets/js/vault_browser_login_ui.js'],
         ['tag'=>'img','value'=>'assets/images/sentryiq-logo-wide.webp'],
     ]],
-    ['type' => 'page', 'label' => 'documents.php', 'url' => '../documents.php', 'expectedContentType' => 'text/html', 'requiredHtmlRefs' => [
+    ['type' => 'page', 'label' => 'documents.php', 'url' => '../documents.php', 'expectedFinalPath' => '../vault_browser_login.php', 'expectedContentType' => 'text/html', 'requiredHtmlRefs' => [
         ['tag'=>'link','value'=>'assets/css/sentryiq.css'],
         ['tag'=>'img','value'=>'assets/images/sentryiq-logo-wide.webp'],
     ]],
@@ -372,11 +372,11 @@ $browserTests = [
         ['tag'=>'link','value'=>'assets/css/sentryiq.css'],
         ['tag'=>'img','value'=>'assets/images/sentryiq-logo-wide.webp'],
     ]],
-    ['type' => 'page', 'label' => 'passkey_setup.php', 'url' => '../passkey_setup.php?add=1', 'expectedContentType' => 'text/html', 'requiredHtmlRefs' => [
+    ['type' => 'page', 'label' => 'passkey_setup.php', 'url' => '../passkey_setup.php?add=1', 'expectedFinalPath' => '../vault_browser_login.php', 'expectedContentType' => 'text/html', 'requiredHtmlRefs' => [
         ['tag'=>'link','value'=>'assets/css/sentryiq.css'],
         ['tag'=>'img','value'=>'assets/images/sentryiq-logo-wide.webp'],
     ]],
-    ['type' => 'page', 'label' => 'passkey_login.php', 'url' => '../passkey_login.php', 'expectedContentType' => 'text/html', 'requiredHtmlRefs' => [['tag'=>'link','value'=>'assets/css/sentryiq.css'],['tag'=>'img','value'=>'assets/images/sentryiq-logo-wide.webp']]],
+    ['type' => 'page', 'label' => 'passkey_login.php', 'url' => '../passkey_login.php', 'expectedFinalPath' => '../vault_browser_login.php', 'expectedContentType' => 'text/html', 'requiredHtmlRefs' => [['tag'=>'link','value'=>'assets/css/sentryiq.css'],['tag'=>'img','value'=>'assets/images/sentryiq-logo-wide.webp']]],
     ['type' => 'page', 'label' => 'passkeys.php', 'url' => '../passkeys.php', 'expectedContentType' => 'text/html', 'requiredHtmlRefs' => [
         ['tag'=>'link','value'=>'assets/css/sentryiq.css'],
         ['tag'=>'img','value'=>'assets/images/sentryiq-logo-wide.webp'],
@@ -398,7 +398,7 @@ $browserTests = [
     ['type' => 'data', 'label' => 'vault-browser-auth challenge', 'url' => '../api/vault-browser-auth.php?action=challenge', 'expectedContentType' => 'application/json'],
     ['type' => 'data', 'label' => 'Vault ciphertext envelope', 'url' => '../api/vault-envelope.php', 'expectedContentType' => 'application/json'],
     ['type' => 'data', 'label' => 'Encrypted Documents index', 'url' => '../api/documents-ciphertext.php', 'expectedContentType' => 'application/json'],
-    ['type' => 'data', 'label' => 'Legacy Documents migration index', 'url' => '../api/documents-legacy.php', 'expectedContentType' => 'application/json'],
+    ['type' => 'data', 'label' => 'Legacy Documents migration index', 'url' => '../api/documents-legacy.php?action=list', 'expectedContentType' => 'application/json'],
     ['type' => 'page', 'label' => 'security-features.php', 'url' => '../security-features.php', 'expectedContentType' => 'text/html', 'requiredHtmlRefs' => [
         ['tag'=>'link','value'=>'assets/css/sentryiq.css'],
     ]],
