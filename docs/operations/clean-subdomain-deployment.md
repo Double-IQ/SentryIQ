@@ -53,6 +53,7 @@ Fresh configuration only:
 - Canonical `base_url`: `https://sentryiq.bichet.co.za`.
 - Protected `data_dir`: verified absolute path outside document root.
 - Fresh administrator identity and 2FA destination.
+- The trusted PHP runtime must define a valid `TWO_FA_EMAIL` destination for browser-only Vault 2FA. The browser cannot select or override this recipient; the encrypted profile email is not used as an authentication destination.
 - Fresh vault master password and newly generated recovery key, stored offline by the owner.
 - Fresh B2 credentials/configuration only if the new Gallery is enabled. Use a private bucket and a least-privilege application key; keep backup credentials separate.
 - Do not reuse, copy, or commit old installation secrets, passkeys, cookies, session files, or runtime configuration.
