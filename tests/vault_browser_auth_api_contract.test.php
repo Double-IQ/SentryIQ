@@ -27,6 +27,7 @@ browserAuthContractAssert(str_contains($auth, "unset(\$_SESSION['browser_authent
 browserAuthContractAssert(str_contains($auth, '$_SESSION[\'browser_authenticated\'] = true'), 'Successful browser auth must establish a browser-only session marker.');
 browserAuthContractAssert(str_contains($auth, 'unset($_SESSION[\'master_key\']'), 'Browser-only authentication must not retain the VMK in the PHP session.');
 browserAuthContractAssert(str_contains($bootstrap, 'function sentryiq_require_browser_auth'), 'Ciphertext routes need a separate browser proof auth gate.');
+browserAuthContractAssert(str_contains($bootstrap, 'function sentryiq_require_browser_fresh_auth'), 'Sensitive operational actions need a fresh browser-proof authentication gate.');
 $browserGateStart = strpos($bootstrap, 'function sentryiq_require_browser_auth');
 $browserGateEnd = strpos($bootstrap, 'function sentryiq_require_auth', $browserGateStart === false ? 0 : $browserGateStart);
 $browserGate = $browserGateStart !== false && $browserGateEnd !== false
