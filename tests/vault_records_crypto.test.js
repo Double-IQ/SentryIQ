@@ -93,3 +93,23 @@ test('rejects invalid AAD, KDF policy, non-canonical Base64 and non-array payloa
     const objectPayload = await makeEnvelope({ not: 'an array' }, vmk);
     await assert.rejects(() => SentryIQVaultRecordsCrypto.decryptVaultRecords(objectPayload, vmk), /payload_not_array/);
 });
+
+
+test('browser creates the initial Vault v3 envelope entirely from client-held key material', async () => {
+    const vmk = crypto.getRandomValues(new Uint8Array(32));
+    const records = [{ id: 'sys_config_node', type: 'system_config', app_username: 'owner', '2fa_email': 'owner@example.com', imap_password: '' }];
+    const kdf = {
+        name: 'argon2id13',
+        opslimit: 3,
+        memlimit: 32 * 1024 * 1024,
+        salt: b64(crypto.getRandomValues(new Uint8Array(16)))
+    };
+    const keyWrap = { version: 1, cipher: 'aes-256-gcm', aad: 'U2VudHJ5SVEgVk1LIHBhc3N3b3JkIHdyYXAgdjE=', nonce: b64(new Uint8Array(12)), tag: b64(new Uint8Array(16)), ciphertext: b64(new Uint8Array(32)) };
+    const recoveryWrap = { version: 1, cipher: 'aes-256-gcm', kdf, aad: 'U2VudHJ5SVEgVk1LIHJlY292ZXJ5IHdyYXAgdjE=', nonce: b64(new Uint8Array(12)), tag: b64(new Uint8Array(16)), ciphertext: b64(new Uint8Array(32)) };
+    const envelope = await SentryIQVaultRecordsCrypto.encryptInitialVaultRecords(records, vmk, kdf, keyWrap, recoveryWrap);
+    assert.equal(envelope.version, 3);
+    assert.deepEqual(envelope.key_wrap, keyWrap);
+    assert.deepEqual(envelope.recovery_wrap, recoveryWrap);
+    assert.deepEqual(await SentryIQVaultRecordsCrypto.decryptVaultRecords(envelope, vmk), records);
+    vmk.fill(0);
+});
