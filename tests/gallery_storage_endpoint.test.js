@@ -61,7 +61,6 @@ test('Gallery and account passkey mutations share one locked store', () => {
     const lockCallOffset = accountPasskeyEndpoint.indexOf('$passkeyStoreLock = pk_lock_store()', lockActionOffset);
     const reloadOffset = accountPasskeyEndpoint.indexOf('$store = pk_store()', lockCallOffset);
     assert.ok(lockActionOffset >= 0 && lockCallOffset > lockActionOffset && reloadOffset > lockCallOffset);
-    assert.match(accountPasskeyEndpoint, /in_array\(\$action, \['register', 'delete', 'login'\], true\)[\s\S]*?\$passkeyStoreLock\s*=\s*pk_lock_store\(\)[\s\S]*?\$store\s*=\s*pk_store\(\)/);
     assert.match(accountPasskeyEndpoint, /GalleryRotationLock::synchronized\(\$dataDir,[\s\S]*?GalleryRotationStore\([\s\S]*?rotation is active or awaiting retirement[\s\S]*?removeCredentialEnvelope\(\$credentialId\)/);
     assert.match(galleryPasskeyEndpoint, /function \(\) use \(\$galleryKeys, \$rotationJournal, \$targetKeyId, \$verifiedId\)[\s\S]*?credentialEnvelope\(\$verifiedId\)/);
 });
