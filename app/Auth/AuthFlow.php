@@ -117,6 +117,32 @@ function sentryiq_safe_vault_unlock(string $password): array|false
     return is_array($unlocked) ? $unlocked : false;
 }
 
+function sentryiq_complete_browser_auth_migration(string &$vmk, string $username): never
+{
+    // This is the one-time compatibility bridge for Vaults created before the
+    // browser-auth verifier existed. The owner has already unlocked the real
+    // VMK and completed the existing email second factor. Persist only its
+    // domain-separated verifier, then destroy the legacy PHP session.
+    if (strlen($vmk) !== 32 || !vault_browser_auth_ensure_verifier($vmk)) {
+        if (function_exists('sodium_memzero')) sodium_memzero($vmk);
+        sentryiq_lock_vault();
+        http_response_code(503);
+        exit('Browser authentication migration could not be completed. Contact the administrator.');
+    }
+    if (function_exists('sodium_memzero')) sodium_memzero($vmk);
+    else $vmk = str_repeat("\0", 32);
+    $copyToken = (string)($_SESSION['copy_code_token'] ?? '');
+    $dataDirectory = sentryiq_data_dir();
+    if ($dataDirectory !== '' && preg_match('/^[a-f0-9]{64}$/D', $copyToken) === 1) {
+        $tokenPath = $dataDirectory . '/token_' . $copyToken . '.json';
+        if (!is_link($tokenPath)) @unlink($tokenPath);
+    }
+    log_security_event('BROWSER_AUTH_VERIFIER_MIGRATED', get_visitor_ip(), $username);
+    sentryiq_lock_vault();
+    header('Location: vault_browser_login.php?migration=complete', true, 302);
+    exit;
+}
+
 function sentryiq_get_system_config(array $records): array
 {
     foreach ($records as $entry) {
@@ -156,6 +182,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['recovery_login'])) {
                 $system = sentryiq_get_system_config($records);
                 $username = trim((string)($system['app_username'] ?? 'unknown')) ?: 'unknown';
                 sentryiq_throttle_clear('recovery', $ip);
+                if (($_SESSION['browser_auth_migration'] ?? false) === true) {
+                    sentryiq_complete_browser_auth_migration($vmk, $username);
+                }
                 sentryiq_mark_authenticated($vmk, $username);
                 log_security_event('SUCCESSFUL_VAULT_RECOVERY', $ip, $username, ['stage'=>'recovery_key']);
                 header('Location: welcome.php');
@@ -260,6 +289,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login_step_2'])) {
         if ($code !== false && $expected !== '' && hash_equals($expected, $code)) {
             $key = (string)$_SESSION['pending_key'];
             sentryiq_throttle_clear('2fa', $ip);
+            if (($_SESSION['browser_auth_migration'] ?? false) === true) {
+                sentryiq_complete_browser_auth_migration($key, $username);
+            }
             sentryiq_mark_authenticated($key, $username);
             log_security_event('SUCCESSFUL_VAULT_LOGIN', $ip, $username, ['stage'=>'2fa']);
             header('Location: welcome.php');

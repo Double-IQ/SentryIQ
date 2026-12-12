@@ -9,6 +9,11 @@ function sessionExpiryCheck(bool $condition, string $message): void
     if (!$condition) throw new RuntimeException($message);
 }
 
+$defaultCsp = sentryiq_build_content_security_policy(false);
+$browserArgonCsp = sentryiq_build_content_security_policy(false, '', false, true);
+sessionExpiryCheck(!str_contains($defaultCsp, 'wasm-unsafe-eval'), 'WASM execution permission must remain disabled on ordinary pages.');
+sessionExpiryCheck(str_contains($browserArgonCsp, 'wasm-unsafe-eval') && !str_contains($browserArgonCsp, 'unsafe-inline'), 'Browser Argon2 login may allow local WASM without enabling inline scripts.');
+
 $now = 100000;
 $key = str_repeat('k', 32);
 $active = [
@@ -19,6 +24,36 @@ $active = [
 sessionExpiryCheck(
     !sentryiq_authenticated_session_expired($active, $now),
     'An active session inside both limits should remain valid.'
+);
+
+$browserActive = [
+    'browser_authenticated' => true,
+    'auth_mode' => 'browser-vmk-proof',
+    'authenticated_at' => $now - 3600,
+    'last_activity' => $now - 30,
+];
+sessionExpiryCheck(
+    !sentryiq_authenticated_session_expired($browserActive, $now),
+    'Proof-authenticated browser sessions inside both limits should remain valid.'
+);
+$browserIdleExpired = $browserActive;
+$browserIdleExpired['last_activity'] = $now - SENTRYIQ_IDLE_TIMEOUT - 1;
+sessionExpiryCheck(
+    sentryiq_authenticated_session_expired($browserIdleExpired, $now),
+    'Proof-authenticated browser sessions must obey the idle timeout.'
+);
+$browserAbsoluteExpired = $browserActive;
+$browserAbsoluteExpired['authenticated_at'] = $now - SENTRYIQ_ABSOLUTE_SESSION_TIMEOUT - 1;
+$browserAbsoluteExpired['last_activity'] = $now - 1;
+sessionExpiryCheck(
+    sentryiq_authenticated_session_expired($browserAbsoluteExpired, $now),
+    'Proof-authenticated browser sessions must obey the absolute timeout.'
+);
+$invalidBrowserMode = $browserActive;
+$invalidBrowserMode['auth_mode'] = 'untrusted';
+sessionExpiryCheck(
+    !sentryiq_authenticated_session_expired($invalidBrowserMode, $now),
+    'An unrecognized browser auth mode must not be treated as an authenticated session.'
 );
 
 $idleExpired = $active;

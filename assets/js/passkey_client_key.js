@@ -53,5 +53,56 @@
         return vaultKey;
     }
 
-    root.SentryIQPasskeyClientKey = Object.freeze({ unwrapVaultKey: unwrapVaultKey });
+    function encodeBase64Url(value) {
+        var bytes = value instanceof Uint8Array ? value : new Uint8Array(value);
+        var binary = '';
+        for (var offset = 0; offset < bytes.length; offset += 0x8000) {
+            binary += String.fromCharCode.apply(null, bytes.subarray(offset, offset + 0x8000));
+        }
+        return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+    }
+
+    async function wrapVaultKey(vaultMasterKey, prfOutput, salt, credentialId, cryptoProvider) {
+        var cryptoApi = cryptoProvider || (root.crypto && root.crypto.subtle ? root.crypto : null);
+        if (!cryptoApi || !cryptoApi.subtle) throw new Error('Web Crypto is unavailable.');
+        var vmk = vaultMasterKey instanceof Uint8Array ? new Uint8Array(vaultMasterKey) : new Uint8Array(vaultMasterKey || []);
+        var prf = prfOutput instanceof Uint8Array ? new Uint8Array(prfOutput) : new Uint8Array(prfOutput || []);
+        var saltBytes = salt instanceof Uint8Array ? new Uint8Array(salt) : decodeBase64Url(salt, 32);
+        if (vmk.length !== 32 || prf.length !== 32 || saltBytes.length !== 32) {
+            vmk.fill(0); prf.fill(0); saltBytes.fill(0);
+            throw new TypeError('Vault VMK, passkey PRF and salt must each be 32 bytes.');
+        }
+        if (typeof credentialId !== 'string' || credentialId.length < 16 || credentialId.length > 2048) {
+            vmk.fill(0); prf.fill(0); saltBytes.fill(0);
+            throw new TypeError('Invalid passkey credential identifier.');
+        }
+        try {
+            var keyMaterial = await cryptoApi.subtle.importKey('raw', prf, 'HKDF', false, ['deriveKey']);
+            var wrappingKey = await cryptoApi.subtle.deriveKey(
+                { name: 'HKDF', hash: 'SHA-256', salt: saltBytes, info: new TextEncoder().encode(INFO) },
+                keyMaterial,
+                { name: 'AES-GCM', length: 256 },
+                false,
+                ['encrypt']
+            );
+            var nonce = cryptoApi.getRandomValues(new Uint8Array(12));
+            var combined = new Uint8Array(await cryptoApi.subtle.encrypt(
+                { name: 'AES-GCM', iv: nonce, additionalData: new TextEncoder().encode(credentialId), tagLength: 128 },
+                wrappingKey,
+                vmk
+            ));
+            if (combined.length !== 48) throw new Error('Passkey VMK wrapper output has an invalid length.');
+            return {
+                nonce: encodeBase64Url(nonce),
+                ciphertext: encodeBase64Url(combined.slice(0, 32)),
+                tag: encodeBase64Url(combined.slice(32))
+            };
+        } finally {
+            vmk.fill(0);
+            prf.fill(0);
+            saltBytes.fill(0);
+        }
+    }
+
+    root.SentryIQPasskeyClientKey = Object.freeze({ unwrapVaultKey: unwrapVaultKey, wrapVaultKey: wrapVaultKey });
 }(typeof window !== 'undefined' ? window : globalThis));

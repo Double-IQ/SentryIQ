@@ -39,6 +39,13 @@ jobs:
           node --check assets/js/passkey_client_key.js
           node --check assets/js/vault_client_key.js
           node --check assets/js/vault_key_session.js
+          node --check assets/js/vault_browser_auth.js
+          node --check assets/js/vault_browser_setup.js
+          node --check assets/js/vault_browser_login.js
+          node --check assets/js/vault_browser_login_ui.js
+          node --check tests/vault_browser_auth.test.js
+          node --check assets/js/vault_browser_controller.js
+          node --check tests/vault_browser_controller.test.js
           node --check assets/js/vault_argon2id_adapter.js
           node --check assets/js/vault_records_crypto.js
           node --check tests/vault_records_crypto.test.js
@@ -51,7 +58,10 @@ jobs:
           node --check assets/js/welcome.js
           node --check assets/js/documents.js
           node --check assets/js/documents_crypto.js
+          node --check assets/js/documents_ciphertext_client.js
+          node --check assets/js/documents_browser_ui.js
           node --check tests/documents_crypto.test.js
+          node --check tests/documents_ciphertext_client.test.js
           node --check assets/js/vault_page.js
           node --check assets/js/vault_page_init.js
           node --check assets/js/vault_dashboard.js
@@ -73,7 +83,7 @@ jobs:
           node --check tests/gallery_storage_endpoint.test.js
 
       - name: Test browser-side Gallery security and recovery
-        run: node --test tests/passkey_client_key.test.js tests/vault_key_session.test.js tests/vault_client_key.test.js tests/vault_argon2id_adapter.test.js tests/vault_argon2id_interop.test.js tests/vault_records_crypto.test.js tests/documents_crypto.test.js tests/gallery_crypto.test.js tests/gallery_session_guard.test.js tests/gallery_csp.test.js tests/gallery_memory.test.js tests/gallery_upload_boundary.test.js tests/gallery_device_management.test.js tests/gallery_recovery_flow.test.js tests/gallery_rotation_ui.test.js tests/gallery_rotation_flow.test.js tests/gallery_storage_endpoint.test.js
+        run: node --test tests/vault_browser_auth.test.js tests/vault_browser_controller.test.js tests/documents_ciphertext_client.test.js tests/passkey_client_key.test.js tests/vault_key_session.test.js tests/vault_client_key.test.js tests/vault_argon2id_adapter.test.js tests/vault_argon2id_interop.test.js tests/vault_records_crypto.test.js tests/documents_crypto.test.js tests/gallery_crypto.test.js tests/gallery_session_guard.test.js tests/gallery_csp.test.js tests/gallery_memory.test.js tests/gallery_upload_boundary.test.js tests/gallery_device_management.test.js tests/gallery_recovery_flow.test.js tests/gallery_rotation_ui.test.js tests/gallery_rotation_flow.test.js tests/gallery_storage_endpoint.test.js
 
       - name: Set up PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
@@ -109,6 +119,12 @@ jobs:
       - name: Test persistent Gallery keyring storage
         run: php tests/gallery_key_store_v2.test.php
 
+      - name: Test Gallery Vault-key wrapper store
+        run: php tests/gallery_vault_key_wrap_store.test.php
+
+      - name: Test Gallery Vault-key auto-unlock contract
+        run: php tests/gallery_vault_wrap_api_contract.test.php
+
       - name: Test shared Gallery rotation lock
         run: php tests/gallery_rotation_lock.test.php
 
@@ -121,11 +137,29 @@ jobs:
       - name: Test encrypted Documents envelope validation
         run: php tests/encrypted_document_envelope.test.php
 
+      - name: Test encrypted Documents ciphertext-only API contract
+        run: php tests/documents_ciphertext_api_contract.test.php
+
+      - name: Test browser encrypted Documents UI contract
+        run: php tests/documents_browser_ui_contract.test.php
+
+      - name: Test legacy Documents browser migration contract
+        run: php tests/documents_legacy_migration_contract.test.php
+
       - name: Test ciphertext-only Vault envelope storage and revision checks
         run: php tests/vault_ciphertext_envelope_store.test.php
 
       - name: Test serialized Vault record transactions and stale snapshots
         run: php tests/vault_record_transaction.test.php
+
+      - name: Test browser Vault authentication verifier and challenge proofs
+        run: php tests/vault_browser_auth_verifier.test.php
+
+      - name: Test browser Vault authentication API and session contract
+        run: php tests/vault_browser_auth_api_contract.test.php
+
+      - name: Test browser Vault login and client CRUD contract
+        run: php tests/vault_browser_login_contract.test.php
 
       - name: Test document upload display-name bounds
         run: php tests/document_original_name.test.php
@@ -153,6 +187,9 @@ jobs:
 
       - name: Test bounded first-run setup input handling
         run: php tests/first_run_input.test.php
+
+      - name: Test browser-only first-run Vault initialization
+        run: php tests/browser_first_run_setup_contract.test.php
 
       - name: Test vault icon SSRF protections
         run: php tests/vault_icon_ssrf.test.php

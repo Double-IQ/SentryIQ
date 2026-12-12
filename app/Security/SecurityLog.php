@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/security_bootstrap.php';
 sentryiq_security_bootstrap();
-sentryiq_require_auth();
+sentryiq_require_browser_auth();
 
 $dataDir = sentryiq_data_dir();
 if ($dataDir === '' || !is_file($dataDir . '/vault_engine.php') || is_link($dataDir . '/vault_engine.php')) {

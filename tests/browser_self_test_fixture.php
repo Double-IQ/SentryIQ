@@ -77,13 +77,9 @@ $records = [[
 if (!vault_initialize($password, $records)) {
     throw new RuntimeException('Unable to initialize isolated test vault.');
 }
-$unlocked = vault_unlock($password);
-if (!is_array($unlocked) || !isset($unlocked['key']) || strlen((string)$unlocked['key']) !== 32) {
-    throw new RuntimeException('Unable to unlock isolated test vault.');
-}
-
 $now = time();
-$session = 'master_key|s:32:"' . $unlocked['key'] . '";'
+$session = 'browser_authenticated|b:1;'
+    . 'auth_mode|s:17:"browser-vmk-proof";'
     . 'authenticated_at|i:' . $now . ';'
     . 'last_activity|i:' . $now . ';'
     . 'app_username|s:15:"ci-browser-test";'

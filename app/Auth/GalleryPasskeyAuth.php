@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/security_bootstrap.php';
 sentryiq_security_bootstrap();
-sentryiq_require_auth();
+sentryiq_require_browser_auth();
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, private');
 header('X-Content-Type-Options: nosniff');
@@ -13,6 +13,7 @@ require_once dirname(__DIR__, 2) . '/cloud/Gallery/Storage/GalleryKeyStore.php';
 require_once dirname(__DIR__, 2) . '/cloud/Gallery/Storage/GalleryRotationLock.php';
 require_once dirname(__DIR__, 2) . '/cloud/Gallery/Storage/GalleryRotationStore.php';
 require_once dirname(__DIR__, 2) . '/cloud/Gallery/Storage/GalleryObjectStore.php';
+require_once dirname(__DIR__, 2) . '/cloud/Gallery/Storage/GalleryVaultKeyWrapStore.php';
 
 use SentryIQCloud\Gallery\Storage\GalleryKeyStore;
 use SentryIQCloud\Gallery\Storage\GalleryRotationLock;
@@ -228,8 +229,13 @@ try {
     $passkeyPath = $dataDirectory . '/passkeys.json';
     $galleryKeys = new GalleryKeyStore($dataDirectory . '/gallery_keys.json');
     $galleryObjects = new GalleryObjectStore($dataDirectory . '/gallery_objects.json');
+    $galleryVaultWrap = new GalleryVaultKeyWrapStore($dataDirectory . '/gallery_vault_rootkey_wrap.json');
     $rotationJournal = new GalleryRotationStore($dataDirectory . '/gallery_rotation.json');
     $origin = gallery_passkey_origin();
+
+    if ($_SERVER['REQUEST_METHOD'] === 'GET' && (string)($_GET['action'] ?? '') === 'vault-wrap') {
+        gallery_passkey_json(['status' => 'ok', 'envelope' => $galleryVaultWrap->read()]);
+    }
 
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && (string)($_GET['action'] ?? '') === 'recovery-envelope') {
         if (!$galleryKeys->isInitialized()) gallery_passkey_json(['status' => 'error', 'message' => 'Secure Gallery has not been initialized.'], 404);
@@ -339,6 +345,13 @@ try {
     gallery_passkey_csrf($request);
 
     $action = (string)($request['action'] ?? '');
+    if ($action === 'save-vault-wrap') {
+        sentryiq_require_browser_fresh_auth();
+        $envelope = $request['envelope'] ?? null;
+        if (!is_array($envelope)) throw new RuntimeException('Gallery Vault-key wrapper is missing.');
+        $galleryVaultWrap->write($envelope);
+        gallery_passkey_json(['status' => 'ok', 'stored' => true]);
+    }
     if ($action === 'verify') {
         if (array_key_exists('prf', $request) || array_key_exists('prf_output', $request)) {
             throw new RuntimeException('PRF output must remain in the browser.');

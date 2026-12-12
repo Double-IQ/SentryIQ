@@ -128,6 +128,64 @@
         return verifyPasskey(options);
     }
 
+    async function unlockWithVaultKey(vaultMasterKey) {
+        lock();
+        const generation = sessionGeneration;
+        const vmk = vaultMasterKey instanceof Uint8Array ? new Uint8Array(vaultMasterKey) : new Uint8Array(vaultMasterKey || []);
+        if (vmk.byteLength !== 32) {
+            vmk.fill(0);
+            throw new Error('SentryIQ Vault Master Key must be 32 bytes to unlock Gallery.');
+        }
+        let rootKey = null;
+        let unlocked = null;
+        try {
+            const wrapResponse = await fetch('gallery_passkey.php?action=vault-wrap', {
+                method: 'GET', credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }
+            });
+            const wrapPayload = await readJson(wrapResponse);
+            if (!wrapPayload.envelope) throw new Error('Gallery has not yet been linked to the SentryIQ Vault. Unlock Gallery once with a passkey and link its key.');
+            const identityResponse = await fetch('gallery_passkey.php?action=recovery-envelope', {
+                method: 'GET', credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }
+            });
+            const identityPayload = await readJson(identityResponse);
+            const identity = identityPayload.identity;
+            if (!identity || !identity.publicKey) throw new Error('Gallery encryption identity is unavailable.');
+            rootKey = await cryptoApi().unwrapRootKeyFromVault(wrapPayload.envelope, vmk);
+            trackSecret(rootKey);
+            assertSessionGeneration(generation, { rootKey: rootKey });
+            if (identity.keyring) {
+                unlocked = await cryptoApi().unlockKeyringWithRoot(identity.keyring, rootKey);
+                assertSessionGeneration(generation, { rootKey: rootKey, privateKeys: unlocked.privateKeys });
+                unlockedPrivateKeys = unlocked.privateKeys || null;
+                unlockedPublicKeys = unlocked.publicKeys || null;
+                activeKeyId = unlocked.activeKeyId || null;
+                legacyKeyId = unlocked.legacyKeyId || null;
+                unlockedPrivateKey = activeKeyId && unlockedPrivateKeys ? unlockedPrivateKeys[activeKeyId] : null;
+                unlockedPublicKey = activeKeyId && unlockedPublicKeys ? unlockedPublicKeys[activeKeyId] : identity.publicKey;
+            } else {
+                unlockedPrivateKey = await cryptoApi().decryptPrivateKey(identity.privateKeyEnvelope, rootKey);
+                assertSessionGeneration(generation, { rootKey: rootKey, privateKey: unlockedPrivateKey });
+                unlockedPrivateKeys = null;
+                unlockedPublicKeys = null;
+                activeKeyId = null;
+                legacyKeyId = null;
+                unlockedPublicKey = identity.publicKey;
+            }
+            unlockedRootKey = rootKey;
+            recoveryIdentity = identity;
+            if (typeof root.dispatchEvent === 'function' && typeof root.CustomEvent === 'function') {
+                root.dispatchEvent(new root.CustomEvent('sentryiq-gallery-vault-unlocked'));
+            }
+            return { status: 'unlocked-vault' };
+        } catch (error) {
+            if (rootKey) clearSecret(rootKey);
+            lock();
+            throw error;
+        } finally {
+            vmk.fill(0);
+        }
+    }
+
     async function unlock() {
         lock();
         const generation = sessionGeneration;
@@ -670,6 +728,41 @@
         }
     }
 
+    function getRootKeyCopy() {
+        if (!(unlockedRootKey instanceof Uint8Array) || unlockedRootKey.length !== 32) {
+            throw new Error('Gallery root key is not currently unlocked.');
+        }
+        return new Uint8Array(unlockedRootKey);
+    }
+
+    async function linkToVaultKey(vaultMasterKey) {
+        const generation = sessionGeneration;
+        const rootKey = getRootKeyCopy();
+        const vmk = vaultMasterKey instanceof Uint8Array ? new Uint8Array(vaultMasterKey) : new Uint8Array(vaultMasterKey || []);
+        if (vmk.length !== 32) {
+            rootKey.fill(0);
+            vmk.fill(0);
+            throw new Error('Vault Master Key must be 32 bytes to link Gallery.');
+        }
+        try {
+            const envelope = await cryptoApi().wrapRootKeyForVault(rootKey, vmk);
+            assertSessionGeneration(generation, { rootKey: rootKey });
+            const response = await fetch('gallery_passkey.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({ action: 'save-vault-wrap', csrf_token: csrfToken(), envelope: envelope })
+            });
+            await readJson(response);
+            assertSessionGeneration(generation, { rootKey: rootKey });
+            return { status: 'linked' };
+        } finally {
+            clearSecret(rootKey);
+            clearSecret(vmk);
+        }
+    }
+
     function lock() {
         sessionGeneration++;
         Array.from(transientSecrets).forEach(clearSecret);
@@ -697,8 +790,41 @@
         recoveryIdentity = null;
     }
 
+    // A SentryIQ Vault lock is authoritative for the page: Gallery keeps its own
+    // independent encrypted root/keyring, but must not remain unlocked afterward.
+    if (root.SentryIQVaultKeySession && typeof root.SentryIQVaultKeySession.subscribe === 'function') {
+        root.SentryIQVaultKeySession.subscribe(function (state) {
+            if (state && state.state === 'locked') lock();
+        });
+    }
+
+    // The browser Vault shell embeds Gallery in the same origin and sends the
+    // VMK only to that child page's memory. It is never posted to PHP.
+    if (root.addEventListener && root.parent && root.parent !== root) {
+        root.addEventListener('message', function (event) {
+            if (event.source !== root.parent || event.origin !== root.location.origin || !event.data) return;
+            if (event.data.type === 'sentryiq-vault-key-lock') {
+                if (root.SentryIQVaultKeySession) root.SentryIQVaultKeySession.lock('parent-vault-lock');
+                lock();
+                return;
+            }
+            if (event.data.type !== 'sentryiq-vault-key-unlock' || !Array.isArray(event.data.key) || event.data.key.length !== 32
+                || event.data.key.some(function (byte) { return !Number.isInteger(byte) || byte < 0 || byte > 255; })) return;
+            const vmk = new Uint8Array(event.data.key);
+            event.data.key.fill(0);
+            if (root.SentryIQVaultKeySession) root.SentryIQVaultKeySession.unlock(vmk);
+            unlockWithVaultKey(vmk).catch(function (error) {
+                const status = root.document && root.document.getElementById('secure-gallery-unlock-status');
+                if (status) status.textContent = error && error.message ? error.message : 'Gallery did not unlock from the Sentry Vault session.';
+            }).finally(function () { vmk.fill(0); });
+        });
+    }
+
     root.SentryIQSecureGallery = Object.freeze({
         unlock: unlock,
+        unlockWithVaultKey: unlockWithVaultKey,
+        getRootKeyCopy: getRootKeyCopy,
+        linkToVaultKey: linkToVaultKey,
         prepareIdentity: prepareIdentity,
         completeIdentitySetup: completeIdentitySetup,
         unlockWithRecovery: unlockWithRecovery,

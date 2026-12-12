@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/security_bootstrap.php';
 sentryiq_security_bootstrap();
-sentryiq_require_auth();
+sentryiq_require_browser_auth();
 
 $username = trim((string)($_SESSION['app_username'] ?? ''));
 if ($username === '') {

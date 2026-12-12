@@ -169,5 +169,27 @@
         }
     }
 
-    root.SentryIQDocumentsCrypto = Object.freeze({ encrypt: encrypt, decrypt: decrypt });
+    async function deriveRootKeyFromVaultVmk(vaultMasterKey, rootSalt, rootKeyId) {
+        const vmk = asBytes(vaultMasterKey, 'Vault Master Key');
+        const salt = asBytes(rootSalt, 'Documents root salt');
+        if (vmk.byteLength !== 32 || salt.byteLength !== 32) throw new Error('Vault Master Key and Documents root salt must be 32 bytes.');
+        if (typeof rootKeyId !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(rootKeyId)) throw new Error('Invalid Documents root-key identifier.');
+        const vmkCopy = new Uint8Array(vmk);
+        const saltCopy = new Uint8Array(salt);
+        try {
+            const material = await subtle().importKey('raw', vmkCopy, 'HKDF', false, ['deriveBits']);
+            const derived = await subtle().deriveBits({
+                name: 'HKDF',
+                hash: 'SHA-256',
+                salt: saltCopy,
+                info: encoder.encode('SentryIQ Documents root key v1|' + rootKeyId)
+            }, material, 256);
+            return new Uint8Array(derived);
+        } finally {
+            vmkCopy.fill(0);
+            saltCopy.fill(0);
+        }
+    }
+
+    root.SentryIQDocumentsCrypto = Object.freeze({ encrypt: encrypt, decrypt: decrypt, deriveRootKeyFromVaultVmk: deriveRootKeyFromVaultVmk });
 }(typeof window !== 'undefined' ? window : self));

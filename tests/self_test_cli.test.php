@@ -35,7 +35,7 @@ $indexTest = array_values(array_filter(
 if (count($indexTest) !== 1) {
     throw new RuntimeException('Self-test browser contract for index.php is missing or duplicated.');
 }
-$requiredIndexScripts = ['assets/js/vault_folders.js', 'assets/js/vault_page.js', 'assets/js/vault_page_init.js'];
+$requiredIndexScripts = ['assets/js/vault_browser_login.js', 'assets/js/vault_browser_login_ui.js'];
 $actualIndexScripts = array_values(array_filter(
     $indexTest[0]['requiredHtmlRefs'] ?? [],
     static fn($ref): bool => is_array($ref) && ($ref['tag'] ?? '') === 'script'
@@ -49,12 +49,12 @@ foreach ($requiredIndexScripts as $requiredScript) {
         }
     }
     if (!$found) {
-        throw new RuntimeException('Self-test browser contract is missing current index script: ' . $requiredScript);
+        throw new RuntimeException('Self-test canonical browser Vault route is missing login script: ' . $requiredScript);
     }
 }
 foreach ($actualIndexScripts as $ref) {
-    if (($ref['prefix'] ?? '') === 'assets/js/records_view.js') {
-        throw new RuntimeException('Self-test browser contract still expects the obsolete Records script in index.php.');
+    if (in_array(($ref['prefix'] ?? ''), ['assets/js/vault_folders.js', 'assets/js/vault_page.js', 'assets/js/vault_page_init.js', 'assets/js/records_view.js'], true)) {
+        throw new RuntimeException('Self-test browser contract still expects legacy server-rendered Vault scripts.');
     }
 }
 if (!is_array($checks) || $checks === []) {

@@ -117,9 +117,9 @@ function sentryiq_brand_head_inject(string $buffer): string
 
 function sentryiq_authenticated_session_expired(array $session, int $now): bool
 {
-    if (!isset($session['master_key']) || !is_string($session['master_key']) || strlen($session['master_key']) !== 32) {
-        return false;
-    }
+    $hasServerKey = isset($session['master_key']) && is_string($session['master_key']) && strlen($session['master_key']) === 32;
+    $hasBrowserAuth = ($session['browser_authenticated'] ?? false) === true && ($session['auth_mode'] ?? '') === 'browser-vmk-proof';
+    if (!$hasServerKey && !$hasBrowserAuth) return false;
     $authenticatedAt = (int)($session['authenticated_at'] ?? 0);
     $lastActivity = (int)($session['last_activity'] ?? 0);
     if ($authenticatedAt <= 0 || $authenticatedAt > $now + 5 || ($now - $authenticatedAt) > SENTRYIQ_ABSOLUTE_SESSION_TIMEOUT) {
@@ -128,7 +128,7 @@ function sentryiq_authenticated_session_expired(array $session, int $now): bool
     return $lastActivity <= 0 || $lastActivity > $now + 5 || ($now - $lastActivity) > SENTRYIQ_IDLE_TIMEOUT;
 }
 
-function sentryiq_build_content_security_policy(bool $galleryRoute, string $b2Host = ''): string
+function sentryiq_build_content_security_policy(bool $galleryRoute, string $b2Host = '', bool $allowSameOriginFrame = false, bool $allowWasm = false): string
 {
     $imgSources = "'self' data:" . ($galleryRoute ? ' blob:' : '');
     $connectSources = "'self'";
@@ -136,9 +136,11 @@ function sentryiq_build_content_security_policy(bool $galleryRoute, string $b2Ho
         $connectSources .= ' https://' . $b2Host;
     }
 
-    return "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; img-src "
+    $frameAncestors = $allowSameOriginFrame ? "'self'" : "'none'";
+    $scriptSources = $allowWasm ? "'self' 'wasm-unsafe-eval'" : "'self'";
+    return "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors " . $frameAncestors . "; form-action 'self'; img-src "
         . $imgSources
-        . "; style-src 'self'; script-src 'self'; connect-src "
+        . "; style-src 'self'; script-src " . $scriptSources . "; connect-src "
         . $connectSources;
 }
 function sentryiq_security_bootstrap(): void
@@ -170,7 +172,10 @@ function sentryiq_security_bootstrap(): void
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['lock_vault'])) {
         sentryiq_require_csrf();
-        sentryiq_require_auth();
+        $browserAuthenticated = ($_SESSION['browser_authenticated'] ?? false) === true
+            && ($_SESSION['auth_mode'] ?? '') === 'browser-vmk-proof';
+        if ($browserAuthenticated) sentryiq_require_browser_auth();
+        else sentryiq_require_auth();
 
         if ($dataDir !== '' && is_file($dataDir . '/vault_engine.php') && !is_link($dataDir . '/vault_engine.php')) {
             require_once $dataDir . '/vault_engine.php';
@@ -195,10 +200,12 @@ function sentryiq_security_bootstrap(): void
     header('Pragma: no-cache');
     header('Expires: 0');
     header('X-Content-Type-Options: nosniff');
-    header('X-Frame-Options: DENY');
+    $script = basename((string)($_SERVER['SCRIPT_FILENAME'] ?? ''));
+    $embeddedGalleryRoute = $script === 'gallery.php' && (string)($_GET['embedded'] ?? '') === '1';
+    if ($embeddedGalleryRoute) header('X-Frame-Options: SAMEORIGIN');
+    else header('X-Frame-Options: DENY');
     header('Referrer-Policy: no-referrer');
     header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()');
-    $script = basename((string)($_SERVER['SCRIPT_FILENAME'] ?? ''));
     $galleryCspRoute = in_array($script, ['gallery.php', 'gallery_secure.php', 'gallery_b2_diagnostic.php'], true);
     $b2Host = '';
     if ($galleryCspRoute && $dataDir !== '') {
@@ -209,23 +216,77 @@ function sentryiq_security_bootstrap(): void
             $b2Host = '';
         }
     }
-    header('Content-Security-Policy: ' . sentryiq_build_content_security_policy($galleryCspRoute, $b2Host));
+    $browserArgonRoute = in_array($script, ['vault_browser_login.php', 'vault_browser_setup.php'], true);
+    header('Content-Security-Policy: ' . sentryiq_build_content_security_policy($galleryCspRoute, $b2Host, $embeddedGalleryRoute, $browserArgonRoute));
     $passkeyPath = $script === 'passkey.php' || $script === 'passkey_login.php' || $script === 'passkey_setup.php' || $script === 'passkey_auth.php';
-    $passwordFallback = isset($_GET['password']) && $_GET['password'] === '1';
 
-    if (!$passkeyPath && !$passwordFallback && $script === 'index.php') {
-        $authenticated = isset($_SESSION['master_key']) && is_string($_SESSION['master_key']) && strlen($_SESSION['master_key']) === 32;
-        if ($authenticated && !sentryiq_has_registered_passkey()) {
-            header('Location: passkey_setup.php');
-            exit;
-        }
-        if (!$authenticated && sentryiq_has_registered_passkey()) {
-            header('Location: passkey_login.php');
+    // Existing Vaults created before browser-proof authentication need one
+    // final owner-verified legacy unlock to seed the non-VMK verifier. Keep this
+    // narrowly scoped to an explicit migration session and only while absent.
+    $browserVerifierPath = $dataDir !== '' ? $dataDir . '/vault_browser_auth_verifier.bin' : '';
+    $browserVerifierMissing = $browserVerifierPath !== '' && !is_link($browserVerifierPath) && !file_exists($browserVerifierPath);
+    $browserVaultDataAvailable = $dataDir !== '' && is_file($dataDir . '/passwords.enc') && !is_link($dataDir . '/passwords.enc');
+    if ($script === 'index.php' && $browserVerifierMissing && $browserVaultDataAvailable
+        && (($_GET['browser_auth_migration'] ?? '') === '1')) {
+        $_SESSION['browser_auth_migration'] = true;
+    }
+    $browserAuthMigration = $script === 'index.php'
+        && $browserVerifierMissing
+        && $browserVaultDataAvailable
+        && ($_SESSION['browser_auth_migration'] ?? false) === true;
+
+    if ($script === 'vault_browser_login.php' && $dataDir !== '' && is_dir($dataDir)
+        && is_file($dataDir . '/vault_engine.php') && !is_file($dataDir . '/passwords.enc')
+        && ($_SESSION['first_run_setup_pending'] ?? false) === true) {
+        header('Location: vault_browser_setup.php');
+        exit;
+    }
+
+    // The canonical Vault entry is browser-only. Preserve the one-time first-run
+    // recovery-key display, then discard any legacy PHP-held VMK session before
+    // routing the owner into browser-side unlock.
+    if (!$passkeyPath && $script === 'index.php' && $dataDir !== '' && is_dir($dataDir)
+        && is_file($dataDir . '/vault_engine.php') && !is_link($dataDir . '/vault_engine.php')) {
+        $showFirstRunRecovery = (($_GET['setup'] ?? '') === 'complete')
+            && isset($_SESSION['first_run_recovery_key'])
+            && is_string($_SESSION['first_run_recovery_key']);
+        if (!$showFirstRunRecovery && !$browserAuthMigration) {
+            if (!is_file($dataDir . '/passwords.enc') && ($_SESSION['first_run_setup_pending'] ?? false) === true) {
+                header('Location: vault_browser_setup.php');
+                exit;
+            }
+            $hasLegacyServerKey = isset($_SESSION['master_key'])
+                && is_string($_SESSION['master_key'])
+                && strlen($_SESSION['master_key']) === 32;
+            if ($hasLegacyServerKey) sentryiq_lock_vault();
+            header('Location: vault_browser_login.php');
             exit;
         }
     }
 
-    if (isset($_SESSION['master_key'])) {
+    $hasServerAuth = isset($_SESSION['master_key']) && is_string($_SESSION['master_key']) && strlen($_SESSION['master_key']) === 32;
+    $hasBrowserAuth = ($_SESSION['browser_authenticated'] ?? false) === true && ($_SESSION['auth_mode'] ?? '') === 'browser-vmk-proof';
+    if ($hasServerAuth && !$hasBrowserAuth) {
+        // Retire pre-cutover server-key sessions globally. Only the browser
+        // unlock page and its proof endpoint may replace such a session with a
+        // fresh cookie-backed browser-auth session.
+        if (in_array($script, ['vault_browser_login.php', 'vault-browser-auth.php'], true) || $browserAuthMigration) {
+            $cookieName = session_name();
+            sentryiq_lock_vault();
+            unset($_COOKIE[$cookieName]);
+            session_id('');
+            session_start();
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+            if ($browserAuthMigration) $_SESSION['browser_auth_migration'] = true;
+        } else {
+            sentryiq_lock_vault();
+            http_response_code(403);
+            exit('Legacy server-side Vault sessions are retired. Open browser-only Vault unlock.');
+        }
+    }
+    $hasServerAuth = isset($_SESSION['master_key']) && is_string($_SESSION['master_key']) && strlen($_SESSION['master_key']) === 32;
+    $hasBrowserAuth = ($_SESSION['browser_authenticated'] ?? false) === true && ($_SESSION['auth_mode'] ?? '') === 'browser-vmk-proof';
+    if ($hasServerAuth || $hasBrowserAuth) {
         if (sentryiq_authenticated_session_expired($_SESSION, time())) {
             sentryiq_lock_vault();
             return;
@@ -291,6 +352,32 @@ function sentryiq_require_csrf(): void
     }
 }
 
+function sentryiq_require_browser_auth(): void
+{
+    $browserAuthenticated = ($_SESSION['browser_authenticated'] ?? false) === true
+        && ($_SESSION['auth_mode'] ?? '') === 'browser-vmk-proof';
+    if (!$browserAuthenticated) {
+        http_response_code(403);
+        exit('Browser Vault authentication required.');
+    }
+    if (sentryiq_authenticated_session_expired($_SESSION, time())) {
+        sentryiq_lock_vault();
+        http_response_code(403);
+        exit('Browser Vault session expired.');
+    }
+    $_SESSION['last_activity'] = time();
+}
+
+function sentryiq_require_browser_fresh_auth(): void
+{
+    sentryiq_require_browser_auth();
+    $authenticatedAt = (int)($_SESSION['authenticated_at'] ?? 0);
+    if ($authenticatedAt <= 0 || (time() - $authenticatedAt) > SENTRYIQ_FRESH_AUTH_WINDOW) {
+        http_response_code(403);
+        exit('Fresh browser authentication required. Lock and unlock the Vault again.');
+    }
+}
+
 function sentryiq_require_auth(): void
 {
     if (!isset($_SESSION['master_key']) || !is_string($_SESSION['master_key']) || strlen($_SESSION['master_key']) !== 32) {
@@ -320,6 +407,12 @@ function sentryiq_require_fresh_auth(): void
 function sentryiq_mark_authenticated(string $key, string $username): void
 {
     if (strlen($key) !== 32) throw new RuntimeException('Invalid vault key.');
+    $dataDirectory = sentryiq_data_dir();
+    $vaultEngine = $dataDirectory !== '' ? $dataDirectory . '/vault_engine.php' : '';
+    if ($vaultEngine !== '' && is_file($vaultEngine) && !is_link($vaultEngine)) require_once $vaultEngine;
+    if (function_exists('vault_browser_auth_ensure_verifier') && !vault_browser_auth_ensure_verifier($key)) {
+        if (function_exists('log_security_event')) log_security_event('BROWSER_AUTH_VERIFIER_UNAVAILABLE', get_visitor_ip(), $username);
+    }
     session_regenerate_id(true);
     $_SESSION['master_key'] = $key;
     $_SESSION['app_username'] = $username;

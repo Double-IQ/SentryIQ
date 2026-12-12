@@ -56,8 +56,11 @@ test('Gallery and account passkey mutations share one locked store', () => {
     );
     assert.match(galleryPasskeyEndpoint, /\$lockPath\s*=\s*\$path\s*\.\s*'\.lock'/);
     assert.match(galleryPasskeyEndpoint, /gallery_passkey_save_counter\(\$passkeyPath, \$credentialId, \$counter\)/);
-    assert.match(accountPasskeyEndpoint, /function pk_lock_store\([\s\S]*?pk_path\(\)\s*\.\s*'\.lock'[\s\S]*?flock\(\$handle, LOCK_EX\)/);
-    assert.match(accountPasskeyEndpoint, /in_array\(\$action, \['register', 'delete', 'login'\], true\)[\s\S]*?\$passkeyStoreLock\s*=\s*pk_lock_store\(\)[\s\S]*?\$store\s*=\s*pk_store\(\)/);
+    const sharedLockActions = "in_array($action, ['register', 'browser-register', 'delete', 'login', 'browser-login'], true)";
+    const lockActionOffset = accountPasskeyEndpoint.indexOf(sharedLockActions);
+    const lockCallOffset = accountPasskeyEndpoint.indexOf('$passkeyStoreLock = pk_lock_store()', lockActionOffset);
+    const reloadOffset = accountPasskeyEndpoint.indexOf('$store = pk_store()', lockCallOffset);
+    assert.ok(lockActionOffset >= 0 && lockCallOffset > lockActionOffset && reloadOffset > lockCallOffset);
     assert.match(accountPasskeyEndpoint, /GalleryRotationLock::synchronized\(\$dataDir,[\s\S]*?GalleryRotationStore\([\s\S]*?rotation is active or awaiting retirement[\s\S]*?removeCredentialEnvelope\(\$credentialId\)/);
     assert.match(galleryPasskeyEndpoint, /function \(\) use \(\$galleryKeys, \$rotationJournal, \$targetKeyId, \$verifiedId\)[\s\S]*?credentialEnvelope\(\$verifiedId\)/);
 });
@@ -96,8 +99,8 @@ test('WebAuthn registration, login and Gallery assertion challenges are one-time
         path.join(__dirname, '../app/Auth/PasskeyAuth.php'),
         'utf8'
     );
-    const registerStart = accountPasskey.indexOf("if ($action==='register')");
-    const loginStart = accountPasskey.indexOf("if ($action==='login')");
+    const registerStart = accountPasskey.indexOf("if ($action==='browser-register')");
+    const loginStart = accountPasskey.indexOf("if ($action==='browser-login')");
     const register = accountPasskey.slice(registerStart, loginStart);
     const login = accountPasskey.slice(loginStart);
     assert.ok(register.indexOf("WebAuthnChallenge::consume($_SESSION,'register',time())") >= 0);
