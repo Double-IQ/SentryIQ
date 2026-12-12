@@ -29,6 +29,7 @@ browserLoginContractAssert(!str_contains($browserPasskeyCode, 'pk_unwrap(') && !
 browserLoginContractAssert(str_contains($passkeyAuth, 'browser-register-options') && str_contains($passkeyAuth, 'if ($action===\\'browser-register\\')'), 'Browser passkey enrollment must use the separate proof-authenticated registration flow.');
 browserLoginContractAssert(str_contains($login, 'createChallengeProof(masterKey, snapshot.challenge)'), 'Browser must prove VMK possession without posting the VMK.');
 browserLoginContractAssert(str_contains($login, 'action: \'verify-key\''), 'Browser login must submit the key-possession proof.');
+browserLoginContractAssert(!str_contains($login, 'email: email'), 'Browser login must not choose the server-side 2FA destination.');
 browserLoginContractAssert(str_contains($login, 'action: \'verify-2fa\''), 'Browser login must complete email second factor.');
 browserLoginContractAssert(str_contains($login, 'VaultBrowserController.unlock(keyForController)'), 'Browser login must hand the unlocked key to the in-memory Vault controller.');
 browserLoginContractAssert(!str_contains($login, 'master_key:'), 'Browser login must not serialize the VMK into request payloads.');
