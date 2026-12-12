@@ -13,6 +13,18 @@
         listeners.forEach(function (listener) { try { listener(event); } catch (_) {} });
     }
 
+    function wipePlaintext(value, seen) {
+        if (!value || typeof value !== 'object') return;
+        var visited = seen || new WeakSet();
+        if (visited.has(value)) return;
+        visited.add(value);
+        if (value instanceof Uint8Array) { value.fill(0); return; }
+        Object.keys(value).forEach(function (key) {
+            if (typeof value[key] === 'string') value[key] = '';
+            else if (value[key] && typeof value[key] === 'object') wipePlaintext(value[key], visited);
+        });
+    }
+
     function b64urlToBytes(value) {
         if (typeof value !== 'string' || !/^[A-Za-z0-9_-]+$/.test(value)) throw new Error('Browser auth challenge encoding is invalid.');
         var binary = atob(value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4));
@@ -118,13 +130,7 @@
             emit('unlock-failed', error && error.message ? error.message : 'unlock-failed');
             throw error;
         } finally {
-            if (Array.isArray(records)) {
-                records.forEach(function (record) {
-                    if (record && typeof record === 'object') Object.keys(record).forEach(function (field) {
-                        if (typeof record[field] === 'string') record[field] = '';
-                    });
-                });
-            }
+            if (Array.isArray(records)) wipePlaintext(records);
         }
     }
 
