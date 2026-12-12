@@ -135,9 +135,47 @@ try {
     require_once $dataDirectory . '/vault_engine.php';
     $created = vault_with_envelope_lock(static function () use ($envelope, $verifier): bool {
         $verifierPath = vault_browser_auth_verifier_path();
-        if (is_link(DATA_FILE) || file_exists(DATA_FILE) || is_link($verifierPath) || file_exists($verifierPath)) return false;
+        if (is_link(DATA_FILE) || is_link($verifierPath)) return false;
+
+        $verifierExists = file_exists($verifierPath);
+        if ($verifierExists) {
+            $handle = @fopen($verifierPath, 'rb');
+            if (!is_resource($handle)) return false;
+            try {
+                $opened = fstat($handle);
+                $linked = @lstat($verifierPath);
+                $storedVerifier = stream_get_contents($handle, 33);
+                if (!is_array($opened) || !is_array($linked)
+                    || (($linked['mode'] & 0170000) !== 0100000)
+                    || $opened['dev'] !== $linked['dev'] || $opened['ino'] !== $linked['ino']
+                    || (((int)$opened['mode'] & 0077) !== 0)
+                    || !is_string($storedVerifier) || strlen($storedVerifier) !== 32
+                    || !hash_equals($storedVerifier, $verifier)) return false;
+            } finally { fclose($handle); }
+        }
+
+        if (is_file(DATA_FILE)) {
+            $raw = @file_get_contents(DATA_FILE);
+            if (!is_string($raw) || $raw === '' || strlen($raw) > 32 * 1024 * 1024) return false;
+            try { $existing = json_decode($raw, true, 24, JSON_THROW_ON_ERROR); }
+            catch (Throwable) { $existing = null; }
+            if (!is_array($existing)) return false;
+            $existingJson = json_encode($existing, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            $incomingJson = json_encode($envelope, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            if (hash_equals(hash('sha256', $incomingJson), hash('sha256', $existingJson))) {
+                return $verifierExists || vault_browser_auth_write_verifier_unlocked($verifier);
+            }
+            // An envelope without a verifier is an interrupted first-run write,
+            // not an initialized Vault. A pending owner setup may safely replace it.
+            if ($verifierExists) return false;
+        } elseif ($verifierExists) {
+            // Recover the rare verifier-first crash window by writing the
+            // matching envelope only when the browser proves the same verifier.
+            return vault_atomic_replace_envelope_unlocked($envelope);
+        }
+
         if (!vault_atomic_replace_envelope_unlocked($envelope)) return false;
-        if (!vault_browser_auth_write_verifier_unlocked($verifier)) {
+        if (!$verifierExists && !vault_browser_auth_write_verifier_unlocked($verifier)) {
             @unlink(DATA_FILE);
             return false;
         }
