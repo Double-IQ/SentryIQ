@@ -93,6 +93,12 @@
         emit('loading');
         try {
             var snapshot = await loadSnapshot();
+            // A lock can occur while the network fetch or decryption is pending.
+            // Never let a late unlock completion repopulate plaintext after lock.
+            if (!root.SentryIQVaultKeySession.isUnlocked()) {
+                wipePlaintext(snapshot.records);
+                throw new Error('Vault locked while loading. Unlock again to continue.');
+            }
             records = snapshot.records;
             envelope = snapshot.envelope;
             revision = snapshot.revision;
@@ -134,7 +140,11 @@
         if (!key) { busy = false; throw new Error('Vault is locked.'); }
         try {
             var replacement = await root.SentryIQVaultRecordsCrypto.encryptVaultRecords(safeRecords, key, envelope);
+            if (!root.SentryIQVaultKeySession.isUnlocked()) throw new Error('Vault locked during save.');
             var result = await request('PUT', { revision: revision, envelope: replacement }, csrfToken());
+            // The server may finish a ciphertext write after a local lock. Do not
+            // restore decrypted records or controller state into the locked UI.
+            if (!root.SentryIQVaultKeySession.isUnlocked()) throw new Error('Vault locked during save.');
             envelope = replacement;
             revision = result.revision;
             wipePlaintext(records);
