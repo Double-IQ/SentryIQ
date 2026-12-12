@@ -8,7 +8,8 @@ $page = file_get_contents(__DIR__ . '/../vault_browser_login.php');
 $authApi = file_get_contents(__DIR__ . '/../api/vault-browser-auth.php');
 $passkeyAuth = file_get_contents(__DIR__ . '/../app/Auth/PasskeyAuth.php');
 $bootstrap = file_get_contents(__DIR__ . '/../app/Security/SecurityBootstrap.php');
-foreach ([$login, $ui, $page, $authApi, $passkeyAuth, $bootstrap] as $source) {
+$passkeysPage = file_get_contents(__DIR__ . '/../app/Auth/Passkeys.php');
+foreach ([$login, $ui, $page, $authApi, $passkeyAuth, $bootstrap, $passkeysPage] as $source) {
     if (!is_string($source)) throw new RuntimeException('Unable to read browser login contract source.');
 }
 function browserLoginContractAssert(bool $condition, string $message): void
@@ -27,6 +28,8 @@ $browserPasskeyCode = $browserPasskeyStart !== false && $browserPasskeyEnd !== f
 browserLoginContractAssert(str_contains($browserPasskeyCode, 'openssl_verify') && str_contains($browserPasskeyCode, "'wrap'=>(array)(\$record['wrap']??[])"), 'Browser passkey API must verify assertion and return only encrypted VMK wrap.');
 browserLoginContractAssert(!str_contains($browserPasskeyCode, 'pk_unwrap(') && !str_contains($browserPasskeyCode, 'sentryiq_mark_authenticated('), 'Browser passkey API must not unwrap or store the VMK server-side.');
 browserLoginContractAssert(str_contains($passkeyAuth, 'browser-register-options') && str_contains($passkeyAuth, "if (\$action==='browser-register')"), 'Browser passkey enrollment must use the separate proof-authenticated registration flow.');
+browserLoginContractAssert(str_contains($passkeysPage, 'sentryiq_require_browser_auth();') && str_contains($passkeysPage, 'passkey-message'), 'Passkey management must remain available under the browser-only session.');
+browserLoginContractAssert(str_contains($page, 'href="passkeys.php"') && str_contains($passkeyAuth, 'Fresh browser Vault authentication is required before passkey removal.'), 'The browser Vault must expose fresh-authenticated passkey removal.');
 browserLoginContractAssert(str_contains($passkeyAuth, "\$contentLength>65536") && str_contains($passkeyAuth, "0,65537"), 'Passkey assertion and registration request bodies must be size bounded.');
 browserLoginContractAssert(str_contains($passkeyAuth, '$registrationLock=pk_lock_store()') && str_contains($passkeyAuth, 'Concurrent first-time registrations'), 'First-time passkey registrations must share a stable PRF salt under the passkey-store lock.');
 browserLoginContractAssert(str_contains($login, 'createChallengeProof(masterKey, snapshot.challenge)'), 'Browser must prove VMK possession without posting the VMK.');
