@@ -175,7 +175,7 @@ foreach (['sentryiq-logo-wide.webp' => 'Legacy root logo absent', 'pm_style.css'
 $requiredFiles = [
     'Public entry points' => [
         'index.php', 'gallery.php', 'documents.php', 'first_run.php', 'sentryiq-icon.php', 'vault-icon.php',
-        'auth_flow.php', 'security_bootstrap.php', 'sentryiq_diagnostic.php'
+        'auth_flow.php', 'security_bootstrap.php', 'sentryiq_diagnostic.php', 'vault_browser_login.php', 'vault_browser_setup.php'
     ],
     'Application implementations' => [
         'app/Auth/PasskeySetup.php', 'app/Auth/PasskeyLogin.php', 'app/Auth/PasskeyAuth.php', 'app/Auth/Passkeys.php', 'app/Auth/AuthFlow.php',
@@ -202,11 +202,9 @@ $sourceRefs = [
     ['diagnostics/self_test.php', '../assets/js/self_test.js', 'Self-test browser runner JS URL'],
     ['app/Gallery/SecurePage.php', 'assets/css/sentryiq.css', 'Gallery stylesheet URL'],
     ['app/Gallery/SecurePage.php', 'assets/images/sentryiq-logo-wide.webp', 'Gallery wide-logo URL'],
-    ['documents.php', 'assets/css/sentryiq.css', 'documents stylesheet URL'],
-    ['documents.php', 'assets/images/sentryiq-logo-wide.webp', 'documents wide-logo URL'],
-    ['app/Auth/PasskeySetup.php', 'assets/css/sentryiq.css', 'Passkey setup stylesheet URL'],
-    ['app/Auth/PasskeySetup.php', 'assets/images/sentryiq-logo-wide.webp', 'Passkey setup wide-logo URL'],
-    ['app/Auth/PasskeyLogin.php', 'assets/css/sentryiq.css', 'Passkey login stylesheet URL'],
+    ['vault_browser_login.php', 'assets/css/sentryiq.css', 'Browser Vault login stylesheet URL'],
+    ['vault_browser_login.php', 'assets/images/sentryiq-logo-wide.webp', 'Browser Vault login wide-logo URL'],
+    ['vault_browser_setup.php', 'assets/css/sentryiq.css', 'Browser Vault setup stylesheet URL'],
     ['app/Auth/Passkeys.php', 'assets/css/sentryiq.css', 'Passkeys stylesheet URL'],
     ['app/Auth/Passkeys.php', 'assets/images/sentryiq-logo-wide.webp', 'Passkeys wide-logo URL'],
     ['app/Security/FirstRun.php', 'assets/css/sentryiq.css', 'First-run stylesheet URL'],
@@ -221,7 +219,7 @@ $sourceRefs = [
 foreach ($sourceRefs as $ref) add_source_asset_check($ref[0], $ref[1], $ref[2]);
 
 $sourcePageFiles = [
-    'index.php', 'gallery.php', 'documents.php', 'app/Gallery/Settings.php', 'app/Auth/PasskeySetup.php', 'app/Auth/PasskeyLogin.php', 'app/Auth/Passkeys.php', 'app/Security/FirstRun.php', 'app/Security/SecurityFeatures.php',
+    'index.php', 'gallery.php', 'documents.php', 'vault_browser_login.php', 'vault_browser_setup.php', 'app/Gallery/Settings.php', 'app/Auth/PasskeySetup.php', 'app/Auth/PasskeyLogin.php', 'app/Auth/Passkeys.php', 'app/Security/FirstRun.php', 'app/Security/SecurityFeatures.php',
     'app/Security/SecurityLog.php', 'app/Security/SystemLog.php'
 ];
 foreach ($sourcePageFiles as $page) {
@@ -350,7 +348,7 @@ $browserTests = [
         ['tag'=>'img','value'=>'assets/images/sentryiq-logo-wide.webp'],
         ['tag'=>'link','value'=>'sentryiq-icon.php','expectedContentType'=>'image/png'],
     ]],
-    ['type' => 'page', 'label' => 'documents.php', 'url' => '../documents.php', 'expectedContentType' => 'text/html', 'requiredHtmlRefs' => [
+    ['type' => 'page', 'label' => 'documents.php', 'url' => '../documents.php', 'expectedFinalPath' => '../vault_browser_login.php', 'expectedContentType' => 'text/html', 'requiredHtmlRefs' => [
         ['tag'=>'link','value'=>'assets/css/sentryiq.css'],
         ['tag'=>'img','value'=>'assets/images/sentryiq-logo-wide.webp'],
     ]],
@@ -358,11 +356,11 @@ $browserTests = [
         ['tag'=>'link','value'=>'assets/css/sentryiq.css'],
         ['tag'=>'img','value'=>'assets/images/sentryiq-logo-wide.webp'],
     ]],
-    ['type' => 'page', 'label' => 'passkey_setup.php', 'url' => '../passkey_setup.php?add=1', 'expectedFinalPath' => '../passkey_setup.php', 'expectedContentType' => 'text/html', 'requiredHtmlRefs' => [
+    ['type' => 'page', 'label' => 'passkey_setup.php', 'url' => '../passkey_setup.php?add=1', 'expectedFinalPath' => '../vault_browser_login.php', 'expectedContentType' => 'text/html', 'requiredHtmlRefs' => [
         ['tag'=>'link','value'=>'assets/css/sentryiq.css'],
         ['tag'=>'img','value'=>'assets/images/sentryiq-logo-wide.webp'],
     ]],
-    ['type' => 'page', 'label' => 'passkey_login.php', 'url' => '../passkey_login.php', 'expectedFinalPath' => '../index.php', 'expectedContentType' => 'text/html'],
+    ['type' => 'page', 'label' => 'passkey_login.php', 'url' => '../passkey_login.php', 'expectedFinalPath' => '../vault_browser_login.php', 'expectedContentType' => 'text/html', 'requiredHtmlRefs' => [['tag'=>'link','value'=>'assets/css/sentryiq.css'],['tag'=>'img','value'=>'assets/images/sentryiq-logo-wide.webp']]],
     ['type' => 'page', 'label' => 'passkeys.php', 'url' => '../passkeys.php', 'expectedContentType' => 'text/html', 'requiredHtmlRefs' => [
         ['tag'=>'link','value'=>'assets/css/sentryiq.css'],
         ['tag'=>'img','value'=>'assets/images/sentryiq-logo-wide.webp'],
