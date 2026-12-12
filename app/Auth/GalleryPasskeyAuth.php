@@ -346,6 +346,7 @@ try {
 
     $action = (string)($request['action'] ?? '');
     if ($action === 'save-vault-wrap') {
+        sentryiq_require_browser_fresh_auth();
         $envelope = $request['envelope'] ?? null;
         if (!is_array($envelope)) throw new RuntimeException('Gallery Vault-key wrapper is missing.');
         $galleryVaultWrap->write($envelope);
