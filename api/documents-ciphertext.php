@@ -197,8 +197,24 @@ if ($method === 'DELETE') {
     }
     $path = sentryiq_docs_cipher_path($filesDirectory, $id);
     if (is_link($path) || (file_exists($path) && !is_file($path))) sentryiq_docs_cipher_json(500, ['error' => 'document_storage_invalid']);
-    if (is_file($path) && !@unlink($path)) sentryiq_docs_cipher_json(500, ['error' => 'document_delete_failed']);
-    $store->remove($id);
+    $quarantine = '';
+    if (is_file($path)) {
+        $quarantine = $filesDirectory . '/.delete-' . bin2hex(random_bytes(16));
+        if (!@rename($path, $quarantine)) sentryiq_docs_cipher_json(500, ['error' => 'document_delete_failed']);
+    }
+    try {
+        $store->remove($id);
+    } catch (Throwable) {
+        if ($quarantine !== '' && !@rename($quarantine, $path)) {
+            error_log('SentryIQ encrypted document delete rollback failed for ID ' . $id);
+        }
+        sentryiq_docs_cipher_json(500, ['error' => 'document_delete_failed']);
+    }
+    if ($quarantine !== '' && !@unlink($quarantine)) {
+        // The object is no longer indexed or reachable through this API. Leave
+        // the private quarantine for later cleanup rather than restoring it.
+        error_log('SentryIQ encrypted document quarantine cleanup failed for ID ' . $id);
+    }
     sentryiq_docs_cipher_json(200, ['protocol' => 'SENTRYIQ-DOCUMENT-CIPHERTEXT-V1', 'deleted' => true]);
 }
 
