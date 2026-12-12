@@ -237,6 +237,25 @@ function sentryiq_security_bootstrap(): void
 
     $hasServerAuth = isset($_SESSION['master_key']) && is_string($_SESSION['master_key']) && strlen($_SESSION['master_key']) === 32;
     $hasBrowserAuth = ($_SESSION['browser_authenticated'] ?? false) === true && ($_SESSION['auth_mode'] ?? '') === 'browser-vmk-proof';
+    if ($hasServerAuth && !$hasBrowserAuth) {
+        // Retire pre-cutover server-key sessions globally. Only the browser
+        // unlock page and its proof endpoint may replace such a session with a
+        // fresh cookie-backed browser-auth session.
+        if (in_array($script, ['vault_browser_login.php', 'vault-browser-auth.php'], true)) {
+            $cookieName = session_name();
+            sentryiq_lock_vault();
+            unset($_COOKIE[$cookieName]);
+            session_id('');
+            session_start();
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        } else {
+            sentryiq_lock_vault();
+            http_response_code(403);
+            exit('Legacy server-side Vault sessions are retired. Open browser-only Vault unlock.');
+        }
+    }
+    $hasServerAuth = isset($_SESSION['master_key']) && is_string($_SESSION['master_key']) && strlen($_SESSION['master_key']) === 32;
+    $hasBrowserAuth = ($_SESSION['browser_authenticated'] ?? false) === true && ($_SESSION['auth_mode'] ?? '') === 'browser-vmk-proof';
     if ($hasServerAuth || $hasBrowserAuth) {
         if (sentryiq_authenticated_session_expired($_SESSION, time())) {
             sentryiq_lock_vault();
