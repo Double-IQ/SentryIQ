@@ -41,6 +41,7 @@ browserAuthContractAssert(str_contains($bootstrap, '$hasBrowserAuth'), 'Browser 
 browserAuthContractAssert(str_contains($vaultApi, 'sentryiq_require_browser_auth();'), 'Vault ciphertext endpoint must accept browser-proof sessions.');
 browserAuthContractAssert(str_contains($documentsApi, 'sentryiq_require_browser_auth();'), 'Documents ciphertext endpoint must accept browser-proof sessions.');
 browserAuthContractAssert(str_contains($bootstrap, "\$_GET['browser_auth_migration']") && str_contains($bootstrap, "\$_SESSION['browser_auth_migration']"), 'Only an explicit session-scoped migration may temporarily reach legacy login for an unprovisioned verifier.');
+browserAuthContractAssert(str_contains($bootstrap, "|| \$browserAuthMigration") && str_contains($bootstrap, "if (\$browserAuthMigration) \$_SESSION['browser_auth_migration'] = true;"), 'Legacy sessions must be rotated while preserving only the explicit migration intent.');
 browserAuthContractAssert(str_contains($browserLogin, "index.php?browser_auth_migration=1"), 'Existing Vaults without a verifier must be routed through the one-time migration.');
 browserAuthContractAssert(substr_count($authFlow, 'sentryiq_complete_browser_auth_migration(
 
