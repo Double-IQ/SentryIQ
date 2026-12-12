@@ -219,8 +219,8 @@
 
     function renderRecords(records) {
         allRecords = records.filter(function (record) { return record && typeof record === 'object'; });
-        updateFilterOptions('browser-vault-record-category-filter', Array.from(new Set(allRecords.filter(function (record) { return record.type !== 'system_config'; }).map(function (record) { return String(record.category || '').trim(); }).filter(Boolean)).sort(), 'All categories');
-        updateFilterOptions('browser-vault-record-folder-filter', Array.from(new Set(allRecords.filter(function (record) { return record.type !== 'system_config'; }).map(function (record) { return String(record.folder || '').trim(); }).filter(Boolean)).sort(), 'All folders');
+        updateFilterOptions('browser-vault-record-category-filter', Array.from(new Set(allRecords.filter(function (record) { return record.type !== 'system_config'; }).map(function (record) { return String(record.category || '').trim(); }).filter(Boolean))).sort(), 'All categories');
+        updateFilterOptions('browser-vault-record-folder-filter', Array.from(new Set(allRecords.filter(function (record) { return record.type !== 'system_config'; }).map(function (record) { return String(record.folder || '').trim(); }).filter(Boolean))).sort(), 'All folders');
         renderRecordList();
         var system = allRecords.find(function (record) { return record.type === 'system_config'; });
         if (system) {
