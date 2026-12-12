@@ -30,7 +30,7 @@ if (($_SESSION['first_run_setup_pending'] ?? false) !== true
     && $_SERVER['REQUEST_METHOD'] === 'POST'
     && isset($_POST['resume_browser_setup'])) {
     sentryiq_require_csrf();
-    $providedInput = \\SentryIQ\\Security\\FirstRunInput::boundedString($_POST, 'setup_install_token', 128);
+    $providedInput = \SentryIQ\Security\FirstRunInput::boundedString($_POST, 'setup_install_token', 128);
     $providedToken = $providedInput === false ? '' : $providedInput;
     $configuredToken = sentryiq_first_run_configured_install_token();
     $privateConfigFile = $dataDirectory . '/sentryiq_config.php';
