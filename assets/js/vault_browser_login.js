@@ -114,8 +114,7 @@
                 result = await jsonRequest('api/vault-browser-auth.php', 'POST', {
                     action: 'verify-key',
                     csrf_token: csrf,
-                    proof: bytesToB64url(proof),
-                    username: username
+                    proof: bytesToB64url(proof)
                 }, csrf);
             } finally { proof.fill(0); }
             if (!result || result.protocol !== 'SENTRYIQ-BROWSER-AUTH-V1' || result.status !== 'pending_2fa') {
