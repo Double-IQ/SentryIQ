@@ -36,6 +36,17 @@ try {
     }
     $unlocked = vault_unlock($password);
     if (!is_array($unlocked) || strlen($unlocked['key']) !== 32) throw new RuntimeException('Vault fixture must unlock.');
+    // Simulate an existing pre-browser-auth Vault: its encrypted data exists,
+    // but the verifier file has not yet been provisioned. The authenticated
+    // legacy unlock must be able to backfill exactly the VMK-derived verifier.
+    $path = vault_browser_auth_verifier_path();
+    if (!is_file($path) || !@unlink($path) || is_file($path)) {
+        throw new RuntimeException('Unable to simulate a legacy Vault without a browser verifier.');
+    }
+    if (!vault_browser_auth_ensure_verifier($unlocked['key'])) {
+        throw new RuntimeException('A successfully unlocked legacy Vault must backfill its browser verifier.');
+    }
+
     $challenge = random_bytes(32);
     $verifier = vault_browser_auth_derive_verifier($unlocked['key']);
     $proof = hash_hmac('sha256', $challenge, $verifier, true);
