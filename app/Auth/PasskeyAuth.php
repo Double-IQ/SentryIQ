@@ -197,7 +197,9 @@ try {
         $challenge=random_bytes(32); $challengeEncoded=\SentryIQ\Auth\WebAuthnChallenge::issue($_SESSION,'login',$challenge,time()); passkey_auth_json(['status'=>'ok','options'=>['challenge'=>$challengeEncoded,'rpId'=>$origin['rp_id'],'userVerification'=>'required','timeout'=>60000,'extensions'=>['prf'=>['eval'=>['first'=>pk_b64($salt)]]]]]);
     }
     if ($_SERVER['REQUEST_METHOD']!=='POST') throw new RuntimeException('POST required.');
-    $raw=file_get_contents('php://input'); $request=is_string($raw)?json_decode($raw,true,32,JSON_THROW_ON_ERROR):null; if (!is_array($request)) throw new RuntimeException('Invalid passkey request.');
+    $contentLength=(int)($_SERVER['CONTENT_LENGTH']??0); if ($contentLength<=0||$contentLength>65536) throw new RuntimeException('Passkey request size is invalid.');
+    $raw=file_get_contents('php://input',false,null,0,65537); if (!is_string($raw)||strlen($raw)>65536) throw new RuntimeException('Passkey request is too large.');
+    $request=json_decode($raw,true,32,JSON_THROW_ON_ERROR); if (!is_array($request)) throw new RuntimeException('Invalid passkey request.');
     $action=(string)($request['action']??'');
     // Serialize every passkey-store read/modify/write operation with Gallery's
     // signature-counter updates. Reload only after acquiring the shared lock.
