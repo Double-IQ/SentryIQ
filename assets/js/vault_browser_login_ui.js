@@ -556,6 +556,11 @@
             activeRecords = [];
             recordList.replaceChildren();
             clearRecordForm();
+            byId('browser-vault-settings-username').value = '';
+            byId('browser-vault-settings-email').value = '';
+            byId('browser-vault-record-search').value = '';
+            byId('browser-vault-record-category-filter').value = '';
+            byId('browser-vault-record-folder-filter').value = '';
             if (!dashboard.hidden) {
                 dashboard.hidden = true;
                 unlockSection.hidden = false;
@@ -571,7 +576,8 @@
 
     window.addEventListener('pagehide', function () {
         ['browser-vault-password', 'browser-vault-recovery', 'browser-vault-2fa-code',
-            'browser-vault-record-password', 'browser-vault-record-notes'].forEach(function (id) {
+            'browser-vault-record-password', 'browser-vault-record-notes',
+            'browser-vault-settings-username', 'browser-vault-settings-email', 'browser-vault-record-search'].forEach(function (id) {
             byId(id).value = '';
         });
         wipePlaintext(activeRecords);
