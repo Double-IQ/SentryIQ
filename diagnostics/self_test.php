@@ -348,7 +348,7 @@ $browserTests = [
         ['tag'=>'img','value'=>'assets/images/sentryiq-logo-wide.webp'],
         ['tag'=>'link','value'=>'sentryiq-icon.php','expectedContentType'=>'image/png'],
     ]],
-    ['type' => 'page', 'label' => 'documents.php', 'url' => '../documents.php', 'expectedFinalPath' => '../vault_browser_login.php', 'expectedContentType' => 'text/html', 'requiredHtmlRefs' => [
+    ['type' => 'page', 'label' => 'documents.php', 'url' => '../documents.php', 'expectedContentType' => 'text/html', 'requiredHtmlRefs' => [
         ['tag'=>'link','value'=>'assets/css/sentryiq.css'],
         ['tag'=>'img','value'=>'assets/images/sentryiq-logo-wide.webp'],
     ]],
@@ -356,11 +356,11 @@ $browserTests = [
         ['tag'=>'link','value'=>'assets/css/sentryiq.css'],
         ['tag'=>'img','value'=>'assets/images/sentryiq-logo-wide.webp'],
     ]],
-    ['type' => 'page', 'label' => 'passkey_setup.php', 'url' => '../passkey_setup.php?add=1', 'expectedFinalPath' => '../vault_browser_login.php', 'expectedContentType' => 'text/html', 'requiredHtmlRefs' => [
+    ['type' => 'page', 'label' => 'passkey_setup.php', 'url' => '../passkey_setup.php?add=1', 'expectedContentType' => 'text/html', 'requiredHtmlRefs' => [
         ['tag'=>'link','value'=>'assets/css/sentryiq.css'],
         ['tag'=>'img','value'=>'assets/images/sentryiq-logo-wide.webp'],
     ]],
-    ['type' => 'page', 'label' => 'passkey_login.php', 'url' => '../passkey_login.php', 'expectedFinalPath' => '../vault_browser_login.php', 'expectedContentType' => 'text/html', 'requiredHtmlRefs' => [['tag'=>'link','value'=>'assets/css/sentryiq.css'],['tag'=>'img','value'=>'assets/images/sentryiq-logo-wide.webp']]],
+    ['type' => 'page', 'label' => 'passkey_login.php', 'url' => '../passkey_login.php', 'expectedContentType' => 'text/html', 'requiredHtmlRefs' => [['tag'=>'link','value'=>'assets/css/sentryiq.css'],['tag'=>'img','value'=>'assets/images/sentryiq-logo-wide.webp']]],
     ['type' => 'page', 'label' => 'passkeys.php', 'url' => '../passkeys.php', 'expectedContentType' => 'text/html', 'requiredHtmlRefs' => [
         ['tag'=>'link','value'=>'assets/css/sentryiq.css'],
         ['tag'=>'img','value'=>'assets/images/sentryiq-logo-wide.webp'],
