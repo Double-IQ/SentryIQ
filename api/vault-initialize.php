@@ -100,10 +100,13 @@ function vaultInitializeValidateEnvelope(array $envelope): void
 
 try {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') vaultInitializeJson(['status'=>'error','message'=>'POST required.'], 405);
+    sentryiq_require_csrf();
     if (($_SESSION['first_run_setup_pending'] ?? false) !== true) {
+        if (($_SESSION['first_run_setup_complete'] ?? false) === true) {
+            vaultInitializeJson(['status'=>'ok','redirect'=>'vault_browser_login.php']);
+        }
         vaultInitializeJson(['status'=>'error','message'=>'First-run browser setup is not pending.'], 403);
     }
-    sentryiq_require_csrf();
     $contentLength = (int)($_SERVER['CONTENT_LENGTH'] ?? 0);
     if ($contentLength <= 0 || $contentLength > 65536) {
         vaultInitializeJson(['status'=>'error','message'=>'Initial Vault request size is invalid.'], 413);
