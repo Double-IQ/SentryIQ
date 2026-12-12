@@ -56,10 +56,14 @@ function harness(options) {
         },
         SentryIQVaultRecordsCrypto: {
             decryptVaultRecords: async (envelope, vmk) => {
+                if (settings.onDecryptStart) settings.onDecryptStart();
+                if (settings.decryptGate) await settings.decryptGate;
                 assert.equal(vmk.length, 32);
                 return [{ id: 'entry-1', password: 'secret-value' }];
             },
             encryptVaultRecords: async (records, vmk, envelope) => {
+                if (settings.onEncryptStart) settings.onEncryptStart();
+                if (settings.encryptGate) await settings.encryptGate;
                 assert.equal(vmk.length, 32);
                 assert.ok(Array.isArray(records));
                 return { version: 3, ciphertext: 'replacement-ciphertext', key_wrap: envelope.key_wrap };
@@ -68,7 +72,7 @@ function harness(options) {
     };
     context.window = context;
     vm.runInNewContext(source, context);
-    return { controller: context.SentryIQVaultBrowserController, calls };
+    return { controller: context.SentryIQVaultBrowserController, calls, settings };
 }
 
 test('browser controller decrypts on client and sends only encrypted replacement records', async () => {
@@ -111,4 +115,35 @@ test('browser Vault controller exposes bounded add, update, and delete record op
     await assert.rejects(controller.updateRecord('missing', { id: 'missing' }), /not found/);
     await assert.rejects(controller.deleteRecord('missing'), /not found/);
     controller.lock('test-lock');
+});
+
+
+test('a lock during asynchronous decrypt cannot repopulate plaintext', async () => {
+    let started;
+    let release;
+    const decryptStarted = new Promise(resolve => { started = resolve; });
+    const decryptGate = new Promise(resolve => { release = resolve; });
+    const { controller } = harness({ decryptGate, onDecryptStart: started });
+    const pending = controller.unlock(new Uint8Array(32).fill(4));
+    await decryptStarted;
+    controller.lock('race-lock');
+    release();
+    await assert.rejects(pending, /Vault locked while loading/);
+    assert.throws(() => controller.getRecords(), /Vault is locked/);
+});
+
+test('a lock during encryption prevents a pending ciphertext write', async () => {
+    let started;
+    let release;
+    const encryptStarted = new Promise(resolve => { started = resolve; });
+    const encryptGate = new Promise(resolve => { release = resolve; });
+    const { controller, calls } = harness({ encryptGate, onEncryptStart: started });
+    await controller.unlock(new Uint8Array(32).fill(5));
+    const pending = controller.saveRecords([{ id: 'entry-1', password: 'late-secret' }]);
+    await encryptStarted;
+    controller.lock('race-lock');
+    release();
+    await assert.rejects(pending, /Vault locked during save/);
+    assert.equal(calls.some(call => call.request.method === 'PUT'), false);
+    assert.throws(() => controller.getRecords(), /Vault is locked/);
 });
