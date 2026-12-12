@@ -103,11 +103,10 @@
         try {
             records = await root.SentryIQVaultRecordsCrypto.decryptVaultRecords(snapshot.envelope, masterKey);
             var system = getSystemConfig(records);
+            // Browser identity and the 2FA recipient are server-controlled.
+            // Encrypted profile email is not an authentication destination.
             var username = String(system.app_username || '').trim();
-            var email = String(system['2fa_email'] || '').trim();
-            if (!username || username.length > 128 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
-                throw new Error('Vault account verification email or username is invalid.');
-            }
+            if (username.length > 128) throw new Error('Vault profile username is invalid.');
             var proof = await root.SentryIQVaultBrowserAuth.createChallengeProof(masterKey, snapshot.challenge);
             var result;
             try {
@@ -120,8 +119,8 @@
             if (!result || result.protocol !== 'SENTRYIQ-BROWSER-AUTH-V1' || result.status !== 'pending_2fa') {
                 throw new Error('Browser VMK proof was not accepted for second-factor verification.');
             }
-            emit('pending-2fa', { username: username, email: email });
-            return { username: username, email: email };
+            emit('pending-2fa', { username: username });
+            return { username: username };
         } catch (error) {
             if (masterKey) masterKey.fill(0);
             masterKey = null;
