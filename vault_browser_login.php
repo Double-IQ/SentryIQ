@@ -47,7 +47,7 @@ $csrf = sentryiq_csrf_token();
             <button type="submit" class="btn btn-primary">Recover in Browser</button>
         </form>
         <form id="browser-vault-2fa-form" autocomplete="off" hidden>
-            <p>A six-digit verification code has been sent to the address stored in your encrypted Vault configuration.</p>
+            <p>A six-digit verification code has been sent to the server-configured security address.</p>
             <div class="form-group">
                 <label for="browser-vault-2fa-code">Verification Code</label>
                 <input id="browser-vault-2fa-code" type="text" class="input-field" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" required>
@@ -68,7 +68,7 @@ $csrf = sentryiq_csrf_token();
         <h3>Legacy Documents — Encrypt &amp; Migrate</h3>
         <p>These older files are still stored in plaintext on the server. Migrate them to browser-encrypted storage, then the old server copy is securely removed from the document index and filesystem.</p>
         <div id="browser-vault-legacy-document-list"></div>
-        <iframe id="browser-vault-gallery-frame" title="SentryIQ Secure Gallery" hidden style="width:100%;min-height:900px;border:1px solid #334155;border-radius:12px;"></iframe>
+        <iframe id="browser-vault-gallery-frame" class="browser-vault-gallery-frame" title="SentryIQ Secure Gallery" hidden></iframe>
         <h3>Vault Records</h3>
         <div class="form-group"><label for="browser-vault-record-search">Search</label><input id="browser-vault-record-search" class="input-field" maxlength="256" placeholder="Search labels, usernames, URLs, notes"></div>
         <div class="form-group"><label for="browser-vault-record-category-filter">Category</label><select id="browser-vault-record-category-filter" class="input-field"><option value="">All categories</option></select></div>
