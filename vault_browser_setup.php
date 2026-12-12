@@ -3,22 +3,84 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/security_bootstrap.php';
+require_once __DIR__ . '/app/Security/FirstRunPath.php';
+require_once __DIR__ . '/app/Security/FirstRunInput.php';
 sentryiq_security_bootstrap();
 
-if (($_SESSION['first_run_setup_pending'] ?? false) !== true) {
-    header('Location: vault_browser_login.php', true, 302);
-    exit;
-}
 $dataDirectory = sentryiq_data_dir();
 if ($dataDirectory === '' || !is_dir($dataDirectory) || is_link($dataDirectory)
-    || !is_file($dataDirectory . '/vault_engine.php')
-    || is_file($dataDirectory . '/passwords.enc')) {
+    || !is_file($dataDirectory . '/vault_engine.php')) {
     http_response_code(404);
     exit('First-run browser setup is unavailable.');
 }
+if (is_file($dataDirectory . '/passwords.enc') || is_link($dataDirectory . '/passwords.enc')) {
+    header('Location: vault_browser_login.php', true, 302);
+    exit;
+}
+
+$setupError = '';
+if (($_SESSION['first_run_setup_pending'] ?? false) !== true
+    && $_SERVER['REQUEST_METHOD'] === 'POST'
+    && isset($_POST['resume_browser_setup'])) {
+    sentryiq_require_csrf();
+    $providedInput = \\SentryIQ\\Security\\FirstRunInput::boundedString($_POST, 'setup_install_token', 128);
+    $providedToken = $providedInput === false ? '' : $providedInput;
+    $configuredToken = sentryiq_first_run_configured_install_token();
+    $privateConfigFile = $dataDirectory . '/sentryiq_config.php';
+    $privateConfig = [];
+    if (is_file($privateConfigFile) && !is_link($privateConfigFile) && is_readable($privateConfigFile)) {
+        try { $loaded = require $privateConfigFile; if (is_array($loaded)) $privateConfig = $loaded; } catch (Throwable) { $privateConfig = []; }
+    }
+    $username = trim((string)($privateConfig['username'] ?? ''));
+    $email = trim((string)($privateConfig['two_fa_email'] ?? ''));
+    if ($configuredToken === '' || !sentryiq_first_run_install_token_is_valid($providedToken, $configuredToken)) {
+        $setupError = 'The owner installation token is invalid.';
+    } elseif (!preg_match('/^[A-Za-z0-9._-]{2,64}$/', $username) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $setupError = 'The private installation profile is unavailable.';
+    } elseif (!session_regenerate_id(true)) {
+        $setupError = 'Unable to rotate the setup session. Reload and try again.';
+    } else {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        $_SESSION['first_run_setup_pending'] = true;
+        $_SESSION['first_run_setup_username'] = $username;
+        $_SESSION['first_run_setup_email'] = $email;
+        header('Location: vault_browser_setup.php', true, 302);
+        exit;
+    }
+}
+
+$pending = ($_SESSION['first_run_setup_pending'] ?? false) === true;
+$csrf = sentryiq_csrf_token();
+if (!$pending) {
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="csrf-token" content="<?php echo htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8'); ?>">
+<title>Resume SentryIQ Secure Setup</title>
+<link rel="stylesheet" href="assets/css/sentryiq.css">
+</head>
+<body>
+<main class="box">
+    <h1>Resume Secure Vault Setup</h1>
+    <?php if ($setupError !== ''): ?><p class="error"><?php echo htmlspecialchars($setupError, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
+    <p>The private runtime is prepared, but the browser-encrypted Vault has not yet been created. Enter the owner installation token to resume.</p>
+    <form method="POST" autocomplete="off">
+        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8'); ?>">
+        <label for="setup-install-token">Owner Installation Token</label>
+        <input id="setup-install-token" type="password" name="setup_install_token" maxlength="128" autocomplete="off" required>
+        <button type="submit" name="resume_browser_setup" class="btn btn-primary">Resume Browser Setup</button>
+    </form>
+</main>
+</body>
+</html>
+<?php
+    exit;
+}
 $username = (string)($_SESSION['first_run_setup_username'] ?? '');
 $email = (string)($_SESSION['first_run_setup_email'] ?? '');
-$csrf = sentryiq_csrf_token();
 ?>
 <!DOCTYPE html>
 <html lang="en">
