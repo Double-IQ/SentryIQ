@@ -12,6 +12,10 @@ if ($dataDirectory === '' || !is_dir($dataDirectory) || !is_file($dataDirectory 
 // Upgrade existing Vaults once: the browser-proof verifier did not exist in
 // older installations, so the owner must complete the legacy password/recovery
 // and email-2FA bridge before the browser-only unlock can be enabled.
+if (!is_file($dataDirectory . '/passwords.enc') && ($_SESSION['first_run_setup_pending'] ?? false) === true) {
+    header('Location: vault_browser_setup.php', true, 302);
+    exit;
+}
 $browserVerifier = $dataDirectory . '/vault_browser_auth_verifier.bin';
 if (!is_file($browserVerifier) && !is_link($browserVerifier)) {
     header('Location: index.php?browser_auth_migration=1', true, 302);
