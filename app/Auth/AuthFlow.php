@@ -130,7 +130,7 @@ function sentryiq_complete_browser_auth_migration(string &$vmk, string $username
         exit('Browser authentication migration could not be completed. Contact the administrator.');
     }
     if (function_exists('sodium_memzero')) sodium_memzero($vmk);
-    else $vmk = str_repeat("\\0", 32);
+    else $vmk = str_repeat("\0", 32);
     log_security_event('BROWSER_AUTH_VERIFIER_MIGRATED', get_visitor_ip(), $username);
     sentryiq_lock_vault();
     header('Location: vault_browser_login.php?migration=complete', true, 302);
