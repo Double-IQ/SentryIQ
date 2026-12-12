@@ -139,6 +139,7 @@ try {
         if (is_link(DATA_FILE) || is_link($verifierPath)) return false;
 
         $verifierExists = file_exists($verifierPath);
+        $verifierMatches = false;
         if ($verifierExists) {
             $handle = @fopen($verifierPath, 'rb');
             if (!is_resource($handle)) return false;
@@ -150,12 +151,13 @@ try {
                     || (($linked['mode'] & 0170000) !== 0100000)
                     || $opened['dev'] !== $linked['dev'] || $opened['ino'] !== $linked['ino']
                     || (((int)$opened['mode'] & 0077) !== 0)
-                    || !is_string($storedVerifier) || strlen($storedVerifier) !== 32
-                    || !hash_equals($storedVerifier, $verifier)) return false;
+                    || !is_string($storedVerifier) || strlen($storedVerifier) !== 32) return false;
+                $verifierMatches = hash_equals($storedVerifier, $verifier);
             } finally { fclose($handle); }
         }
 
         if (is_file(DATA_FILE)) {
+            if ($verifierExists && !$verifierMatches) return false;
             $raw = @file_get_contents(DATA_FILE);
             if (!is_string($raw) || $raw === '' || strlen($raw) > 32 * 1024 * 1024) return false;
             try { $existing = json_decode($raw, true, 24, JSON_THROW_ON_ERROR); }
@@ -170,9 +172,12 @@ try {
             // not an initialized Vault. A pending owner setup may safely replace it.
             if ($verifierExists) return false;
         } elseif ($verifierExists) {
-            // Recover the rare verifier-first crash window by writing the
-            // matching envelope only when the browser proves the same verifier.
-            return vault_atomic_replace_envelope_unlocked($envelope);
+            // Recover a verifier-first crash window. If the owner re-authorizes
+            // setup and supplies a new VMK, an orphan verifier without an
+            // envelope is safe to replace because no Vault is yet initialized.
+            if ($verifierMatches) return vault_atomic_replace_envelope_unlocked($envelope);
+            if (!@unlink($verifierPath)) return false;
+            $verifierExists = false;
         }
 
         if (!vault_atomic_replace_envelope_unlocked($envelope)) return false;
