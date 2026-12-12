@@ -391,8 +391,10 @@ $browserTests = [
         ['selector'=>'.btn','property'=>'borderRadius','not'=>'0px'],
         ['selector'=>'.btn','property'=>'boxShadow','not'=>'none'],
     ]],
-    ['type' => 'data', 'label' => 'records_view_data.php', 'url' => '../records_view_data.php', 'expectedContentType' => 'application/json'],
-    ['type' => 'data', 'label' => 'vault_folder_data.php', 'url' => '../vault_folder_data.php', 'expectedContentType' => 'application/json'],
+    ['type' => 'data', 'label' => 'vault-browser-auth challenge', 'url' => '../api/vault-browser-auth.php?action=challenge', 'expectedContentType' => 'application/json'],
+    ['type' => 'data', 'label' => 'Vault ciphertext envelope', 'url' => '../api/vault-envelope.php', 'expectedContentType' => 'application/json'],
+    ['type' => 'data', 'label' => 'Encrypted Documents index', 'url' => '../api/documents-ciphertext.php', 'expectedContentType' => 'application/json'],
+    ['type' => 'data', 'label' => 'Legacy Documents migration index', 'url' => '../api/documents-legacy.php', 'expectedContentType' => 'application/json'],
     ['type' => 'page', 'label' => 'security-features.php', 'url' => '../security-features.php', 'expectedContentType' => 'text/html', 'requiredHtmlRefs' => [
         ['tag'=>'link','value'=>'assets/css/sentryiq.css'],
     ]],
