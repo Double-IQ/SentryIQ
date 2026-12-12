@@ -52,5 +52,6 @@ browserAuthContractAssert(str_contains($browserLogin, "is_link(\$dataDirectory .
 browserAuthContractAssert(substr_count($authFlow, 'sentryiq_complete_browser_auth_migration(') >= 2, 'Both password/2FA and recovery unlock must migrate existing Vault verifiers.');
 browserAuthContractAssert(str_contains($authFlow, 'vault_browser_auth_ensure_verifier($vmk)') && str_contains($authFlow, 'sodium_memzero($vmk)'), 'Verifier migration must derive from the successfully unlocked VMK and clear the transient key.');
 browserAuthContractAssert(str_contains($authFlow, 'sentryiq_lock_vault();') && str_contains($authFlow, 'vault_browser_login.php?migration=complete'), 'Verifier migration must destroy the legacy session and return to browser-only unlock.');
+browserAuthContractAssert(str_contains($authFlow, "\$_SESSION['copy_code_token']") && str_contains($authFlow, '@unlink($tokenPath)'), 'Successful migration must revoke the legacy 2FA copy token.');
 
 echo "Browser Vault authentication API contract checks passed.\\n";
