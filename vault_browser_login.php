@@ -9,6 +9,14 @@ if ($dataDirectory === '' || !is_dir($dataDirectory) || !is_file($dataDirectory 
     header('Location: first_run.php');
     exit;
 }
+// Upgrade existing Vaults once: the browser-proof verifier did not exist in
+// older installations, so the owner must complete the legacy password/recovery
+// and email-2FA bridge before the browser-only unlock can be enabled.
+$browserVerifier = $dataDirectory . '/vault_browser_auth_verifier.bin';
+if (!is_file($browserVerifier) && !is_link($browserVerifier)) {
+    header('Location: index.php?browser_auth_migration=1', true, 302);
+    exit;
+}
 $csrf = sentryiq_csrf_token();
 ?>
 <!DOCTYPE html>
