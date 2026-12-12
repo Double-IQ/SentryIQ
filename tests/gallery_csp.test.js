@@ -25,6 +25,6 @@ test('Only the explicit same-origin embedded Gallery route relaxes frame protect
     const bootstrap = fs.readFileSync(path.join(__dirname, '../app/Security/SecurityBootstrap.php'), 'utf8');
     assert.match(bootstrap, /\$embeddedGalleryRoute = \$script === 'gallery\.php' && \(string\)\(\$_GET\['embedded'\] \?\? ''\) === '1'/);
     assert.match(bootstrap, /if \(\$embeddedGalleryRoute\) header\('X-Frame-Options: SAMEORIGIN'\)/);
-    assert.match(bootstrap, /sentryiq_build_content_security_policy\(\$galleryCspRoute, \$b2Host, \$embeddedGalleryRoute\)/);
+    assert.match(bootstrap, /sentryiq_build_content_security_policy\\(\\$galleryCspRoute, \\$b2Host, \\$embeddedGalleryRoute, \\$browserArgonRoute\\)/);
     assert.match(bootstrap, /\$frameAncestors = \$allowSameOriginFrame \? "'self'" : "'none'"/);
 });
