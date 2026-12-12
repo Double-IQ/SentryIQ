@@ -224,7 +224,7 @@ function sentryiq_security_bootstrap(): void
     // final owner-verified legacy unlock to seed the non-VMK verifier. Keep this
     // narrowly scoped to an explicit migration session and only while absent.
     $browserVerifierPath = $dataDir !== '' ? $dataDir . '/vault_browser_auth_verifier.bin' : '';
-    $browserVerifierMissing = $browserVerifierPath !== '' && !is_link($browserVerifierPath) && !is_file($browserVerifierPath);
+    $browserVerifierMissing = $browserVerifierPath !== '' && !is_link($browserVerifierPath) && !file_exists($browserVerifierPath);
     $browserVaultDataAvailable = $dataDir !== '' && is_file($dataDir . '/passwords.enc') && !is_link($dataDir . '/passwords.enc');
     if ($script === 'index.php' && $browserVerifierMissing && $browserVaultDataAvailable
         && (($_GET['browser_auth_migration'] ?? '') === '1')) {
