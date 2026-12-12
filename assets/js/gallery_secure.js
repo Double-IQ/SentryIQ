@@ -811,6 +811,7 @@
             if (event.data.type !== 'sentryiq-vault-key-unlock' || !Array.isArray(event.data.key) || event.data.key.length !== 32
                 || event.data.key.some(function (byte) { return !Number.isInteger(byte) || byte < 0 || byte > 255; })) return;
             const vmk = new Uint8Array(event.data.key);
+            event.data.key.fill(0);
             if (root.SentryIQVaultKeySession) root.SentryIQVaultKeySession.unlock(vmk);
             unlockWithVaultKey(vmk).catch(function (error) {
                 const status = root.document && root.document.getElementById('secure-gallery-unlock-status');
