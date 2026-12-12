@@ -63,6 +63,7 @@ browserLoginContractAssert(str_contains($bootstrap, '$showFirstRunRecovery') && 
 browserLoginContractAssert(str_contains($bootstrap, "['vault_browser_login.php', 'vault-browser-auth.php']") && str_contains($bootstrap, 'Legacy server-side Vault sessions are retired.'), 'All pre-cutover server-key sessions must be retired except when replaced by a fresh browser-auth session.');
 browserLoginContractAssert(!str_contains($page, 'index.php?password=1'), 'Browser unlock must not advertise the legacy server-side login fallback.');
 browserLoginContractAssert(str_contains($passkeyAuth, "in_array(\$action,['register','login'],true)") && str_contains($passkeyAuth, 'Server-side passkey VMK handling is disabled.'), 'Legacy passkey enrollment and login must not unwrap or retain the VMK server-side.');
+browserLoginContractAssert(!str_contains($passkeyAuth, 'function pk_wrap(') && !str_contains($passkeyAuth, 'function pk_unwrap('), 'The passkey endpoint must not retain server-side VMK wrapping or unwrapping helpers.');
 browserLoginContractAssert(str_contains($authApi, '$_SESSION[\'browser_authenticated\'] = true'), 'Browser login API must establish the browser-only session.');
 browserLoginContractAssert(str_contains($authApi, 'unset($_SESSION[\'master_key\']'), 'Browser login API must clear the server VMK session value.');
 
