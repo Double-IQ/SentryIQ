@@ -56,6 +56,7 @@ browserLoginContractAssert(str_contains($ui, 'browser-vault-settings-form') && s
 browserLoginContractAssert(str_contains($ui, 'browser-vault-generate-password'), 'Browser Vault UI must include a local password generator.');
 browserLoginContractAssert(str_contains($ui, 'action: \'browser-register\'') && str_contains($ui, 'wrapVaultKey(vmk, prfOutput, salt, credentialId)'), 'Passkey enrollment must wrap the VMK in browser before storage.');
 browserLoginContractAssert(str_contains($ui, 'sentryiq-vault-key-lock') && str_contains($ui, 'hidden iframe remains live'), 'Vault lock must propagate to the embedded Gallery even when its iframe is hidden.');
+browserLoginContractAssert(str_contains($ui, 'keyBytes.fill(0)') && str_contains($ui, 'key: keyBytes'), 'Temporary Gallery key handoff bytes must be cleared immediately after postMessage.');
 browserLoginContractAssert(str_contains($login, 'wipePlaintext(records)') && str_contains($login, 'new WeakSet()'), 'Browser authentication must recursively clear nested decrypted account records.');
 browserLoginContractAssert(str_contains($ui, 'wipePlaintext(allRecords)') && str_contains($ui, 'allRecords = [];'), 'Vault lock must clear all UI-held decrypted record copies.');
 browserLoginContractAssert(str_contains($page, 'libsodium.js-0.8.4-sumo.js') && str_contains($page, 'vault_browser_login_ui.js'), 'Browser login page must load pinned local crypto and UI scripts.');
