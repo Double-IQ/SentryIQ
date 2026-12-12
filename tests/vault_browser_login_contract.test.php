@@ -26,6 +26,7 @@ $browserPasskeyCode = $browserPasskeyStart !== false && $browserPasskeyEnd !== f
     ? substr($passkeyAuth, $browserPasskeyStart, $browserPasskeyEnd - $browserPasskeyStart)
     : '';
 browserLoginContractAssert(str_contains($browserPasskeyCode, 'openssl_verify') && str_contains($browserPasskeyCode, "'wrap'=>(array)(\$record['wrap']??[])"), 'Browser passkey API must verify assertion and return only encrypted VMK wrap.');
+browserLoginContractAssert(str_contains($browserPasskeyCode, "\$previous!==0||\$auth['counter']!==0") && str_contains($browserPasskeyCode, 'Passkey signature counter validation failed.'), 'Passkey signature counters must reject rollback to zero after a nonzero counter was observed.');
 browserLoginContractAssert(!str_contains($browserPasskeyCode, 'pk_unwrap(') && !str_contains($browserPasskeyCode, 'sentryiq_mark_authenticated('), 'Browser passkey API must not unwrap or store the VMK server-side.');
 browserLoginContractAssert(str_contains($passkeyAuth, 'browser-register-options') && str_contains($passkeyAuth, "if (\$action==='browser-register')"), 'Browser passkey enrollment must use the separate proof-authenticated registration flow.');
 browserLoginContractAssert(str_contains($passkeysPage, 'sentryiq_require_browser_auth();') && str_contains($passkeysPage, 'passkey-message'), 'Passkey management must remain available under the browser-only session.');
