@@ -21,5 +21,7 @@ legacyDocumentsMigrationAssert(str_contains($ui, 'api/documents-legacy.php?actio
 legacyDocumentsMigrationAssert(str_contains($ui, 'legacySourceId: item.id') && str_contains($ui, 'old server plaintext copy deleted'), 'Migration must record the encrypted source mapping and confirm old plaintext removal.');
 legacyDocumentsMigrationAssert(str_contains($ui, 'EncryptedDocumentsClient.upload(contentId, plaintext'), 'Legacy plaintext must be encrypted locally before upload.');
 legacyDocumentsMigrationAssert(str_contains($ui, 'action: \'delete\''), 'Legacy source deletion must be CSRF-protected after successful encrypted upload.');
+legacyDocumentsMigrationAssert(str_contains($ui, 'try { await initialize(); } catch (_) {}') && str_contains($ui, 'legacySourceId: item.id'), 'Committed encrypted migrations must refresh the index so retries can delete only the remaining legacy plaintext.');
+legacyDocumentsMigrationAssert(str_contains($ui, 'if (encryptedMetadata) encryptedMetadata.fill(0);'), 'Migration must clear the encrypted metadata plaintext buffer after upload or failure.');
 
 echo "Legacy Documents browser migration contract checks passed.\\n";
