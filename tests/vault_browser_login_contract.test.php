@@ -61,6 +61,7 @@ browserLoginContractAssert(str_contains($ui, 'keyBytes.fill(0)') && str_contains
 browserLoginContractAssert(str_contains($gallery, 'event.data.key.fill(0)') && str_contains($gallery, 'new Uint8Array(event.data.key)'), 'Gallery must clear its cloned parent-message VMK bytes after copying into a zeroable buffer.');
 browserLoginContractAssert(str_contains($login, 'wipePlaintext(records)') && str_contains($login, 'new WeakSet()'), 'Browser authentication must recursively clear nested decrypted account records.');
 browserLoginContractAssert(str_contains($ui, 'wipePlaintext(allRecords)') && str_contains($ui, 'allRecords = [];'), 'Vault lock must clear all UI-held decrypted record copies.');
+browserLoginContractAssert(str_contains($ui, "browser-vault-settings-email').value = ''") && str_contains($ui, "'browser-vault-settings-email'"), 'Vault lock and pagehide must clear decrypted settings fields from the DOM.');
 browserLoginContractAssert(str_contains($page, 'libsodium.js-0.8.4-sumo.js') && str_contains($page, 'vault_browser_login_ui.js'), 'Browser login page must load pinned local crypto and UI scripts.');
 browserLoginContractAssert(str_contains($bootstrap, "header('Location: vault_browser_login.php')"), 'Locked default Vault entry must route to browser-only unlock.');
 browserLoginContractAssert(str_contains($bootstrap, '$showFirstRunRecovery') && str_contains($bootstrap, 'sentryiq_lock_vault();'), 'Canonical Vault cutover must preserve first-run recovery display and clear legacy PHP VMK sessions.');
