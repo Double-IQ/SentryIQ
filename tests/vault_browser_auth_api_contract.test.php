@@ -6,7 +6,9 @@ $auth = file_get_contents(__DIR__ . '/../api/vault-browser-auth.php');
 $bootstrap = file_get_contents(__DIR__ . '/../app/Security/SecurityBootstrap.php');
 $vaultApi = file_get_contents(__DIR__ . '/../api/vault-envelope.php');
 $documentsApi = file_get_contents(__DIR__ . '/../api/documents-ciphertext.php');
-foreach ([$auth, $bootstrap, $vaultApi, $documentsApi] as $source) {
+$authFlow = file_get_contents(__DIR__ . '/../app/Auth/AuthFlow.php');
+$browserLogin = file_get_contents(__DIR__ . '/../vault_browser_login.php');
+foreach ([$auth, $bootstrap, $vaultApi, $documentsApi, $authFlow, $browserLogin] as $source) {
     if (!is_string($source)) throw new RuntimeException('Unable to read browser auth contract sources.');
 }
 function browserAuthContractAssert(bool $condition, string $message): void
@@ -38,5 +40,13 @@ browserAuthContractAssert(strpos($bootstrap, "\$script = basename") !== false &&
 browserAuthContractAssert(str_contains($bootstrap, '$hasBrowserAuth'), 'Browser auth sessions must honor idle and absolute session expiry.');
 browserAuthContractAssert(str_contains($vaultApi, 'sentryiq_require_browser_auth();'), 'Vault ciphertext endpoint must accept browser-proof sessions.');
 browserAuthContractAssert(str_contains($documentsApi, 'sentryiq_require_browser_auth();'), 'Documents ciphertext endpoint must accept browser-proof sessions.');
+browserAuthContractAssert(str_contains($bootstrap, "\$_GET['browser_auth_migration']") && str_contains($bootstrap, "\$_SESSION['browser_auth_migration']"), 'Only an explicit session-scoped migration may temporarily reach legacy login for an unprovisioned verifier.');
+browserAuthContractAssert(str_contains($browserLogin, "index.php?browser_auth_migration=1"), 'Existing Vaults without a verifier must be routed through the one-time migration.');
+browserAuthContractAssert(substr_count($authFlow, 'sentryiq_complete_browser_auth_migration(
+
+echo "Browser Vault authentication API contract checks passed.\\n";
+) >= 2, 'Both password/2FA and recovery unlock must migrate existing Vault verifiers.');
+browserAuthContractAssert(str_contains($authFlow, 'vault_browser_auth_ensure_verifier($vmk)') && str_contains($authFlow, 'sodium_memzero($vmk)'), 'Verifier migration must derive from the successfully unlocked VMK and clear the transient key.');
+browserAuthContractAssert(str_contains($authFlow, 'sentryiq_lock_vault();') && str_contains($authFlow, 'vault_browser_login.php?migration=complete'), 'Verifier migration must destroy the legacy session and return to browser-only unlock.');
 
 echo "Browser Vault authentication API contract checks passed.\\n";
