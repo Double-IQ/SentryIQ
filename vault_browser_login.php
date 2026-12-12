@@ -21,7 +21,7 @@ if (!is_file($dataDirectory . '/passwords.enc') || is_link($dataDirectory . '/pa
     exit('The existing Vault data file is unavailable. First-run setup or administrator recovery is required.');
 }
 $browserVerifier = $dataDirectory . '/vault_browser_auth_verifier.bin';
-if (!is_file($browserVerifier) && !is_link($browserVerifier)) {
+if (!file_exists($browserVerifier) && !is_link($browserVerifier)) {
     header('Location: index.php?browser_auth_migration=1', true, 302);
     exit;
 }
