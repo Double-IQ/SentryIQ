@@ -16,6 +16,10 @@ if (!is_file($dataDirectory . '/passwords.enc') && ($_SESSION['first_run_setup_p
     header('Location: vault_browser_setup.php', true, 302);
     exit;
 }
+if (!is_file($dataDirectory . '/passwords.enc') || is_link($dataDirectory . '/passwords.enc')) {
+    http_response_code(503);
+    exit('The existing Vault data file is unavailable. First-run setup or administrator recovery is required.');
+}
 $browserVerifier = $dataDirectory . '/vault_browser_auth_verifier.bin';
 if (!is_file($browserVerifier) && !is_link($browserVerifier)) {
     header('Location: index.php?browser_auth_migration=1', true, 302);
