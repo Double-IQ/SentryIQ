@@ -111,7 +111,7 @@ $ogImageUrl = rtrim((string)($config['base_url'] ?? ''), '/') . '/sentryiq-og.ph
 <?php endif; ?>
 <div class="box">
 <?php if (!$vault_authenticated): ?>
-<?php if (($_SESSION['browser_auth_migration'] ?? false) === true): ?><p class="security-notice">One-time security upgrade: unlock with your existing master password or recovery key and complete email verification. SentryIQ will derive and save the browser-auth verifier from the successfully unlocked Vault key, then destroy this legacy login session. Future Vault unlocks will happen in your browser.</p><?php endif; ?>
+<?php if (($_SESSION['browser_auth_migration'] ?? false) === true): ?><p class="security-notice">One-time security upgrade: unlock with your existing master password or recovery key and complete email verification. During this one-time step, PHP temporarily unwraps the Vault key through the existing legacy login path to derive and save the browser-auth verifier. The legacy session is destroyed immediately after verification. Future Vault unlocks will happen in your browser.</p><?php endif; ?>
 <img class="sentryiq-brand-banner" src="assets/images/sentryiq-logo-wide.webp" width="1952" height="588" alt="SentryIQ" fetchpriority="high">
 <?php if ($vault_error): ?><p class="error">The secure vault could not be opened. No changes have been made.</p>
 <?php elseif (($_GET['recovery'] ?? '') === '1'): ?>
