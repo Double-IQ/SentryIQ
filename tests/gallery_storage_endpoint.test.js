@@ -99,8 +99,8 @@ test('WebAuthn registration, login and Gallery assertion challenges are one-time
         path.join(__dirname, '../app/Auth/PasskeyAuth.php'),
         'utf8'
     );
-    const registerStart = accountPasskey.indexOf("if ($action==='register')");
-    const loginStart = accountPasskey.indexOf("if ($action==='login')");
+    const registerStart = accountPasskey.indexOf("if ($action==='browser-register')");
+    const loginStart = accountPasskey.indexOf("if ($action==='browser-login')");
     const register = accountPasskey.slice(registerStart, loginStart);
     const login = accountPasskey.slice(loginStart);
     assert.ok(register.indexOf("WebAuthnChallenge::consume($_SESSION,'register',time())") >= 0);
