@@ -135,8 +135,7 @@ if ($action === 'verify-key') {
     $challenge = browser_auth_unb64url($challengeEncoded, 32);
     $proof = browser_auth_unb64url($request['proof'] ?? null, 32);
     $email = defined('TWO_FA_EMAIL') ? trim((string)TWO_FA_EMAIL) : '';
-    if ($challenge === false || $proof === false
-        || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) {
+    if ($challenge === false || $proof === false) {
         $throttle->failure('browser_vmk_auth', $ip, 5, 900, 900);
         browser_auth_json(400, ['error' => 'browser_auth_proof_rejected']);
     }
@@ -144,6 +143,11 @@ if ($action === 'verify-key') {
         $throttle->failure('browser_vmk_auth', $ip, 5, 900, 900);
         log_security_event('FAILED_BROWSER_VMK_PROOF', $ip, 'unknown');
         browser_auth_json(401, ['error' => 'browser_auth_proof_rejected']);
+    }
+    // The destination is deployment-controlled, never selected by the browser.
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) {
+        log_security_event('BROWSER_2FA_DESTINATION_NOT_CONFIGURED', $ip, 'browser-vmk-user');
+        browser_auth_json(503, ['error' => 'browser_auth_2fa_destination_not_configured']);
     }
     if (!$throttle->claimCooldown('browser_2fa_email', $ip, 60)) {
         browser_auth_json(429, ['error' => 'verification_email_cooldown']);
