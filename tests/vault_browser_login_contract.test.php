@@ -9,7 +9,8 @@ $authApi = file_get_contents(__DIR__ . '/../api/vault-browser-auth.php');
 $passkeyAuth = file_get_contents(__DIR__ . '/../app/Auth/PasskeyAuth.php');
 $bootstrap = file_get_contents(__DIR__ . '/../app/Security/SecurityBootstrap.php');
 $passkeysPage = file_get_contents(__DIR__ . '/../app/Auth/Passkeys.php');
-foreach ([$login, $ui, $page, $authApi, $passkeyAuth, $bootstrap, $passkeysPage] as $source) {
+$gallery = file_get_contents(__DIR__ . '/../assets/js/gallery_secure.js');
+foreach ([$login, $ui, $page, $authApi, $passkeyAuth, $bootstrap, $passkeysPage, $gallery] as $source) {
     if (!is_string($source)) throw new RuntimeException('Unable to read browser login contract source.');
 }
 function browserLoginContractAssert(bool $condition, string $message): void
@@ -57,6 +58,7 @@ browserLoginContractAssert(str_contains($ui, 'browser-vault-generate-password'),
 browserLoginContractAssert(str_contains($ui, 'action: \'browser-register\'') && str_contains($ui, 'wrapVaultKey(vmk, prfOutput, salt, credentialId)'), 'Passkey enrollment must wrap the VMK in browser before storage.');
 browserLoginContractAssert(str_contains($ui, 'sentryiq-vault-key-lock') && str_contains($ui, 'hidden iframe remains live'), 'Vault lock must propagate to the embedded Gallery even when its iframe is hidden.');
 browserLoginContractAssert(str_contains($ui, 'keyBytes.fill(0)') && str_contains($ui, 'key: keyBytes'), 'Temporary Gallery key handoff bytes must be cleared immediately after postMessage.');
+browserLoginContractAssert(str_contains($gallery, 'event.data.key.fill(0)') && str_contains($gallery, 'new Uint8Array(event.data.key)'), 'Gallery must clear its cloned parent-message VMK bytes after copying into a zeroable buffer.');
 browserLoginContractAssert(str_contains($login, 'wipePlaintext(records)') && str_contains($login, 'new WeakSet()'), 'Browser authentication must recursively clear nested decrypted account records.');
 browserLoginContractAssert(str_contains($ui, 'wipePlaintext(allRecords)') && str_contains($ui, 'allRecords = [];'), 'Vault lock must clear all UI-held decrypted record copies.');
 browserLoginContractAssert(str_contains($page, 'libsodium.js-0.8.4-sumo.js') && str_contains($page, 'vault_browser_login_ui.js'), 'Browser login page must load pinned local crypto and UI scripts.');
