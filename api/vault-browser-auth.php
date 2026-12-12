@@ -118,7 +118,7 @@ $ip = browser_auth_visitor_ip();
 $action = (string)($request['action'] ?? '');
 $requestKeys = array_keys($request); sort($requestKeys);
 $allowedKeys = match ($action) {
-    'verify-key' => ['action', 'csrf_token', 'proof', 'username'],
+    'verify-key' => ['action', 'csrf_token', 'proof'],
     'verify-2fa' => ['action', 'code', 'csrf_token'],
     'lock' => ['action', 'csrf_token'],
     default => [],
@@ -134,9 +134,8 @@ if ($action === 'verify-key') {
     if ($started <= 0 || time() - $started > 300) browser_auth_json(400, ['error' => 'challenge_expired']);
     $challenge = browser_auth_unb64url($challengeEncoded, 32);
     $proof = browser_auth_unb64url($request['proof'] ?? null, 32);
-    $username = trim((string)($request['username'] ?? ''));
     $email = defined('TWO_FA_EMAIL') ? trim((string)TWO_FA_EMAIL) : '';
-    if ($challenge === false || $proof === false || $username === '' || strlen($username) > 128
+    if ($challenge === false || $proof === false
         || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) {
         $throttle->failure('browser_vmk_auth', $ip, 5, 900, 900);
         browser_auth_json(400, ['error' => 'browser_auth_proof_rejected']);
@@ -161,16 +160,16 @@ if ($action === 'verify-key') {
     $headers = "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nFrom: SentryIQ Security <" . $sender . ">\r\nReply-To: " . $sender . "\r\n";
     $message = "Your SentryIQ browser-unlock verification code is: " . $code . "\n\nIt expires in five minutes. If you did not request access, ignore this message.";
     if (!mail($email, 'SentryIQ Vault Access: Browser 2FA', $message, $headers)) {
-        log_security_event('BROWSER_2FA_EMAIL_FAILED', $ip, $username);
+        log_security_event('BROWSER_2FA_EMAIL_FAILED', $ip, 'browser-vmk-user');
         browser_auth_json(503, ['error' => 'verification_email_unavailable']);
     }
     $_SESSION['browser_vmk_pending_code'] = $code;
     $_SESSION['browser_vmk_pending_email'] = $email;
-    $_SESSION['browser_vmk_pending_username'] = $username;
+    $_SESSION['browser_vmk_pending_username'] = 'browser-vmk-user';
     $_SESSION['browser_vmk_pending_started_at'] = time();
     $_SESSION['browser_vmk_2fa_attempts'] = 0;
     $throttle->clear('browser_vmk_auth', $ip);
-    log_security_event('BROWSER_VMK_PROOF_ACCEPTED_2FA_SENT', $ip, $username);
+    log_security_event('BROWSER_VMK_PROOF_ACCEPTED_2FA_SENT', $ip, 'browser-vmk-user');
     browser_auth_json(200, ['protocol' => 'SENTRYIQ-BROWSER-AUTH-V1', 'status' => 'pending_2fa']);
 }
 
