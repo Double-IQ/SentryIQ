@@ -216,16 +216,20 @@ function sentryiq_security_bootstrap(): void
     $browserArgonRoute = $script === 'vault_browser_login.php';
     header('Content-Security-Policy: ' . sentryiq_build_content_security_policy($galleryCspRoute, $b2Host, $embeddedGalleryRoute, $browserArgonRoute));
     $passkeyPath = $script === 'passkey.php' || $script === 'passkey_login.php' || $script === 'passkey_setup.php' || $script === 'passkey_auth.php';
-    $passwordFallback = isset($_GET['password']) && $_GET['password'] === '1';
 
-    if (!$passkeyPath && !$passwordFallback && $script === 'index.php') {
-        $authenticated = isset($_SESSION['master_key']) && is_string($_SESSION['master_key']) && strlen($_SESSION['master_key']) === 32;
-        if ($authenticated && !sentryiq_has_registered_passkey()) {
-            header('Location: passkey_setup.php');
-            exit;
-        }
-        if (!$authenticated && $dataDir !== '' && is_dir($dataDir)
-            && is_file($dataDir . '/vault_engine.php') && !is_link($dataDir . '/vault_engine.php')) {
+    // The canonical Vault entry is browser-only. Preserve the one-time first-run
+    // recovery-key display, then discard any legacy PHP-held VMK session before
+    // routing the owner into browser-side unlock.
+    if (!$passkeyPath && $script === 'index.php' && $dataDir !== '' && is_dir($dataDir)
+        && is_file($dataDir . '/vault_engine.php') && !is_link($dataDir . '/vault_engine.php')) {
+        $showFirstRunRecovery = (($_GET['setup'] ?? '') === 'complete')
+            && isset($_SESSION['first_run_recovery_key'])
+            && is_string($_SESSION['first_run_recovery_key']);
+        if (!$showFirstRunRecovery) {
+            $hasLegacyServerKey = isset($_SESSION['master_key'])
+                && is_string($_SESSION['master_key'])
+                && strlen($_SESSION['master_key']) === 32;
+            if ($hasLegacyServerKey) sentryiq_lock_vault();
             header('Location: vault_browser_login.php');
             exit;
         }
