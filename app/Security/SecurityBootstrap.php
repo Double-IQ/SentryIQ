@@ -305,10 +305,9 @@ function sentryiq_require_csrf(): void
 
 function sentryiq_require_browser_auth(): void
 {
-    $serverAuthenticated = isset($_SESSION['master_key']) && is_string($_SESSION['master_key']) && strlen($_SESSION['master_key']) === 32;
     $browserAuthenticated = ($_SESSION['browser_authenticated'] ?? false) === true
         && ($_SESSION['auth_mode'] ?? '') === 'browser-vmk-proof';
-    if (!$serverAuthenticated && !$browserAuthenticated) {
+    if (!$browserAuthenticated) {
         http_response_code(403);
         exit('Browser Vault authentication required.');
     }
