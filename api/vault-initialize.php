@@ -119,6 +119,12 @@ try {
     if (!is_array($request) || !vaultInitializeKeys($request, ['envelope','verifier'])) {
         throw new RuntimeException('Initial Vault request fields are invalid.');
     }
+    $dataDirectory = sentryiq_data_dir();
+    if ($dataDirectory === '' || !is_dir($dataDirectory) || is_link($dataDirectory)) {
+        throw new RuntimeException('SentryIQ secure runtime is unavailable.');
+    }
+    require_once $dataDirectory . '/vault_engine.php';
+
     $envelope = $request['envelope'] ?? null;
     if (!is_array($envelope)) throw new RuntimeException('Initial Vault envelope is missing.');
     vaultInitializeValidateEnvelope($envelope);
@@ -128,11 +134,6 @@ try {
     $verifier = base64_decode((string)$request['verifier'], true);
     if (!is_string($verifier) || strlen($verifier) !== 32) throw new RuntimeException('Browser authentication verifier is invalid.');
 
-    $dataDirectory = sentryiq_data_dir();
-    if ($dataDirectory === '' || !is_dir($dataDirectory) || is_link($dataDirectory)) {
-        throw new RuntimeException('SentryIQ secure runtime is unavailable.');
-    }
-    require_once $dataDirectory . '/vault_engine.php';
     $created = vault_with_envelope_lock(static function () use ($envelope, $verifier): bool {
         $verifierPath = vault_browser_auth_verifier_path();
         if (is_link(DATA_FILE) || is_link($verifierPath)) return false;
