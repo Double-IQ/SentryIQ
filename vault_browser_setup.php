@@ -13,7 +13,14 @@ if ($dataDirectory === '' || !is_dir($dataDirectory) || is_link($dataDirectory)
     http_response_code(404);
     exit('First-run browser setup is unavailable.');
 }
-if (is_file($dataDirectory . '/passwords.enc') || is_link($dataDirectory . '/passwords.enc')) {
+require_once $dataDirectory . '/vault_engine.php';
+$vaultFile = $dataDirectory . '/passwords.enc';
+$verifierFile = vault_browser_auth_verifier_path();
+if (is_link($vaultFile) || is_link($verifierFile)) {
+    http_response_code(404);
+    exit('First-run browser setup is unavailable.');
+}
+if (is_file($vaultFile) && is_file($verifierFile)) {
     header('Location: vault_browser_login.php', true, 302);
     exit;
 }
