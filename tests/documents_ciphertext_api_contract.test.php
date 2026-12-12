@@ -18,6 +18,7 @@ documentsCipherApiAssert(str_contains($source, 'X-SentryIQ-Document-Envelope'), 
 documentsCipherApiAssert(str_contains($source, '@link($temporary, $target)'), 'Create-only hard-link commit must prevent overwrite races.');
 documentsCipherApiAssert(str_contains($source, 'is_link($directory)'), 'Storage paths must reject symbolic links.');
 documentsCipherApiAssert(str_contains($source, "'encrypted_client_side' => true"), 'Stored metadata must mark ciphertext-only objects.');
+documentsCipherApiAssert(str_contains($source, "\$quarantine = \$filesDirectory . '/.delete-'") && str_contains($source, "@rename(\$quarantine, \$path)"), 'Encrypted document deletion must quarantine bytes and roll back if metadata removal fails.');
 documentsCipherApiAssert(!str_contains($source, "'original_name'"), 'Server metadata must not persist cleartext document names.');
 documentsCipherApiAssert(!str_contains($source, "'mime' =>"), 'Server metadata must not persist cleartext MIME metadata.');
 
