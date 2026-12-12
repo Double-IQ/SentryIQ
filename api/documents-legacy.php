@@ -121,7 +121,23 @@ $item = $store->all()[$id] ?? null;
 if (!is_array($item) || ($item['encrypted_client_side'] ?? false) === true) legacy_docs_json(404, ['error' => 'document_not_found']);
 try { $meta = legacy_docs_metadata(array_merge($item, ['id' => $id]), $filesDirectory . '/' . (string)($item['filename'] ?? '')); }
 catch (Throwable) { legacy_docs_json(404, ['error' => 'document_not_found']); }
-try { $store->remove($id); }
-catch (Throwable) { legacy_docs_json(500, ['error' => 'document_delete_failed']); }
-if (is_link($meta['path']) || !@unlink($meta['path'])) legacy_docs_json(500, ['error' => 'document_delete_failed']);
+// Move the plaintext file out of its live name before changing the index. This
+// prevents a failed index update from leaving a listed document with no file,
+// and gives us a rollback path if metadata commit fails.
+$quarantine = $filesDirectory . '/.legacy-delete-' . bin2hex(random_bytes(16));
+if (is_link($meta['path']) || !is_file($meta['path']) || !@rename($meta['path'], $quarantine)) {
+    legacy_docs_json(500, ['error' => 'document_delete_failed']);
+}
+try {
+    $store->remove($id);
+} catch (Throwable) {
+    if (!is_link($quarantine) && is_file($quarantine)) @rename($quarantine, $meta['path']);
+    legacy_docs_json(500, ['error' => 'document_delete_failed']);
+}
+if (is_link($quarantine) || !@unlink($quarantine)) {
+    // The file is no longer indexed or reachable through the legacy API. Log
+    // the cleanup failure for an administrator rather than restoring plaintext.
+    error_log('SentryIQ legacy document quarantine cleanup failed for ID ' . $id);
+    legacy_docs_json(500, ['error' => 'document_cleanup_pending']);
+}
 legacy_docs_json(200, ['protocol' => 'SENTRYIQ-LEGACY-DOCUMENTS-V1', 'deleted' => true, 'id' => $id]);
