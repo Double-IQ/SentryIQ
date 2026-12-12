@@ -27,6 +27,12 @@ browserAuthContractAssert(str_contains($auth, "unset(\$_SESSION['browser_authent
 browserAuthContractAssert(str_contains($auth, '$_SESSION[\'browser_authenticated\'] = true'), 'Successful browser auth must establish a browser-only session marker.');
 browserAuthContractAssert(str_contains($auth, 'unset($_SESSION[\'master_key\']'), 'Browser-only authentication must not retain the VMK in the PHP session.');
 browserAuthContractAssert(str_contains($bootstrap, 'function sentryiq_require_browser_auth'), 'Ciphertext routes need a separate browser proof auth gate.');
+$browserGateStart = strpos($bootstrap, 'function sentryiq_require_browser_auth');
+$browserGateEnd = strpos($bootstrap, 'function sentryiq_require_auth', $browserGateStart === false ? 0 : $browserGateStart);
+$browserGate = $browserGateStart !== false && $browserGateEnd !== false
+    ? substr($bootstrap, $browserGateStart, $browserGateEnd - $browserGateStart)
+    : '';
+browserAuthContractAssert(str_contains($browserGate, "\$_SESSION['browser_authenticated']") && !str_contains($browserGate, "\$_SESSION['master_key']"), 'Ciphertext APIs must reject legacy server-key-only sessions.');
 browserAuthContractAssert(strpos($bootstrap, "\$script = basename") !== false && strpos($bootstrap, "\$script = basename") < strpos($bootstrap, "\$embeddedGalleryRoute ="), 'The Gallery embedding route must be identified before its frame policy is selected.');
 browserAuthContractAssert(str_contains($bootstrap, '$hasBrowserAuth'), 'Browser auth sessions must honor idle and absolute session expiry.');
 browserAuthContractAssert(str_contains($vaultApi, 'sentryiq_require_browser_auth();'), 'Vault ciphertext endpoint must accept browser-proof sessions.');
