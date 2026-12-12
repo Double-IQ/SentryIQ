@@ -134,7 +134,20 @@ if ($action === 'verify-key') {
     if ($started <= 0 || time() - $started > 300) browser_auth_json(400, ['error' => 'challenge_expired']);
     $challenge = browser_auth_unb64url($challengeEncoded, 32);
     $proof = browser_auth_unb64url($request['proof'] ?? null, 32);
-    $email = defined('TWO_FA_EMAIL') ? trim((string)TWO_FA_EMAIL) : '';
+    // First-run setup stores the owner 2FA destination in the private runtime config.
+    // Read that provisioned value directly; the public pointer config intentionally omits it.
+    $email = '';
+    $privateConfigFile = $dataDirectory . '/sentryiq_config.php';
+    if (is_file($privateConfigFile) && !is_link($privateConfigFile)) {
+        try {
+            $privateConfig = require $privateConfigFile;
+            if (is_array($privateConfig)) $email = trim((string)($privateConfig['two_fa_email'] ?? ''));
+        } catch (Throwable) {
+            $email = '';
+        }
+    }
+    // Retain compatibility with deployments that provision the legacy constant.
+    if ($email === '' && defined('TWO_FA_EMAIL')) $email = trim((string)TWO_FA_EMAIL);
     if ($challenge === false || $proof === false) {
         $throttle->failure('browser_vmk_auth', $ip, 5, 900, 900);
         browser_auth_json(400, ['error' => 'browser_auth_proof_rejected']);
