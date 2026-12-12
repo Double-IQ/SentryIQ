@@ -19,7 +19,7 @@ browserAuthContractAssert(str_contains($auth, "'verify-key' => ['action', 'csrf_
 browserAuthContractAssert(str_contains($auth, 'defined(\'TWO_FA_EMAIL\') ? trim((string)TWO_FA_EMAIL) :'), 'Browser proof 2FA destination must be server-configured.');
 browserAuthContractAssert(str_contains($auth, 'browser_auth_2fa_destination_not_configured'), 'Missing server-side 2FA destination must fail explicitly after valid VMK proof.');
 browserAuthContractAssert(str_contains($auth, 'claimCooldown(\'browser_vmk_challenge\''), 'Challenge issuance must be rate-limited.');
-browserAuthContractAssert(str_contains($auth, "$_SERVER['CONTENT_LENGTH']") && str_contains($auth, '8192'), 'Browser auth JSON requests must be bounded.');
+browserAuthContractAssert(str_contains($auth, '$_SERVER[\'CONTENT_LENGTH\']') && str_contains($auth, '8192'), 'Browser auth JSON requests must be bounded.');
 browserAuthContractAssert(str_contains($auth, 'browser_vmk_pending_code') && str_contains($auth, 'verification_expired'), 'Email 2FA must expire and clear pending codes.');
 browserAuthContractAssert(str_contains($auth, 'session_regenerate_id(true)'), 'Successful browser authentication and lock must rotate the session ID.');
 browserAuthContractAssert(str_contains($auth, "unset(\$_SESSION['browser_authenticated'], \$_SESSION['auth_mode']"), 'Vault lock must revoke the browser-only server session.');
