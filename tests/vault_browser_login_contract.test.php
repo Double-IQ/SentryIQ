@@ -27,6 +27,7 @@ $browserPasskeyCode = $browserPasskeyStart !== false && $browserPasskeyEnd !== f
 browserLoginContractAssert(str_contains($browserPasskeyCode, 'openssl_verify') && str_contains($browserPasskeyCode, "'wrap'=>(array)(\$record['wrap']??[])"), 'Browser passkey API must verify assertion and return only encrypted VMK wrap.');
 browserLoginContractAssert(!str_contains($browserPasskeyCode, 'pk_unwrap(') && !str_contains($browserPasskeyCode, 'sentryiq_mark_authenticated('), 'Browser passkey API must not unwrap or store the VMK server-side.');
 browserLoginContractAssert(str_contains($passkeyAuth, 'browser-register-options') && str_contains($passkeyAuth, "if (\$action==='browser-register')"), 'Browser passkey enrollment must use the separate proof-authenticated registration flow.');
+browserLoginContractAssert(str_contains($passkeyAuth, "\$contentLength>65536") && str_contains($passkeyAuth, "0,65537"), 'Passkey assertion and registration request bodies must be size bounded.');
 browserLoginContractAssert(str_contains($login, 'createChallengeProof(masterKey, snapshot.challenge)'), 'Browser must prove VMK possession without posting the VMK.');
 browserLoginContractAssert(str_contains($login, 'action: \'verify-key\''), 'Browser login must submit the key-possession proof.');
 browserLoginContractAssert(!str_contains($login, 'email: email'), 'Browser login must not choose the server-side 2FA destination.');
