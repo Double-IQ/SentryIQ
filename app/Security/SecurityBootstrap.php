@@ -213,7 +213,7 @@ function sentryiq_security_bootstrap(): void
             $b2Host = '';
         }
     }
-    $browserArgonRoute = $script === 'vault_browser_login.php';
+    $browserArgonRoute = in_array($script, ['vault_browser_login.php', 'vault_browser_setup.php'], true);
     header('Content-Security-Policy: ' . sentryiq_build_content_security_policy($galleryCspRoute, $b2Host, $embeddedGalleryRoute, $browserArgonRoute));
     $passkeyPath = $script === 'passkey.php' || $script === 'passkey_login.php' || $script === 'passkey_setup.php' || $script === 'passkey_auth.php';
 
@@ -239,6 +239,10 @@ function sentryiq_security_bootstrap(): void
             && isset($_SESSION['first_run_recovery_key'])
             && is_string($_SESSION['first_run_recovery_key']);
         if (!$showFirstRunRecovery && !$browserAuthMigration) {
+            if (!is_file($dataDir . '/passwords.enc') && ($_SESSION['first_run_setup_pending'] ?? false) === true) {
+                header('Location: vault_browser_setup.php');
+                exit;
+            }
             $hasLegacyServerKey = isset($_SESSION['master_key'])
                 && is_string($_SESSION['master_key'])
                 && strlen($_SESSION['master_key']) === 32;
