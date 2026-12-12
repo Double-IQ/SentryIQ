@@ -92,9 +92,9 @@ first_run_log('FIRST_RUN_PAGE_LOADED', ['data_dir_configured' => $directory !== 
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['complete_first_run'])) {
     sentryiq_require_csrf();
-    $usernameInput = \\SentryIQ\\Security\\FirstRunInput::boundedString($_POST, 'setup_username', 64);
-    $emailInput = \\SentryIQ\\Security\\FirstRunInput::boundedString($_POST, 'setup_email', 254);
-    $tokenInput = \\SentryIQ\\Security\\FirstRunInput::boundedString($_POST, 'setup_install_token', 128);
+    $usernameInput = \SentryIQ\Security\FirstRunInput::boundedString($_POST, 'setup_username', 64);
+    $emailInput = \SentryIQ\Security\FirstRunInput::boundedString($_POST, 'setup_email', 254);
+    $tokenInput = \SentryIQ\Security\FirstRunInput::boundedString($_POST, 'setup_install_token', 128);
     $inputFieldsValid = $usernameInput !== false && $emailInput !== false && $tokenInput !== false;
     $username = $usernameInput === false ? '' : trim($usernameInput);
     $email = $emailInput === false ? '' : trim($emailInput);
