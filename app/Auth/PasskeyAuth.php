@@ -277,7 +277,9 @@ try {
         $clientHash=hash('sha256',$clientData,true);
         if (openssl_verify($authData.$clientHash,$signature,$key,OPENSSL_ALGO_SHA256)!==1) throw new RuntimeException('Passkey signature verification failed.');
         $previous=(int)($record['sign_count']??0);
-        if ($auth['counter']!==0&&$previous!==0&&$auth['counter']<=$previous) throw new RuntimeException('Passkey signature counter validation failed.');
+        if ($previous!==0||$auth['counter']!==0) {
+            if ($auth['counter']<=$previous) throw new RuntimeException('Passkey signature counter validation failed.');
+        }
         $store['credentials'][$index]['sign_count']=max($previous,$auth['counter']);
         pk_save($store);
         unset($_SESSION['pk_login_challenge']);
