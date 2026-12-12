@@ -115,8 +115,7 @@
                     action: 'verify-key',
                     csrf_token: csrf,
                     proof: bytesToB64url(proof),
-                    username: username,
-                    email: email
+                    username: username
                 }, csrf);
             } finally { proof.fill(0); }
             if (!result || result.protocol !== 'SENTRYIQ-BROWSER-AUTH-V1' || result.status !== 'pending_2fa') {
