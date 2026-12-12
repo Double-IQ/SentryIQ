@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/security_bootstrap.php';
 sentryiq_security_bootstrap();
-sentryiq_require_auth();
+sentryiq_require_browser_auth();
 
 require_once __DIR__ . '/cloud/Gallery/Storage/BackblazeB2Signer.php';
 
@@ -90,7 +90,7 @@ try {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         sentryiq_require_csrf();
-        sentryiq_require_fresh_auth();
+        sentryiq_require_browser_fresh_auth();
         $action = (string)($_POST['action'] ?? '');
         if ($action === 'save') {
             $configuration = [
