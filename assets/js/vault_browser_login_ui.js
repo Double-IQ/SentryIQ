@@ -12,6 +12,18 @@
 
     function setStatus(message) { status.textContent = message || ''; }
 
+    function wipePlaintext(value, seen) {
+        if (!value || typeof value !== 'object') return;
+        var visited = seen || new WeakSet();
+        if (visited.has(value)) return;
+        visited.add(value);
+        if (value instanceof Uint8Array) { value.fill(0); return; }
+        Object.keys(value).forEach(function (key) {
+            if (typeof value[key] === 'string') value[key] = '';
+            else if (value[key] && typeof value[key] === 'object') wipePlaintext(value[key], visited);
+        });
+    }
+
     function decodeB64url(value) {
         if (typeof value !== 'string' || !/^[A-Za-z0-9_-]+$/.test(value)) throw new Error('Passkey registration data is invalid.');
         var binary = atob(value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4));
@@ -515,6 +527,10 @@
             sendVaultKeyToGalleryFrame();
         }
         if (session.state === 'locked') {
+            wipePlaintext(activeRecords);
+            wipePlaintext(allRecords);
+            activeRecords = [];
+            allRecords = [];
             // A hidden iframe remains live and may still hold Gallery private
             // keys. Always propagate the Vault lock, regardless of visibility.
             if (galleryFrame && galleryFrame.contentWindow) {
