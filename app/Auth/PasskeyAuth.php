@@ -291,7 +291,12 @@ try {
         pk_save(['version'=>1,'prf_salt'=>pk_b64($salt),'credentials'=>$credentials]); unset($_SESSION['pk_register_challenge'],$_SESSION['pk_register_salt']); pk_log_security_event('PASSKEY_REGISTERED',pk_visitor_ip(),(string)($_SESSION['app_username']??'unknown')); passkey_auth_json(['status'=>'ok']);
     }
     if ($action==='delete') {
-        sentryiq_require_auth(); $providedCsrf=(string)($request['csrf_token']??''); $expectedCsrf=(string)($_SESSION['csrf_token']??'');
+        sentryiq_require_browser_auth();
+        $authenticatedAt=(int)($_SESSION['authenticated_at']??0);
+        if ($authenticatedAt<=0||time()-$authenticatedAt>SENTRYIQ_FRESH_AUTH_WINDOW) {
+            throw new RuntimeException('Fresh browser Vault authentication is required before passkey removal.');
+        }
+        $providedCsrf=(string)($request['csrf_token']??''); $expectedCsrf=(string)($_SESSION['csrf_token']??'');
         if ($expectedCsrf===''||$providedCsrf===''||!hash_equals($expectedCsrf,$providedCsrf)) throw new RuntimeException('Security validation failed.');
         $credentialId=(string)($request['credential_id']??''); if (pk_unb64($credentialId)===false) throw new RuntimeException('Invalid passkey identifier.');
         $credentials=is_array($store['credentials']??null)?$store['credentials']:[]; if (count($credentials)<=1) throw new RuntimeException('The last passkey cannot be removed. Keep at least one passkey registered, or use password recovery.');
