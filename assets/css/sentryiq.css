@@ -272,3 +272,7 @@ body { background:var(--neo-bg); color:var(--neo-text); }
 .gallery-settings-inline-9{display:flex;align-items:center;gap:10px;cursor:pointer;}
 
 .gallery-settings-inline-10{width:18px;height:18px;}
+
+
+/* Embedded browser Vault Gallery frame. */
+.browser-vault-gallery-frame{width:100%;min-height:900px;border:1px solid #334155;border-radius:12px;}
