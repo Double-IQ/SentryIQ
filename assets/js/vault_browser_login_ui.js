@@ -414,12 +414,16 @@
         if (!galleryFrame || !galleryFrame.contentWindow || galleryFrame.hidden) return;
         var vmk = window.SentryIQVaultKeySession.getMasterKey();
         if (!vmk) return;
+        var keyBytes = Array.from(vmk);
         try {
             galleryFrame.contentWindow.postMessage({
                 type: 'sentryiq-vault-key-unlock',
-                key: Array.from(vmk)
+                key: keyBytes
             }, window.location.origin);
-        } finally { vmk.fill(0); }
+        } finally {
+            keyBytes.fill(0);
+            vmk.fill(0);
+        }
     }
 
     byId('browser-vault-register-passkey').addEventListener('click', async function () {
