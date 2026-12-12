@@ -132,7 +132,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['complete_first_run'])
             require_once $engineTarget;
             require_once $iconCacheTarget;
             if (!ensure_sentryiq_data_directory()) throw new RuntimeException('secure_runtime_verification_failed');
-            if (is_file($directory . '/passwords.enc') || is_file($directory . '/browser_auth.verifier')) {
+            if (is_file($directory . '/passwords.enc') || is_link($directory . '/passwords.enc') || is_file(vault_browser_auth_verifier_path()) || is_link(vault_browser_auth_verifier_path())) {
                 throw new RuntimeException('vault_already_initialized');
             }
             if (@file_put_contents($pointerConfigFile, $pointerConfig, LOCK_EX) === false || !@chmod($pointerConfigFile, 0600)) {
