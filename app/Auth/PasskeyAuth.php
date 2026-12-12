@@ -257,6 +257,11 @@ try {
         $store['credentials']=$remaining; pk_save($store); pk_log_security_event('PASSKEY_REMOVED',pk_visitor_ip(),(string)($_SESSION['app_username']??'unknown'),['credential_id'=>$credentialId]); passkey_auth_json(['status'=>'ok']);
     }
     if ($action==='browser-login') {
+        // Bind the assertion POST to the same-origin browser session as the
+        // challenge. The WebAuthn challenge already prevents forged assertions;
+        // CSRF validation adds an explicit session-origin check as well.
+        $providedCsrf=(string)($request['csrf_token']??''); $expectedCsrf=(string)($_SESSION['csrf_token']??'');
+        if ($expectedCsrf===''||$providedCsrf===''||!hash_equals($expectedCsrf,$providedCsrf)) throw new RuntimeException('Security validation failed.');
         $challenge=\SentryIQ\Auth\WebAuthnChallenge::consume($_SESSION,'login',time());
         $salt=pk_unb64((string)($store['prf_salt']??''));
         if ($challenge===false||strlen($challenge)!==32||$salt===false||strlen($salt)!==32) throw new RuntimeException('Passkey login session expired.');
