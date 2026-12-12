@@ -114,6 +114,39 @@
         }
     }
 
+    async function encryptInitialVaultRecords(records, vmk, kdfInput, keyWrap, recoveryWrap) {
+        if (!Array.isArray(records)) fail('payload_not_array');
+        var kdf = validateKdf(kdfInput);
+        if (!keyWrap || typeof keyWrap !== 'object' || !recoveryWrap || typeof recoveryWrap !== 'object') {
+            fail('initial_key_wrappers_missing');
+        }
+        var key = await importVmk(vmk, 'encrypt');
+        var plaintext = encoder.encode(JSON.stringify(records));
+        if (plaintext.length === 0 || plaintext.length > 32 * 1024 * 1024) fail('payload_size_invalid');
+        var nonce = root.crypto.getRandomValues(new Uint8Array(NONCE_BYTES));
+        var aad = encoder.encode(canonicalAad(kdf));
+        var sealed;
+        try {
+            sealed = new Uint8Array(await root.crypto.subtle.encrypt({
+                name: 'AES-GCM', iv: nonce, additionalData: aad, tagLength: 128
+            }, key, plaintext));
+        } finally {
+            plaintext.fill(0);
+        }
+        if (sealed.length <= TAG_BYTES) fail('encryption_failed');
+        return {
+            version: VERSION,
+            kdf: kdf,
+            cipher: { name: 'aes-256-gcm', nonce_bytes: NONCE_BYTES, tag_bytes: TAG_BYTES },
+            key_wrap: keyWrap,
+            recovery_wrap: recoveryWrap,
+            aad: base64FromBytes(aad),
+            nonce: base64FromBytes(nonce),
+            tag: base64FromBytes(sealed.slice(sealed.length - TAG_BYTES)),
+            ciphertext: base64FromBytes(sealed.slice(0, sealed.length - TAG_BYTES))
+        };
+    }
+
     async function encryptVaultRecords(records, vmk, envelope) {
         if (!Array.isArray(records)) fail('payload_not_array');
         var parts = validateEnvelope(envelope);
@@ -147,6 +180,7 @@
 
     root.SentryIQVaultRecordsCrypto = Object.freeze({
         decryptVaultRecords: decryptVaultRecords,
-        encryptVaultRecords: encryptVaultRecords
+        encryptVaultRecords: encryptVaultRecords,
+        encryptInitialVaultRecords: encryptInitialVaultRecords
     });
 }(typeof globalThis !== 'undefined' ? globalThis : window));
