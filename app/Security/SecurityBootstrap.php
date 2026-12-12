@@ -338,6 +338,16 @@ function sentryiq_require_browser_auth(): void
     $_SESSION['last_activity'] = time();
 }
 
+function sentryiq_require_browser_fresh_auth(): void
+{
+    sentryiq_require_browser_auth();
+    $authenticatedAt = (int)($_SESSION['authenticated_at'] ?? 0);
+    if ($authenticatedAt <= 0 || (time() - $authenticatedAt) > SENTRYIQ_FRESH_AUTH_WINDOW) {
+        http_response_code(403);
+        exit('Fresh browser authentication required. Lock and unlock the Vault again.');
+    }
+}
+
 function sentryiq_require_auth(): void
 {
     if (!isset($_SESSION['master_key']) || !is_string($_SESSION['master_key']) || strlen($_SESSION['master_key']) !== 32) {
