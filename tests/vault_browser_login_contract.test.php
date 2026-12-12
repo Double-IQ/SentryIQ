@@ -35,6 +35,7 @@ browserLoginContractAssert(str_contains($login, 'action: \'verify-2fa\''), 'Brow
 browserLoginContractAssert(str_contains($login, 'VaultBrowserController.unlock(keyForController)'), 'Browser login must hand the unlocked key to the in-memory Vault controller.');
 browserLoginContractAssert(!str_contains($login, 'master_key:'), 'Browser login must not serialize the VMK into request payloads.');
 browserLoginContractAssert(str_contains($ui, 'SentryIQVaultBrowserController.addRecord(record)'), 'Browser UI must use encrypted client CRUD.');
+browserLoginContractAssert(str_contains($ui, "BEGIN PUBLIC KEY-----\\n") && !str_contains($ui, "BEGIN PUBLIC KEY-----\\\\n"), 'Browser passkey public key must be encoded as PEM with real line breaks.');
 browserLoginContractAssert(str_contains($ui, 'SentryIQVaultBrowserController.updateRecord(id, record)'), 'Browser UI must use encrypted client edit.');
 browserLoginContractAssert(str_contains($ui, 'SentryIQVaultBrowserController.deleteRecord'), 'Browser UI must use encrypted client delete.');
 browserLoginContractAssert(str_contains($ui, 'browser-vault-record-search') && str_contains($ui, 'browser-vault-record-category-filter') && str_contains($ui, 'browser-vault-record-folder-filter'), 'Browser Vault UI must support search, category and folder filtering.');
