@@ -548,3 +548,9 @@ Added a browser-authenticated migration API to enumerate/download the old server
 ## 2026-12-11 browser Vault UI parity expansion
 
 Expanded the browser Vault dashboard with searchable record cards, category and folder filters, credential/secure-note record types, local cryptographic password generation, and encrypted account username/2FA-email settings updates. All record/settings mutations continue through browser AES-GCM encryption and the shared revision CAS endpoint. Contract checks cover these controls; the final test run remains pending.
+
+## 2026-12-12 canonical browser-only Vault entry cutover
+
+The canonical `index.php` entry now routes to `vault_browser_login.php` for provisioned Vaults, including requests carrying a legacy PHP-held VMK session; those legacy sessions are destroyed before redirect. The one-time first-run recovery-key display is explicitly preserved. The browser unlock page no longer advertises the server-side password fallback, and legacy WebAuthn `register`/`login` actions that unwrap or retain the VMK in PHP are rejected. Browser passkey enrollment and assertion remain on their distinct `browser-register`/`browser-login` paths.
+
+This is a runtime cutover for the canonical Vault entry, not proof that every historical direct endpoint or every legacy document has been retired. The legacy Documents migration endpoint remains available only to the authenticated browser session so existing plaintext files can be encrypted client-side before removal from the active storage path. Final repository-wide route review, integrated CI, browser/device validation, deployment preflight, and production cutover verification remain required.
