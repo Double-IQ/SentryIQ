@@ -574,7 +574,10 @@
             'browser-vault-record-password', 'browser-vault-record-notes'].forEach(function (id) {
             byId(id).value = '';
         });
+        wipePlaintext(activeRecords);
+        wipePlaintext(allRecords);
         activeRecords = [];
+        allRecords = [];
         recordList.replaceChildren();
     });
 }());
