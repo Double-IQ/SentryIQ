@@ -31,6 +31,7 @@ browserFirstRunAssert(!str_contains($setupPage, 'name="setup-master-password"')
     && str_contains($setupPage, 'assets/js/vault_browser_setup.js')
     && str_contains($setupPage, 'meta name="csrf-token"'),
     'Browser first-run page must keep password fields local and load the client setup flow.');
+browserFirstRunAssert(str_contains($setupPage, 'resume_browser_setup') && str_contains($setupPage, 'sentryiq_first_run_install_token_is_valid'), 'Interrupted setup must be resumable only with the owner installation token.');
 browserFirstRunAssert(str_contains($setupJs, 'wrapVaultKey') && str_contains($setupJs, 'wrapRecoveryKey')
     && str_contains($setupJs, 'encryptInitialVaultRecords') && str_contains($setupJs, 'deriveVerifier'),
     'Browser first-run must create password/recovery wrappers, encrypted records and the verifier locally.');
