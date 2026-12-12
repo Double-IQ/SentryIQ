@@ -115,6 +115,7 @@ if (!is_array($request) || ($request['action'] ?? '') !== 'delete') legacy_docs_
 $provided = trim((string)($_SERVER['HTTP_X_CSRF_TOKEN'] ?? $request['csrf_token'] ?? ''));
 $expected = (string)($_SESSION['csrf_token'] ?? '');
 if ($provided === '' || $expected === '' || !hash_equals($expected, $provided)) legacy_docs_json(403, ['error' => 'csrf_validation_failed']);
+sentryiq_require_browser_fresh_auth();
 $id = legacy_docs_id($request['id'] ?? null);
 if ($id === false) legacy_docs_json(400, ['error' => 'invalid_document_id']);
 $item = $store->all()[$id] ?? null;
