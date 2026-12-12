@@ -187,6 +187,9 @@ jobs:
       - name: Test bounded first-run setup input handling
         run: php tests/first_run_input.test.php
 
+      - name: Test browser-only first-run Vault initialization
+        run: php tests/browser_first_run_setup_contract.test.php
+
       - name: Test vault icon SSRF protections
         run: php tests/vault_icon_ssrf.test.php
 
