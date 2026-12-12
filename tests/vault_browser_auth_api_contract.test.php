@@ -9,7 +9,8 @@ $documentsApi = file_get_contents(__DIR__ . '/../api/documents-ciphertext.php');
 $authFlow = file_get_contents(__DIR__ . '/../app/Auth/AuthFlow.php');
 $browserLogin = file_get_contents(__DIR__ . '/../vault_browser_login.php');
 $gallerySettings = file_get_contents(__DIR__ . '/../app/Gallery/Settings.php');
-foreach ([$auth, $bootstrap, $vaultApi, $documentsApi, $authFlow, $browserLogin, $gallerySettings] as $source) {
+$selfTest = file_get_contents(__DIR__ . '/../diagnostics/self_test.php');
+foreach ([$auth, $bootstrap, $vaultApi, $documentsApi, $authFlow, $browserLogin, $gallerySettings, $selfTest] as $source) {
     if (!is_string($source)) throw new RuntimeException('Unable to read browser auth contract sources.');
 }
 function browserAuthContractAssert(bool $condition, string $message): void
@@ -43,6 +44,7 @@ browserAuthContractAssert(str_contains($bootstrap, '$hasBrowserAuth'), 'Browser 
 browserAuthContractAssert(str_contains($vaultApi, 'sentryiq_require_browser_auth();'), 'Vault ciphertext endpoint must accept browser-proof sessions.');
 browserAuthContractAssert(str_contains($documentsApi, 'sentryiq_require_browser_auth();'), 'Documents ciphertext endpoint must accept browser-proof sessions.');
 browserAuthContractAssert(str_contains($gallerySettings, 'sentryiq_require_browser_auth();') && str_contains($gallerySettings, 'sentryiq_require_browser_fresh_auth();'), 'Gallery settings must use browser authentication and require fresh auth for changes.');
+browserAuthContractAssert(str_contains($selfTest, "\$_SESSION['browser_authenticated']") && str_contains($selfTest, 'sentryiq_require_browser_auth();') && str_contains($selfTest, 'sentryiq_require_browser_fresh_auth();'), 'Installed self diagnostics must support browser-auth sessions and protect diagnostic writes.');
 browserAuthContractAssert(str_contains($bootstrap, "\$_GET['browser_auth_migration']") && str_contains($bootstrap, "\$_SESSION['browser_auth_migration']"), 'Only an explicit session-scoped migration may temporarily reach legacy login for an unprovisioned verifier.');
 browserAuthContractAssert(str_contains($bootstrap, "\$browserVaultDataAvailable") && str_contains($bootstrap, "!is_link(\$dataDir . '/passwords.enc')"), 'Legacy migration must require a regular encrypted Vault data file.');
 browserAuthContractAssert(str_contains($bootstrap, "|| \$browserAuthMigration") && str_contains($bootstrap, "if (\$browserAuthMigration) \$_SESSION['browser_auth_migration'] = true;"), 'Legacy sessions must be rotated while preserving only the explicit migration intent.');
