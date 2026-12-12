@@ -179,7 +179,28 @@ try {
         if ($user==='') throw new RuntimeException('Authenticated username is unavailable.');
         $challenge=random_bytes(32);
         $challengeEncoded=\SentryIQ\Auth\WebAuthnChallenge::issue($_SESSION,'register',$challenge,time());
-        $salt=pk_request_salt($store);
+        // Establish the shared PRF salt once under the same store lock used
+        // by registration. Concurrent first-time registrations must not each
+        // receive a different salt and invalidate the earlier credential.
+        $registrationLock=pk_lock_store();
+        try {
+            $store=pk_store();
+            $storedSalt=pk_unb64((string)($store['prf_salt']??''));
+            $credentials=is_array($store['credentials']??null)?$store['credentials']:[];
+            if (($storedSalt===false||strlen($storedSalt)!==32) && $credentials!==[]) {
+                throw new RuntimeException('Existing passkey derivation salt is invalid; refusing to replace it.');
+            }
+            $salt=$storedSalt!==false&&strlen($storedSalt)===32?$storedSalt:random_bytes(32);
+            if ($storedSalt===false||strlen($storedSalt)!==32) {
+                $store['version']=1;
+                $store['prf_salt']=pk_b64($salt);
+                $store['credentials']=$credentials;
+                pk_save($store);
+            }
+        } finally {
+            @flock($registrationLock,LOCK_UN);
+            fclose($registrationLock);
+        }
         $_SESSION['pk_register_salt']=pk_b64($salt);
         passkey_auth_json(['status'=>'ok','options'=>[
             'challenge'=>$challengeEncoded,
