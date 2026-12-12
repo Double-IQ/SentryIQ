@@ -118,7 +118,7 @@ $ip = browser_auth_visitor_ip();
 $action = (string)($request['action'] ?? '');
 $requestKeys = array_keys($request); sort($requestKeys);
 $allowedKeys = match ($action) {
-    'verify-key' => ['action', 'csrf_token', 'email', 'proof', 'username'],
+    'verify-key' => ['action', 'csrf_token', 'proof', 'username'],
     'verify-2fa' => ['action', 'code', 'csrf_token'],
     'lock' => ['action', 'csrf_token'],
     default => [],
@@ -135,7 +135,7 @@ if ($action === 'verify-key') {
     $challenge = browser_auth_unb64url($challengeEncoded, 32);
     $proof = browser_auth_unb64url($request['proof'] ?? null, 32);
     $username = trim((string)($request['username'] ?? ''));
-    $email = trim((string)($request['email'] ?? ''));
+    $email = defined('TWO_FA_EMAIL') ? trim((string)TWO_FA_EMAIL) : '';
     if ($challenge === false || $proof === false || $username === '' || strlen($username) > 128
         || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) {
         $throttle->failure('browser_vmk_auth', $ip, 5, 900, 900);
