@@ -205,6 +205,7 @@
         setMessage('Downloading legacy file into this browser for immediate encryption…');
         var rootKey = null;
         var plaintext = null;
+        var encryptedMetadata = null;
         var contentId = randomId();
         var metadataId = randomId();
         var contentCreated = false;
@@ -227,7 +228,7 @@
             var domainEpoch = 1;
             var contentDekId = bytesToB64url(window.crypto.getRandomValues(new Uint8Array(16)));
             var metadataDekId = bytesToB64url(window.crypto.getRandomValues(new Uint8Array(16)));
-            var encryptedMetadata = new TextEncoder().encode(JSON.stringify({
+            encryptedMetadata = new TextEncoder().encode(JSON.stringify({
                 contentObjectId: contentId,
                 filename: String(metadata.name || item.name || 'document'),
                 mimeType: String(metadata.mime || 'application/octet-stream'),
@@ -263,11 +264,17 @@
                 if (contentCreated) {
                     try { await window.SentryIQEncryptedDocumentsClient.remove(contentId); } catch (_) {}
                 }
+            } else {
+                // Refresh the encrypted index after the upload has committed, even
+                // when legacy-file deletion failed. A retry can then find the
+                // committed legacySourceId and remove only the old plaintext.
+                try { await initialize(); } catch (_) {}
             }
             setMessage(error && error.message ? error.message : 'Legacy document migration failed; original server copy was kept.');
         } finally {
             if (rootKey) rootKey.fill(0);
             if (plaintext) plaintext.fill(0);
+            if (encryptedMetadata) encryptedMetadata.fill(0);
         }
     }
 
