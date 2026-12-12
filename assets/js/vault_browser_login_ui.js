@@ -362,13 +362,26 @@
     byId('browser-vault-record-category-filter').addEventListener('change', renderRecordList);
     byId('browser-vault-record-folder-filter').addEventListener('change', renderRecordList);
 
-    byId('browser-vault-generate-password').addEventListener('click', function () {
+    function generateVaultPassword(length) {
         var alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*()-_=+';
-        var random = window.crypto.getRandomValues(new Uint8Array(24));
-        byId('browser-vault-record-password').value = Array.from(random).map(function (value) {
-            return alphabet[value % alphabet.length];
-        }).join('');
-        random.fill(0);
+        var limit = Math.floor(256 / alphabet.length) * alphabet.length;
+        var output = '';
+        while (output.length < length) {
+            // Rejection sampling avoids the modulo bias introduced by byte % alphabet.length.
+            var random = window.crypto.getRandomValues(new Uint8Array(Math.max(32, (length - output.length) * 2)));
+            try {
+                for (var i = 0; i < random.length && output.length < length; i += 1) {
+                    if (random[i] < limit) output += alphabet[random[i] % alphabet.length];
+                }
+            } finally {
+                random.fill(0);
+            }
+        }
+        return output;
+    }
+
+    byId('browser-vault-generate-password').addEventListener('click', function () {
+        byId('browser-vault-record-password').value = generateVaultPassword(24);
     });
 
     byId('browser-vault-settings-form').addEventListener('submit', async function (event) {
