@@ -684,44 +684,50 @@ function vault_browser_auth_derive_verifier(string $masterKey): string
  * This verifier can authorize a browser session but is not the Vault Master Key
  * and cannot decrypt the Vault or Documents payloads.
  */
+function vault_browser_auth_write_verifier_unlocked(string $verifier): bool
+{
+    if (strlen($verifier) !== 32) return false;
+    $path = vault_browser_auth_verifier_path();
+    if (is_link($path) || file_exists($path)) return false;
+    $temporary = $path . '.tmp-' . bin2hex(random_bytes(12));
+    $handle = @fopen($temporary, 'xb');
+    if (!is_resource($handle)) return false;
+    $ok = false;
+    try {
+        if (!@chmod($temporary, 0600)) return false;
+        $written = 0;
+        while ($written < 32) {
+            $count = fwrite($handle, substr($verifier, $written));
+            if (!is_int($count) || $count <= 0) return false;
+            $written += $count;
+        }
+        if (!fflush($handle)) return false;
+        if (function_exists('fsync') && !@fsync($handle)) return false;
+        $opened = fstat($handle);
+        $linked = @lstat($temporary);
+        if (!is_array($opened) || !is_array($linked)
+            || (($linked['mode'] & 0170000) !== 0100000)
+            || $opened['dev'] !== $linked['dev'] || $opened['ino'] !== $linked['ino']
+            || (int)$opened['size'] !== 32 || (((int)$opened['mode'] & 0077) !== 0)) return false;
+        $ok = true;
+    } finally {
+        fclose($handle);
+        if (!$ok) @unlink($temporary);
+    }
+    if (!$ok || is_link($path) || file_exists($path) || !@rename($temporary, $path)) {
+        @unlink($temporary);
+        return false;
+    }
+    @chmod($path, 0600);
+    return true;
+}
+
 function vault_browser_auth_store_verifier(string $verifier): bool
 {
     if (strlen($verifier) !== 32 || !ensure_sentryiq_data_directory()) return false;
-    $path = vault_browser_auth_verifier_path();
     try {
-        return vault_with_envelope_lock(static function () use ($path, $verifier): bool {
-            if (is_link($path) || file_exists($path)) return false;
-            $temporary = $path . '.tmp-' . bin2hex(random_bytes(12));
-            $handle = @fopen($temporary, 'xb');
-            if (!is_resource($handle)) return false;
-            $ok = false;
-            try {
-                if (!@chmod($temporary, 0600)) return false;
-                $written = 0;
-                while ($written < 32) {
-                    $count = fwrite($handle, substr($verifier, $written));
-                    if (!is_int($count) || $count <= 0) return false;
-                    $written += $count;
-                }
-                if (!fflush($handle)) return false;
-                if (function_exists('fsync') && !@fsync($handle)) return false;
-                $opened = fstat($handle);
-                $linked = @lstat($temporary);
-                if (!is_array($opened) || !is_array($linked)
-                    || (($linked['mode'] & 0170000) !== 0100000)
-                    || $opened['dev'] !== $linked['dev'] || $opened['ino'] !== $linked['ino']
-                    || (int)$opened['size'] !== 32 || (((int)$opened['mode'] & 0077) !== 0)) return false;
-                $ok = true;
-            } finally {
-                fclose($handle);
-                if (!$ok) @unlink($temporary);
-            }
-            if (!$ok || is_link($path) || file_exists($path) || !@rename($temporary, $path)) {
-                @unlink($temporary);
-                return false;
-            }
-            @chmod($path, 0600);
-            return true;
+        return vault_with_envelope_lock(static function () use ($verifier): bool {
+            return vault_browser_auth_write_verifier_unlocked($verifier);
         });
     } catch (Throwable) {
         return false;
