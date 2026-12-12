@@ -139,20 +139,21 @@ try {
     // Installed application + no authenticated session: redirect to login,
     // never return diagnostic JSON.
     [$status, $body] = diagnosticHttpRequest($url);
-    assertDiagnostic($status === 302, 'Unauthenticated installed web request must redirect (HTTP 302); got ' . $status . '.');
+    assertDiagnostic($status === 403, 'Unauthenticated installed web request must be denied (HTTP 403); got ' . $status . '.');
     assertDiagnostic(!str_contains($body, 'POST_INSTALL_DIAGNOSTIC'), 'Unauthenticated web response disclosed diagnostic data.');
 
-    // Installed application + authenticated vault session: diagnostic JSON.
+    // Installed application + authenticated browser-proof session: diagnostic JSON.
     $sessionId = bin2hex(random_bytes(16));
     $authenticatedAt = time();
     file_put_contents(
         $sessionDirectory . '/sess_' . $sessionId,
-        'master_key|s:32:"' . str_repeat('K', 32) . '";'
+        'browser_authenticated|b:1;'
+        . 'auth_mode|s:17:"browser-vmk-proof";'
         . 'authenticated_at|i:' . $authenticatedAt . ';'
         . 'last_activity|i:' . $authenticatedAt . ';'
     );
     [$status, $body] = diagnosticHttpRequest($url, 'PHPSESSID=' . $sessionId);
-    assertDiagnostic($status === 200, 'Authenticated web request must succeed (HTTP 200); got ' . $status . '.');
+    assertDiagnostic($status === 200, 'Browser-authenticated web request must succeed (HTTP 200); got ' . $status . '.');
     $record = json_decode($body, true);
     assertDiagnostic(is_array($record) && ($record['stage'] ?? '') === 'POST_INSTALL_DIAGNOSTIC', 'Authenticated web request must return the diagnostic JSON record.');
 
