@@ -172,7 +172,10 @@ function sentryiq_security_bootstrap(): void
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['lock_vault'])) {
         sentryiq_require_csrf();
-        sentryiq_require_auth();
+        $browserAuthenticated = ($_SESSION['browser_authenticated'] ?? false) === true
+            && ($_SESSION['auth_mode'] ?? '') === 'browser-vmk-proof';
+        if ($browserAuthenticated) sentryiq_require_browser_auth();
+        else sentryiq_require_auth();
 
         if ($dataDir !== '' && is_file($dataDir . '/vault_engine.php') && !is_link($dataDir . '/vault_engine.php')) {
             require_once $dataDir . '/vault_engine.php';
