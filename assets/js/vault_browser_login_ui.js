@@ -515,7 +515,9 @@
             sendVaultKeyToGalleryFrame();
         }
         if (session.state === 'locked') {
-            if (galleryFrame && galleryFrame.contentWindow && !galleryFrame.hidden) {
+            // A hidden iframe remains live and may still hold Gallery private
+            // keys. Always propagate the Vault lock, regardless of visibility.
+            if (galleryFrame && galleryFrame.contentWindow) {
                 galleryFrame.contentWindow.postMessage({ type: 'sentryiq-vault-key-lock' }, window.location.origin);
             }
             activeRecords = [];
