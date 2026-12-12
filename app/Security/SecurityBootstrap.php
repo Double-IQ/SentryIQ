@@ -230,6 +230,13 @@ function sentryiq_security_bootstrap(): void
         && $browserVerifierMissing
         && ($_SESSION['browser_auth_migration'] ?? false) === true;
 
+    if ($script === 'vault_browser_login.php' && $dataDir !== '' && is_dir($dataDir)
+        && is_file($dataDir . '/vault_engine.php') && !is_file($dataDir . '/passwords.enc')
+        && ($_SESSION['first_run_setup_pending'] ?? false) === true) {
+        header('Location: vault_browser_setup.php');
+        exit;
+    }
+
     // The canonical Vault entry is browser-only. Preserve the one-time first-run
     // recovery-key display, then discard any legacy PHP-held VMK session before
     // routing the owner into browser-side unlock.
