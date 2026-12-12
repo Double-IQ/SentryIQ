@@ -178,7 +178,7 @@ try {
         $user=trim((string)($_SESSION['app_username']??''));
         if ($user==='') throw new RuntimeException('Authenticated username is unavailable.');
         $challenge=random_bytes(32);
-        $challengeEncoded=\\SentryIQ\\Auth\\WebAuthnChallenge::issue($_SESSION,'register',$challenge,time());
+        $challengeEncoded=\SentryIQ\Auth\WebAuthnChallenge::issue($_SESSION,'register',$challenge,time());
         $salt=pk_request_salt($store);
         $_SESSION['pk_register_salt']=pk_b64($salt);
         passkey_auth_json(['status'=>'ok','options'=>[
@@ -212,7 +212,7 @@ try {
         if ($expectedCsrf===''||$providedCsrf===''||!hash_equals($expectedCsrf,$providedCsrf)) throw new RuntimeException('Security validation failed.');
         $authenticatedAt=(int)($_SESSION['authenticated_at']??0);
         if ($authenticatedAt<=0||time()-$authenticatedAt>SENTRYIQ_FRESH_AUTH_WINDOW) throw new RuntimeException('Fresh browser Vault authentication is required before passkey registration.');
-        $challenge=\\SentryIQ\\Auth\\WebAuthnChallenge::consume($_SESSION,'register',time());
+        $challenge=\SentryIQ\Auth\WebAuthnChallenge::consume($_SESSION,'register',time());
         $salt=pk_unb64((string)($_SESSION['pk_register_salt']??''));
         unset($_SESSION['pk_register_salt']);
         if ($challenge===false||strlen($challenge)!==32||$salt===false||strlen($salt)!==32) throw new RuntimeException('Browser passkey registration session expired.');
@@ -231,10 +231,10 @@ try {
         $details=openssl_pkey_get_details($key);
         if (!is_array($details)||(int)($details['type']??-1)!==OPENSSL_KEYTYPE_EC||($details['ec']['curve_name']??'')!=='prime256v1') throw new RuntimeException('SentryIQ requires an ES256 passkey.');
         $attestedCoseOffset=0;
-        $attestedCose=\\SentryIQ\\Auth\\WebAuthnCose::decodeFirst($auth['cose_public_key'],$attestedCoseOffset);
+        $attestedCose=\SentryIQ\Auth\WebAuthnCose::decodeFirst($auth['cose_public_key'],$attestedCoseOffset);
         if (!is_array($attestedCose)||$attestedCoseOffset!==strlen($auth['cose_public_key'])) throw new RuntimeException('Passkey attested public key is malformed.');
-        $attestedPublicKeyDer=\\SentryIQ\\Auth\\WebAuthnCose::ec2P256SpkiDer($attestedCose);
-        $submittedPublicKeyDer=\\SentryIQ\\Auth\\WebAuthnCose::pemToDer($publicKey);
+        $attestedPublicKeyDer=\SentryIQ\Auth\WebAuthnCose::ec2P256SpkiDer($attestedCose);
+        $submittedPublicKeyDer=\SentryIQ\Auth\WebAuthnCose::pemToDer($publicKey);
         if (!hash_equals($attestedPublicKeyDer,$submittedPublicKeyDer)) throw new RuntimeException('Submitted passkey public key does not match authenticator attested credential data.');
         $credentialId=pk_b64($rawId);
         $credentials=is_array($store['credentials']??null)?$store['credentials']:[];
@@ -287,7 +287,7 @@ try {
         $store['credentials']=$remaining; pk_save($store); pk_log_security_event('PASSKEY_REMOVED',pk_visitor_ip(),(string)($_SESSION['app_username']??'unknown'),['credential_id'=>$credentialId]); passkey_auth_json(['status'=>'ok']);
     }
     if ($action==='browser-login') {
-        $challenge=\\SentryIQ\\Auth\\WebAuthnChallenge::consume($_SESSION,'login',time());
+        $challenge=\SentryIQ\Auth\WebAuthnChallenge::consume($_SESSION,'login',time());
         $salt=pk_unb64((string)($store['prf_salt']??''));
         if ($challenge===false||strlen($challenge)!==32||$salt===false||strlen($salt)!==32) throw new RuntimeException('Passkey login session expired.');
         $rawId=pk_unb64((string)($request['rawId']??'')); $clientData=pk_unb64((string)($request['clientDataJSON']??'')); $authData=pk_unb64((string)($request['authenticatorData']??'')); $signature=pk_unb64((string)($request['signature']??''));
